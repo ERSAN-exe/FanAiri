@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>四格漫画 ｜ 桃井爱莉  FanAiri</title>
+  <meta name="description" content="桃井爱莉官方漫画">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <script src="/assets/js/boot.js"></script>
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body data-page="comic">
+  <div id="siteHeaderMount"></div>
+  <main id="mainContent">
+    <section class="section" id="comic">
+      <div class="container">
+        <header class="section-head" data-reveal>
+          <div>
+            <span class="eyebrow">COMIC</span>
+            <h2 class="section-title">四格漫画</h2>
+            <p class="section-sub">这里是爱莉登场的官方漫画</p>
+          </div>
+        </header>
+
+        <div class="comic-list" id="comicList" aria-live="polite"></div>
+        <div class="empty-state" id="comicEmpty" hidden>
+          <span class="empty-icon" aria-hidden="true">✧</span>
+          <h3>四格漫画正在准备中</h3>
+          <p>四格漫画正在准备中，敬请期待</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="siteFooterMount"></div>
+  <script src="/assets/js/shell.js"></script>
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/comics.js"></script>
+  <script src="/assets/js/player.js"></script>
+  <script src="/assets/js/app.js"></script>
+</body>
+</html>

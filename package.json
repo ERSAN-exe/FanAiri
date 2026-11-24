@@ -1,0 +1,15 @@
+{
+  "name": "fanairi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "桃井爱莉粉丝向展示与交流网站",
+  "type": "module",
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs",
+    "check": "node --check server.mjs && for f in lib/*.mjs assets/js/*.js admin/*.js; do node --check \"$f\" || exit 1; done && echo 'syntax ok'"
+  }
+}

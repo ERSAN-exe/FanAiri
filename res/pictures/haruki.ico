@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN" class="">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-3VHNZT3G3P"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+      // gtag('config', …) runs from src/lib/analytics.ts so the first page view
+      // never records a device user code or an OAuth challenge.
+    </script>
+    <link rel="icon" type="image/x-icon" href="/assets/haruki.ico" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="application-name" content="Haruki Toolbox" />
+    <meta name="apple-mobile-web-app-title" content="Haruki Toolbox" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#0f172a" />
+    <title>Haruki工具箱</title>
+    <script type="module" crossorigin src="/assets/index-CyEaLtiB.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/vendor-vue-D2Rk_QKv.js">
+    <link rel="modulepreload" crossorigin href="/assets/lib-BjMpEwhT.js">
+    <link rel="modulepreload" crossorigin href="/assets/user-DqJ8-sfw.js">
+    <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-XKyaHtl9.js">
+    <link rel="modulepreload" crossorigin href="/assets/vue-i18n-jWObYr0M.js">
+    <link rel="modulepreload" crossorigin href="/assets/preload-helper-7y9sWmk5.js">
+    <link rel="modulepreload" crossorigin href="/assets/i18n-DwTIVm0g.js">
+    <link rel="modulepreload" crossorigin href="/assets/error-utils-1TW3baQe.js">
+    <link rel="modulepreload" crossorigin href="/assets/data-sources-CuluvqAH.js">
+    <link rel="modulepreload" crossorigin href="/assets/settings-929KaIX9.js">
+    <link rel="modulepreload" crossorigin href="/assets/request-id-gCo-OGfr.js">
+    <link rel="modulepreload" crossorigin href="/assets/call-api-B7BxfbT9.js">
+    <link rel="modulepreload" crossorigin href="/assets/path-BNkiD2fK.js">
+    <link rel="modulepreload" crossorigin href="/assets/me-BehaWJXc.js">
+    <link rel="modulepreload" crossorigin href="/assets/logger-bcEyY41P.js">
+    <link rel="modulepreload" crossorigin href="/assets/missing-data-D-rQ_n56.js">
+    <link rel="modulepreload" crossorigin href="/assets/user-data-availability-Bna_LDDO.js">
+    <link rel="modulepreload" crossorigin href="/assets/cache-CMRprBJ5.js">
+    <link rel="modulepreload" crossorigin href="/assets/fetch-Cs35KFc_.js">
+    <link rel="modulepreload" crossorigin href="/assets/user-data-cache-Dwm99ESh.js">
+    <link rel="modulepreload" crossorigin href="/assets/user-data-Bu7H_Py9.js">
+    <link rel="modulepreload" crossorigin href="/assets/login-success-DwY3wfS6.js">
+    <link rel="modulepreload" crossorigin href="/assets/dist-D2a52Yav.js">
+    <link rel="modulepreload" crossorigin href="/assets/dist-4BlQFoq9.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-ui-asnw64yM.js">
+    <link rel="modulepreload" crossorigin href="/assets/utils-D0T3A-kS.js">
+    <link rel="modulepreload" crossorigin href="/assets/dist-NilkmuZg.js">
+    <link rel="modulepreload" crossorigin href="/assets/button-B98W9PXx.js">
+    <link rel="modulepreload" crossorigin href="/assets/clipboard-ieg2UoF2.js">
+    <link rel="modulepreload" crossorigin href="/assets/_plugin-vue_export-helper-BDNMzG2s.js">
+    <link rel="modulepreload" crossorigin href="/assets/kratos-CNdGW126.js">
+    <link rel="modulepreload" crossorigin href="/assets/return-to-BZvWmY2c.js">
+    <link rel="modulepreload" crossorigin href="/assets/session-assurance-D638JedX.js">
+    <link rel="modulepreload" crossorigin href="/assets/navigation-CVqpoWKl.js">
+    <link rel="modulepreload" crossorigin href="/assets/tool-usage-5weB7_s4.js">
+    <link rel="modulepreload" crossorigin href="/assets/scroll-memory-DyGfKbyK.js">
+    <link rel="modulepreload" crossorigin href="/assets/router-Hqnb8vYA.js">
+    <link rel="modulepreload" crossorigin href="/assets/pwa-EuP7LB_S.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-fb0pxqd_.css">
+  <link rel="manifest" href="/manifest.webmanifest"></head>
+  <body>
+    <!-- Google OAuth Verification Bot Fallback -->
+    <div style="display: none;">
+      <a href="/privacy">Privacy Policy</a>
+      <a href="/tos">Terms of Service</a>
+    </div>
+    <div id="app"></div>
+  </body>
+</html>

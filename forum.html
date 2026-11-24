@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>讨论区 ｜ 桃井爱莉  FanAiri</title>
+  <meta name="description" content="桃井爱莉粉丝聊天室">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <script src="/assets/js/boot.js"></script>
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body data-page="forum">
+  <div id="siteHeaderMount"></div>
+  <main id="mainContent">
+    <section class="section section-chat" id="forum">
+      <div class="container">
+        <header class="section-head" data-reveal>
+          <div>
+            <span class="eyebrow">CHAT</span>
+            <h2 class="section-title">讨论区</h2>
+            <p class="section-sub">LightCord聊天室在此</p>
+          </div>
+          <div class="chat-online panel" data-reveal>
+            <header class="chat-online-head">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span><strong id="chatOnlineCount">0</strong>人在线</span>
+            </header>
+            <div class="online-list" id="chatOnlineList" aria-label="最近发言用户头像"></div>
+            <p class="online-empty" id="chatOnlineEmpty">现在只有你在这里，来打个招呼吧～</p>
+          </div>
+        </header>
+
+        <div class="chat-shell panel" data-reveal>
+          <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+          <div class="empty-state empty-compact" id="chatEmpty" hidden>
+            <span class="empty-icon" aria-hidden="true">✦</span>
+            <p>还没有人发言，来开启第一句吧</p>
+          </div>
+
+          <div class="chat-login-hint" id="chatLoginHint">
+            <span>登录后即可加入聊天室</span>
+            <button class="btn btn-ghost" type="button" id="chatLoginBtn">去登录</button>
+          </div>
+
+          <form class="chat-form" id="chatForm" hidden>
+            <div class="chat-input-wrap">
+              <textarea id="chatInput" rows="1" maxlength="500" placeholder="说点什么…"></textarea>
+              <button class="chat-reaction-btn" id="chatReactionBtn" type="button" aria-label="选择表情包" aria-expanded="false" title="表情包">
+                <svg class="chat-reaction-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="8.5"></circle>
+                  <path d="M8.5 14.2c.9 1.25 2.05 1.85 3.5 1.85s2.6-.6 3.5-1.85"></path>
+                  <path d="M9 9.7h.01M15 9.7h.01"></path>
+                </svg>
+              </button>
+              <div class="chat-reaction-picker" id="chatReactionPicker" hidden aria-label="表情包"></div>
+              <span class="chat-count" id="chatCount">0 / 500</span>
+            </div>
+            <button class="btn btn-primary chat-send" id="chatSend" type="submit">发送</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="siteFooterMount"></div>
+
+  <script src="/assets/js/shell.js"></script>
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/chat.js"></script>
+  <script src="/assets/js/online.js"></script>
+  <script src="/assets/js/player.js"></script>
+  <script src="/assets/js/app.js"></script>
+</body>
+</html>

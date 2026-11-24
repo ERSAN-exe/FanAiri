@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>控制后台</title>
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+  <div class="admin-bg" aria-hidden="true">
+    <span class="admin-blob admin-blob-a"></span>
+    <span class="admin-blob admin-blob-b"></span>
+    <span class="admin-dots"></span>
+  </div>
+
+  <header class="admin-header">
+    <div class="admin-brand">
+      <span class="admin-brand-mark" aria-hidden="true"><img src="/assets/img/icon.svg" alt=""></span>
+      <div class="admin-brand-text">
+        <strong>控制后台</strong>
+        <small>ADMIN CONSOLE</small>
+      </div>
+    </div>
+    <div class="admin-header-actions">
+      <a class="admin-site-link" href="/" target="_blank" rel="noopener">打开前台 ↗</a>
+      <span class="admin-user-name" id="adminUserName" hidden></span>
+      <button class="admin-btn ghost small" id="adminLogout" type="button" hidden>退出</button>
+    </div>
+  </header>
+
+  <main class="admin-main">
+    <section class="admin-login" id="loginView">
+      <div class="admin-login-card">
+        <span class="admin-login-icon" aria-hidden="true"><img src="/assets/img/icon.svg" alt=""></span>
+        <span class="admin-eyebrow">FanAiri管理面板</span>
+        <h1>管理员登录</h1>
+        <p class="admin-muted">如果你在网址后面加了一个/admin来到了这个页面.......</p>
+        <form class="admin-form" id="loginForm">
+          <label class="admin-field">
+            <span>用户名</span>
+            <input name="username" type="text" autocomplete="username" required placeholder="管理员用户名">
+          </label>
+          <label class="admin-field">
+            <span>密码</span>
+            <input name="password" type="password" autocomplete="current-password" required placeholder="管理员密码">
+          </label>
+          <p class="admin-error" id="loginError" hidden></p>
+          <button class="admin-btn primary" type="submit" id="loginSubmit">登录后台</button>
+        </form>
+        <p class="admin-hint">© 2026 FanAiri. Made with ♥</p>
+      </div>
+    </section>
+
+    <section class="admin-app" id="adminApp" hidden>
+      <div class="admin-tabs-wrap">
+        <nav class="admin-tabs" id="adminTabs" aria-label="后台导航">
+          <button class="admin-tab is-active" type="button" data-view="overview">概览</button>
+          <button class="admin-tab" type="button" data-view="works">插画审核</button>
+          <button class="admin-tab" type="button" data-view="chat">聊天管理</button>
+          <button class="admin-tab" type="button" data-view="users">用户管理</button>
+          <button class="admin-tab" type="button" data-view="announcements">公告发布</button>
+          <button class="admin-tab" type="button" data-view="ai">AI 聊天审核</button>
+        </nav>
+      </div>
+      <div class="admin-content" id="adminContent" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <dialog class="admin-dialog" id="detailDialog" aria-labelledby="detailTitle">
+    <div class="admin-dialog-body">
+      <header class="admin-dialog-head">
+        <h2 id="detailTitle">详情</h2>
+        <button class="admin-dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+      <div id="detailContent"></div>
+    </div>
+  </dialog>
+
+  <div class="admin-toasts" id="adminToasts" role="status" aria-live="polite"></div>
+
+  <script src="/admin/admin.js"></script>
+</body>
+</html>

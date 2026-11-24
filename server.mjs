@@ -1,0 +1,872 @@
+import http from 'node:http';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import fsp from 'node:fs/promises';
+import { Router } from './lib/router.mjs';
+import {
+  ROOT,
+  RES_DIR,
+  ILLUS_DIR,
+  COVERS_DIR,
+  AVATARS_DIR,
+  IMAGE_EXT,
+  AUDIO_EXT,
+  VIDEO_EXT,
+  extOf,
+  ensureDirs,
+} from './lib/store.mjs';
+import {
+  HttpError,
+  sendJson,
+  sendError,
+  readJson,
+  parseCookies,
+  setCookie,
+  clearCookie,
+  getClientIp,
+  safeResolve,
+  serveFile,
+  VIDEO_MIME,
+} from './lib/http.mjs';
+import {
+  initAuth,
+  flushAuth,
+  register,
+  login,
+  publicUser,
+  accountUser,
+  updateDisplayName,
+  updateBio,
+  changePassword,
+  changeEmail,
+  updateAvatar,
+  createSession,
+  destroySession,
+  getSessionUserByToken,
+  touchSession,
+  onlineUsers,
+  consume,
+  userCount,
+  isAdmin,
+  listSponsors,
+  findUserByEmail,
+  isEmailTaken,
+  resetPasswordByEmail,
+  setUserRole,
+  setUserBanned,
+  setUserBadge,
+  deleteUser,
+  listAdminUsers,
+  SESSION_COOKIE,
+  SESSION_TTL_MS,
+} from './lib/auth.mjs';
+import { issueEmailCode, verifyEmailCode, normalizeEmail } from './lib/email.mjs';
+import { getLibrary } from './lib/library.mjs';
+import { buildComics } from './lib/comics.mjs';
+import { buildEvents } from './lib/events.mjs';
+import { getSupport, addSupport } from './lib/support.mjs';
+import { getAiConfigForAdmin, getAiAuditStatus, saveAiConfig, moderateText } from './lib/ai.mjs';
+import {
+  listWorks,
+  getWork,
+  createWork,
+  deleteWork,
+  toggleWorkLike,
+  setWorkStatus,
+} from './lib/works.mjs';
+import {
+  initMetrics,
+  flushMetrics,
+  recordVisit,
+  recordRegistrationAttempt,
+  recordRegistrationSuccess,
+  recordLoginAttempt,
+  recordLoginSuccess,
+  recordContent,
+} from './lib/metrics.mjs';
+import {
+  listAnnouncements,
+  createAnnouncement,
+  deleteAnnouncement,
+  toggleAnnouncementPin,
+} from './lib/announcements.mjs';
+import { getAdminStats, listAdminWorks } from './lib/admin.mjs';
+import {
+  CHIBI_COSTUMES,
+  adoptChibi,
+  getChibi,
+  interactChibi,
+  feedChibi,
+  addChibiAffection,
+  listChibisForUsers,
+} from './lib/chibi.mjs';
+import { listMessages, createMessage, deleteMessage } from './lib/chat.mjs';
+import {
+  listWorkComments,
+  createWorkComment,
+  deleteWorkComment,
+  removeWorkComments,
+} from './lib/work-comments.mjs';
+
+const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.HOST || '0.0.0.0';
+
+const router = new Router();
+const emailChangeProofs = new Map();
+const AIRI_EMOJI_DIR = path.join(RES_DIR, 'items', 'airimojis');
+const AIRI_EMOJI_THUMB_DIR = path.join(AIRI_EMOJI_DIR, 'thumbs');
+
+function requireUser(ctx) {
+  if (!ctx.user) throw new HttpError(401, '请先登录后再操作', 'unauthorized');
+  return ctx.user;
+}
+
+function requireAdmin(ctx) {
+  const user = requireUser(ctx);
+  if (!isAdmin(user)) throw new HttpError(403, '需要管理员权限', 'forbidden');
+  return user;
+}
+
+function enforce(key, limit, windowMs, message) {
+  if (!consume(key, limit, windowMs)) throw new HttpError(429, message, 'rate_limited');
+}
+
+function viewerOf(ctx) {
+  return ctx.user ? accountUser(ctx.user) : null;
+}
+
+async function assertTextAllowed(text, context) {
+  const verdict = await moderateText(text, context);
+  if (!verdict.allowed) {
+    throw new HttpError(
+      422,
+      `内容未通过 AI 审核${verdict.reason ? `：${verdict.reason}` : '，请修改后再试'}`,
+      'content_blocked',
+    );
+  }
+}
+
+router.get('/api/health', (ctx) => {
+  sendJson(ctx.res, 200, {
+    ok: true,
+    uptime: Math.round(process.uptime()),
+    users: userCount(),
+    online: onlineUsers().length,
+  });
+});
+
+router.get('/api/airimojis', async (ctx) => {
+  let files = [];
+  try {
+    files = await fsp.readdir(AIRI_EMOJI_DIR);
+  } catch {
+    files = [];
+  }
+  let thumbs = new Set();
+  try {
+    thumbs = new Set((await fsp.readdir(AIRI_EMOJI_THUMB_DIR)).filter((name) => /\.webp$/i.test(name)));
+  } catch {
+    thumbs = new Set();
+  }
+  const items = files
+    .filter((name) => /\.gif$/i.test(name))
+    .sort((a, b) => a.localeCompare(b, 'zh-CN'))
+    .map((name) => {
+      const thumbName = `${name.replace(/\.gif$/i, '')}.webp`;
+      return {
+        name: name.replace(/\.gif$/i, ''),
+        file: name,
+        url: `/res/items/airimojis/${encodeURIComponent(name)}`,
+        thumb: thumbs.has(thumbName)
+          ? `/res/items/airimojis/thumbs/${encodeURIComponent(thumbName)}`
+          : '',
+      };
+    });
+  sendJson(ctx.res, 200, { items });
+});
+
+router.post('/api/auth/email-code', async (ctx) => {
+  const ip = getClientIp(ctx.req);
+  enforce(`email-code-ip:${ip}`, 10, 60 * 60 * 1000, '验证码请求太频繁，请稍后再试');
+  const body = await readJson(ctx.req, 4 * 1024);
+  const purpose = ['reset', 'register', 'change-email', 'change-email-old'].includes(body.purpose)
+    ? body.purpose
+    : '';
+  if (!purpose) throw new HttpError(400, '未知的验证码用途', 'invalid_purpose');
+  let email;
+  if (purpose === 'change-email-old') {
+    const user = requireUser(ctx);
+    if (!user.email) throw new HttpError(400, '当前账号还没有绑定邮箱', 'no_email');
+    email = normalizeEmail(user.email);
+  } else {
+    email = normalizeEmail(body.email);
+  }
+  if (purpose === 'change-email') {
+    const user = requireUser(ctx);
+    if (user.email && normalizeEmail(user.email) === email) {
+      throw new HttpError(400, '新邮箱不能与当前邮箱相同', 'invalid_email');
+    }
+  }
+  if ((purpose === 'register' || purpose === 'change-email') && (await isEmailTaken(email))) {
+    throw new HttpError(409, '这个邮箱已经被使用啦', 'email_taken');
+  }
+  if (purpose === 'reset' && !findUserByEmail(email)) {
+    sendJson(ctx.res, 200, { ok: true, email });
+    return;
+  }
+  const result = await issueEmailCode({ email, purpose });
+  sendJson(ctx.res, 200, { ok: true, email, devCode: result.devCode });
+});
+
+router.post('/api/auth/register', async (ctx) => {
+  recordRegistrationAttempt();
+  const ip = getClientIp(ctx.req);
+  enforce(`register:${ip}`, 5, 60 * 60 * 1000, '注册太频繁了，请稍后再试');
+  const body = await readJson(ctx.req, 16 * 1024);
+  if (body.password !== body.confirmPassword) {
+    throw new HttpError(400, '两次输入的密码不一致', 'password_mismatch');
+  }
+  const email = normalizeEmail(body.email);
+  await assertTextAllowed(body.displayName, '昵称');
+  await verifyEmailCode({ email, purpose: 'register', code: body.code });
+  const user = await register({
+    username: body.username,
+    displayName: body.displayName,
+    password: body.password,
+    email,
+  });
+  recordRegistrationSuccess();
+  const token = createSession(user.id);
+  setCookie(ctx.res, SESSION_COOKIE, token, { maxAge: SESSION_TTL_MS / 1000 });
+  sendJson(ctx.res, 201, { user: accountUser(user) });
+});
+
+router.post('/api/auth/reset-password', async (ctx) => {
+  const ip = getClientIp(ctx.req);
+  enforce(`reset-password:${ip}`, 8, 60 * 60 * 1000, '重置密码太频繁，请稍后再试');
+  const body = await readJson(ctx.req, 16 * 1024);
+  if (body.password !== body.confirmPassword) {
+    throw new HttpError(400, '两次输入的密码不一致', 'password_mismatch');
+  }
+  const email = normalizeEmail(body.email);
+  await verifyEmailCode({ email, purpose: 'reset', code: body.code });
+  await resetPasswordByEmail(email, body.password);
+  sendJson(ctx.res, 200, { ok: true });
+});
+
+router.post('/api/auth/login', async (ctx) => {
+  recordLoginAttempt();
+  const ip = getClientIp(ctx.req);
+  enforce(`login-ip:${ip}`, 15, 10 * 60 * 1000, '登录尝试过于频繁，请稍后再试');
+  const body = await readJson(ctx.req, 16 * 1024);
+  const username = String(body.username || '').trim().toLowerCase();
+  if (username) {
+    enforce(`login-user:${username}`, 8, 10 * 60 * 1000, '这个账号尝试登录次数过多，请稍后再试');
+  }
+  const user = await login({ username: body.username, password: body.password });
+  recordLoginSuccess();
+  const token = createSession(user.id);
+  setCookie(ctx.res, SESSION_COOKIE, token, { maxAge: SESSION_TTL_MS / 1000 });
+  sendJson(ctx.res, 200, { user: accountUser(user) });
+});
+
+router.post('/api/auth/logout', (ctx) => {
+  destroySession(ctx.token);
+  clearCookie(ctx.res, SESSION_COOKIE);
+  sendJson(ctx.res, 200, { ok: true });
+});
+
+router.get('/api/auth/me', (ctx) => {
+  sendJson(ctx.res, 200, { user: viewerOf(ctx) });
+});
+
+router.post('/api/auth/profile/display-name', async (ctx) => {
+  const user = requireUser(ctx);
+  const body = await readJson(ctx.req, 4 * 1024);
+  await assertTextAllowed(body.displayName, '昵称');
+  const account = await updateDisplayName(user.id, body.displayName);
+  sendJson(ctx.res, 200, { user: account });
+});
+
+router.post('/api/auth/profile/bio', async (ctx) => {
+  const user = requireUser(ctx);
+  const body = await readJson(ctx.req, 8 * 1024);
+  if (body.bio) await assertTextAllowed(body.bio, '个人简介');
+  const account = await updateBio(user.id, body.bio);
+  sendJson(ctx.res, 200, { user: account });
+});
+
+router.post('/api/auth/profile/password', async (ctx) => {
+  const user = requireUser(ctx);
+  const body = await readJson(ctx.req, 8 * 1024);
+  if (body.password !== body.confirmPassword) {
+    throw new HttpError(400, '两次输入的新密码不一致', 'password_mismatch');
+  }
+  const account = await changePassword(user.id, body.currentPassword, body.password);
+  sendJson(ctx.res, 200, { user: account });
+});
+
+router.post('/api/auth/profile/email/verify-current', async (ctx) => {
+  const user = requireUser(ctx);
+  const body = await readJson(ctx.req, 4 * 1024);
+  if (!user.email) throw new HttpError(400, '当前账号还没有绑定邮箱', 'no_email');
+  const currentEmail = normalizeEmail(user.email);
+  await verifyEmailCode({ email: currentEmail, purpose: 'change-email-old', code: body.code });
+  for (const [token, record] of emailChangeProofs) {
+    if (record.expiresAt < Date.now()) emailChangeProofs.delete(token);
+  }
+  const proof = crypto.randomBytes(24).toString('base64url');
+  emailChangeProofs.set(proof, {
+    userId: user.id,
+    email: currentEmail,
+    expiresAt: Date.now() + 5 * 60 * 1000,
+  });
+  sendJson(ctx.res, 200, { ok: true, proof, email: currentEmail });
+});
+
+router.post('/api/auth/profile/email', async (ctx) => {
+  const user = requireUser(ctx);
+  const body = await readJson(ctx.req, 4 * 1024);
+  const proof = String(body.proof || '');
+  const record = emailChangeProofs.get(proof);
+  if (!record || record.expiresAt < Date.now()) {
+    emailChangeProofs.delete(proof);
+    throw new HttpError(400, '当前邮箱验证已失效，请重新验证', 'email_proof_expired');
+  }
+  if (record.userId !== user.id || record.email !== normalizeEmail(user.email || '')) {
+    emailChangeProofs.delete(proof);
+    throw new HttpError(400, '当前邮箱验证已失效，请重新验证', 'email_proof_invalid');
+  }
+  const email = normalizeEmail(body.email);
+  if (user.email && normalizeEmail(user.email) === email) {
+    throw new HttpError(400, '新邮箱不能与当前邮箱相同', 'invalid_email');
+  }
+  await verifyEmailCode({ email, purpose: 'change-email', code: body.code });
+  const account = await changeEmail(user.id, email);
+  emailChangeProofs.delete(proof);
+  sendJson(ctx.res, 200, { user: account });
+});
+
+router.post('/api/auth/profile/avatar', async (ctx) => {
+  const user = requireUser(ctx);
+  const body = await readJson(ctx.req, 12 * 1024 * 1024);
+  const account = await updateAvatar(user.id, body.image);
+  sendJson(ctx.res, 200, { user: account });
+});
+
+router.post('/api/ping', (ctx) => {
+  const user = requireUser(ctx);
+  touchSession(ctx.token);
+  sendJson(ctx.res, 200, { ok: true, user: publicUser(user), count: onlineUsers().length });
+});
+
+router.get('/api/online', async (ctx) => {
+  const users = onlineUsers();
+  let recentUsers = [];
+  try {
+    const messages = await listMessages({ limit: 500, viewer: null });
+    const seen = new Set();
+    for (let index = messages.length - 1; index >= 0 && recentUsers.length < 5; index -= 1) {
+      const author = messages[index].author;
+      if (!author || !author.id || seen.has(author.id)) continue;
+      seen.add(author.id);
+      recentUsers.push(author);
+    }
+  } catch (error) {
+    console.error('[online] recent speakers failed', error);
+  }
+  sendJson(ctx.res, 200, { count: users.length, users, recentUsers });
+});
+
+router.get('/api/sponsors', (ctx) => {
+  sendJson(ctx.res, 200, { sponsors: listSponsors() });
+});
+
+function chibiView(record, user) {
+  if (!record) return null;
+  return {
+    ...record,
+    user: publicUser(user),
+  };
+}
+
+router.get('/api/chibi/me', async (ctx) => {
+  if (!ctx.user) {
+    sendJson(ctx.res, 200, { chibi: null });
+    return;
+  }
+  const chibi = await getChibi(ctx.user.id);
+  sendJson(ctx.res, 200, { chibi: chibiView(chibi, ctx.user) });
+});
+
+router.get('/api/chibi/online', async (ctx) => {
+  const users = onlineUsers();
+  const chibis = await listChibisForUsers(users.map((user) => user.id));
+  sendJson(ctx.res, 200, {
+    chibis: users
+      .filter((user) => chibis.has(user.id))
+      .map((user) => chibiView(chibis.get(user.id), user)),
+    costumes: CHIBI_COSTUMES,
+  });
+});
+
+router.post('/api/chibi/adopt', async (ctx) => {
+  const user = requireUser(ctx);
+  enforce(`chibi-adopt:${user.id}`, 20, 60 * 60 * 1000, '换装太频繁啦，先让爱莉休息一下');
+  const body = await readJson(ctx.req, 4 * 1024);
+  const chibi = await adoptChibi(user.id, body.costume);
+  sendJson(ctx.res, 200, { chibi: chibiView(chibi, user) });
+});
+
+router.post('/api/chibi/interact', async (ctx) => {
+  const user = requireUser(ctx);
+  enforce(`chibi-interact:${user.id}`, 120, 60 * 1000, '爱莉有点忙不过来啦，稍后再试试');
+  await readJson(ctx.req, 4 * 1024);
+  const chibi = await interactChibi(user.id);
+  sendJson(ctx.res, 200, { chibi: chibiView(chibi, user) });
+});
+
+router.post('/api/chibi/feed', async (ctx) => {
+  const user = requireUser(ctx);
+  enforce(`chibi-feed:${user.id}`, 1, 60 * 60 * 1000, '爱莉已经吃饱啦，一小时后再来投喂吧');
+  await readJson(ctx.req, 4 * 1024);
+  const chibi = await feedChibi(user.id);
+  if (!chibi) throw new HttpError(404, '这个用户还没有领养爱莉', 'chibi_not_found');
+  sendJson(ctx.res, 200, { chibi: chibiView(chibi, user) });
+});
+
+router.get('/api/library', async (ctx) => {
+  const library = await getLibrary();
+  sendJson(ctx.res, 200, library);
+});
+
+router.get('/api/comics', async (ctx) => {
+  sendJson(ctx.res, 200, await buildComics());
+});
+
+router.get('/api/events', async (ctx) => {
+  sendJson(ctx.res, 200, { events: await buildEvents() });
+});
+
+router.get('/api/support', async (ctx) => {
+  sendJson(ctx.res, 200, await getSupport());
+});
+
+router.post('/api/support', async (ctx) => {
+  const supportKey = ctx.user ? `support:user:${ctx.user.id}` : `support:ip:${getClientIp(ctx.req)}`;
+  enforce(supportKey, 1, 60 * 1000, '应援冷却中，请一分钟后再试');
+  const support = await addSupport();
+  let chibi = null;
+  if (ctx.user) {
+    try {
+      const record = await addChibiAffection(ctx.user.id, { amount: 1 });
+      if (record) chibi = chibiView(record, ctx.user);
+    } catch (error) {
+      console.error('[support] affection failed', error);
+    }
+  }
+  sendJson(ctx.res, 200, { ...support, chibi });
+});
+
+router.get('/api/works', async (ctx) => {
+  const sort = ctx.url.searchParams.get('sort') === 'hot' ? 'hot' : 'new';
+  const author = ctx.url.searchParams.get('author');
+  if (author === 'me' && !ctx.user) {
+    sendJson(ctx.res, 200, { works: [] });
+    return;
+  }
+  const authorId = author === 'me' ? ctx.user.id : null;
+  const officialParam = ctx.url.searchParams.get('official');
+  const official = officialParam === '1' ? true : officialParam === '0' ? false : null;
+  const reprintParam = ctx.url.searchParams.get('reprint');
+  const reprint = reprintParam === '1' ? true : reprintParam === '0' ? false : null;
+  const works = await listWorks({ sort, authorId, viewer: ctx.user, official, reprint });
+  sendJson(ctx.res, 200, { works });
+});
+
+async function getCommentableWork(id, user) {
+  const work = await getWork(id, user);
+  if (work.status !== 'approved' && !work.mine && !isAdmin(user)) {
+    throw new HttpError(404, '作品不存在', 'not_found');
+  }
+  return work;
+}
+
+router.get('/api/works/:id/comments', async (ctx) => {
+  const work = await getCommentableWork(ctx.params.id, ctx.user);
+  const comments = await listWorkComments(work.id, { viewer: ctx.user, limit: 100 });
+  sendJson(ctx.res, 200, { comments });
+});
+
+router.post('/api/works/:id/comments', async (ctx) => {
+  const user = requireUser(ctx);
+  enforce(`work-comment:${user.id}`, 10, 60 * 1000, '评论太快了，慢一点～');
+  const work = await getCommentableWork(ctx.params.id, user);
+  const body = await readJson(ctx.req, 4 * 1024);
+  await assertTextAllowed(body.body, '插画评论');
+  const comment = await createWorkComment({ workId: work.id, actor: user, body: body.body });
+  sendJson(ctx.res, 201, { comment });
+});
+
+router.delete('/api/work-comments/:id', async (ctx) => {
+  const user = requireUser(ctx);
+  const result = await deleteWorkComment(ctx.params.id, user);
+  sendJson(ctx.res, 200, result);
+});
+
+router.post('/api/works', async (ctx) => {
+  const user = requireUser(ctx);
+  enforce(`upload:${user.id}`, 30, 24 * 60 * 60 * 1000, '今天上传的作品有点多啦，明天再来吧');
+  const body = await readJson(ctx.req, 12 * 1024 * 1024);
+  await assertTextAllowed(`${body.title || ''}\n${body.description || ''}`, '插画标题与简介');
+  const work = await createWork({
+    actor: user,
+    title: body.title,
+    description: body.description,
+    image: body.image,
+    width: body.width,
+    height: body.height,
+    reprint: Boolean(body.reprint),
+    sourceUrl: body.sourceUrl,
+  });
+  recordContent('works');
+  sendJson(ctx.res, 201, { work });
+});
+
+router.delete('/api/works/:id', async (ctx) => {
+  const user = requireUser(ctx);
+  const result = await deleteWork(ctx.params.id, user);
+  try {
+    await removeWorkComments(ctx.params.id);
+  } catch (error) {
+    console.error('[work-comments] cleanup failed', error);
+  }
+  sendJson(ctx.res, 200, result);
+});
+
+router.post('/api/like', async (ctx) => {
+  const user = requireUser(ctx);
+  enforce(`like:${user.id}`, 300, 60 * 60 * 1000, '点赞太频繁了，休息一下～');
+  const body = await readJson(ctx.req, 4 * 1024);
+  const type = String(body.type || '');
+  const id = String(body.id || '');
+  let result;
+  if (type === 'work') {
+    result = await toggleWorkLike(id, user);
+  } else {
+    throw new HttpError(400, '未知的点赞类型', 'invalid_type');
+  }
+  sendJson(ctx.res, 200, result);
+});
+
+router.get('/api/announcements', async (ctx) => {
+  const announcements = await listAnnouncements();
+  sendJson(ctx.res, 200, { announcements });
+});
+
+router.get('/api/chat', async (ctx) => {
+  const messages = await listMessages({ limit: 100, viewer: ctx.user });
+  sendJson(ctx.res, 200, { messages });
+});
+
+router.post('/api/chat', async (ctx) => {
+  const user = requireUser(ctx);
+  enforce(`chat:${user.id}`, 30, 60 * 1000, '发言太快了，慢一点～');
+  const body = await readJson(ctx.req, 8 * 1024);
+  await assertTextAllowed(body.body, '讨论区聊天');
+  const message = await createMessage({ actor: user, body: body.body });
+  recordContent('messages');
+  sendJson(ctx.res, 201, { message });
+});
+
+router.delete('/api/chat/:id', async (ctx) => {
+  const user = requireUser(ctx);
+  const result = await deleteMessage(ctx.params.id, user);
+  sendJson(ctx.res, 200, result);
+});
+
+router.get('/api/admin/stats', async (ctx) => {
+  requireAdmin(ctx);
+  sendJson(ctx.res, 200, await getAdminStats());
+});
+
+router.get('/api/admin/users', async (ctx) => {
+  requireAdmin(ctx);
+  sendJson(ctx.res, 200, { users: listAdminUsers() });
+});
+
+router.post('/api/admin/users/:id/role', async (ctx) => {
+  const admin = requireAdmin(ctx);
+  const body = await readJson(ctx.req, 4 * 1024);
+  const users = await setUserRole(ctx.params.id, String(body.role || ''), admin);
+  sendJson(ctx.res, 200, { users });
+});
+
+router.post('/api/admin/users/:id/ban', async (ctx) => {
+  const admin = requireAdmin(ctx);
+  const body = await readJson(ctx.req, 4 * 1024);
+  const users = await setUserBanned(ctx.params.id, Boolean(body.banned), admin);
+  sendJson(ctx.res, 200, { users });
+});
+
+router.post('/api/admin/users/:id/badge', async (ctx) => {
+  const admin = requireAdmin(ctx);
+  const body = await readJson(ctx.req, 4 * 1024);
+  const users = await setUserBadge(ctx.params.id, String(body.badge || ''), Boolean(body.value), admin);
+  sendJson(ctx.res, 200, { users });
+});
+
+router.delete('/api/admin/users/:id', async (ctx) => {
+  const admin = requireAdmin(ctx);
+  const users = await deleteUser(ctx.params.id, admin);
+  sendJson(ctx.res, 200, { users });
+});
+
+router.get('/api/admin/ai-config', async (ctx) => {
+  requireAdmin(ctx);
+  const [config, audit] = await Promise.all([getAiConfigForAdmin(), getAiAuditStatus()]);
+  sendJson(ctx.res, 200, { ...config, audit });
+});
+
+router.post('/api/admin/ai-config', async (ctx) => {
+  requireAdmin(ctx);
+  const body = await readJson(ctx.req, 8 * 1024);
+  const config = await saveAiConfig({
+    enabled: Boolean(body.enabled),
+    endpoint: body.endpoint,
+    apiKey: body.apiKey,
+    model: body.model,
+  });
+  sendJson(ctx.res, 200, config);
+});
+
+router.post('/api/admin/ai-config/test', async (ctx) => {
+  requireAdmin(ctx);
+  const verdict = await moderateText(
+    '这是 FanAiri 后台发送的 AI 审核连通性测试文本：今天也要开心地支持爱莉！',
+    '后台 AI 连通性测试',
+  );
+  sendJson(ctx.res, 200, { verdict });
+});
+
+router.get('/api/admin/works', async (ctx) => {
+  requireAdmin(ctx);
+  const rawStatus = ctx.url.searchParams.get('status');
+  const status = ['all', 'pending', 'approved', 'rejected'].includes(rawStatus) ? rawStatus : 'all';
+  const works = await listAdminWorks({ status });
+  sendJson(ctx.res, 200, { works });
+});
+
+router.post('/api/admin/works/:id/status', async (ctx) => {
+  const user = requireAdmin(ctx);
+  const body = await readJson(ctx.req, 4 * 1024);
+  const work = await setWorkStatus(ctx.params.id, String(body.status || ''), user);
+  sendJson(ctx.res, 200, { work });
+});
+
+router.delete('/api/admin/works/:id', async (ctx) => {
+  const user = requireAdmin(ctx);
+  const result = await deleteWork(ctx.params.id, user);
+  sendJson(ctx.res, 200, result);
+});
+
+router.post('/api/admin/announcements', async (ctx) => {
+  const user = requireAdmin(ctx);
+  const body = await readJson(ctx.req, 32 * 1024);
+  const announcement = await createAnnouncement({
+    actor: user,
+    title: body.title,
+    body: body.body,
+    pinned: Boolean(body.pinned),
+  });
+  sendJson(ctx.res, 201, { announcement });
+});
+
+router.delete('/api/admin/announcements/:id', async (ctx) => {
+  requireAdmin(ctx);
+  const result = await deleteAnnouncement(ctx.params.id);
+  sendJson(ctx.res, 200, result);
+});
+
+router.post('/api/admin/announcements/:id/pin', async (ctx) => {
+  requireAdmin(ctx);
+  const announcement = await toggleAnnouncementPin(ctx.params.id);
+  sendJson(ctx.res, 200, { announcement });
+});
+
+router.get('/api/admin/chat', async (ctx) => {
+  const user = requireAdmin(ctx);
+  const messages = await listMessages({ limit: 500, viewer: user });
+  sendJson(ctx.res, 200, { messages });
+});
+
+router.delete('/api/admin/chat/:id', async (ctx) => {
+  const user = requireAdmin(ctx);
+  const result = await deleteMessage(ctx.params.id, user);
+  sendJson(ctx.res, 200, result);
+});
+
+const ASSET_EXT = new Set([
+  ...IMAGE_EXT,
+  '.html',
+  '.css',
+  '.js',
+  '.mjs',
+  '.woff',
+  '.woff2',
+  '.ico',
+  '.txt',
+  '.map',
+  '.skel',
+]);
+
+const ADMIN_DIR = path.join(ROOT, 'admin');
+
+const PAGE_ROUTES = new Map([
+  ['/trivia', 'trivia.html'],
+  ['/trivia.html', 'trivia.html'],
+  ['/cards', 'cards.html'],
+  ['/cards.html', 'cards.html'],
+  ['/music', 'music.html'],
+  ['/music.html', 'music.html'],
+  ['/illustrations', 'illustrations.html'],
+  ['/illustrations.html', 'illustrations.html'],
+  ['/forum', 'forum.html'],
+  ['/forum.html', 'forum.html'],
+  ['/news', 'news.html'],
+  ['/news.html', 'news.html'],
+  ['/activities', 'activities.html'],
+  ['/activities.html', 'activities.html'],
+  ['/comic', 'comic.html'],
+  ['/comic.html', 'comic.html'],
+  ['/chibi', 'chibi.html'],
+  ['/chibi.html', 'chibi.html'],
+  ['/friends', 'friends.html'],
+  ['/friends.html', 'friends.html'],
+]);
+
+const STATIC_MOUNTS = [
+  { prefix: '/assets/', base: path.join(ROOT, 'assets'), allowed: ASSET_EXT, cache: 'no-cache' },
+  { prefix: '/admin/', base: ADMIN_DIR, allowed: ASSET_EXT, cache: 'no-cache' },
+  {
+    prefix: '/res/',
+    base: RES_DIR,
+    allowed: new Set([...IMAGE_EXT, ...AUDIO_EXT, ...VIDEO_EXT, '.pdf', '.zip', '.ttf', '.otf']),
+    cache: 'public, max-age=60',
+  },
+  { prefix: '/cover-art/', base: COVERS_DIR, allowed: IMAGE_EXT, cache: 'public, max-age=86400' },
+  { prefix: '/user-avatar/', base: AVATARS_DIR, allowed: IMAGE_EXT, cache: 'public, max-age=300' },
+  { prefix: '/user-art/', base: ILLUS_DIR, allowed: IMAGE_EXT, cache: 'public, max-age=300' },
+];
+
+async function handleStatic(req, res, pathname) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+  if (pathname === '/' || pathname === '/index.html') {
+    await serveFile(req, res, path.join(ROOT, 'index.html'));
+    return true;
+  }
+  const pageFile = PAGE_ROUTES.get(pathname);
+  if (pageFile) {
+    await serveFile(req, res, path.join(ROOT, pageFile));
+    return true;
+  }
+  if (pathname === '/admin' || pathname === '/admin/') {
+    await serveFile(req, res, path.join(ADMIN_DIR, 'index.html'));
+    return true;
+  }
+  if (pathname === '/favicon.ico') {
+    await serveFile(req, res, path.join(ROOT, 'assets/img/icon.svg'), {
+      cacheControl: 'public, max-age=86400',
+      contentType: 'image/svg+xml',
+    });
+    return true;
+  }
+  for (const mount of STATIC_MOUNTS) {
+    if (!pathname.startsWith(mount.prefix)) continue;
+    const relative = pathname.slice(mount.prefix.length);
+    const target = safeResolve(mount.base, relative);
+    if (!target || !mount.allowed.has(extOf(target))) {
+      throw new HttpError(404, '文件不存在', 'not_found');
+    }
+    const contentType =
+      mount.prefix === '/res/' && relative.startsWith('videos/')
+        ? VIDEO_MIME[extOf(target)]
+        : undefined;
+    await serveFile(req, res, target, { cacheControl: mount.cache, contentType });
+    return true;
+  }
+  return false;
+}
+
+async function handleRequest(req, res) {
+  const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  const pathname = url.pathname;
+
+  if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
+    recordVisit({ ip: getClientIp(req), userAgent: req.headers['user-agent'] || '' });
+  }
+
+  if (await handleStatic(req, res, pathname)) return;
+  if (!pathname.startsWith('/api/')) throw new HttpError(404, '页面不存在', 'not_found');
+
+  const matched = router.match(req.method, pathname);
+  if (!matched) throw new HttpError(404, '接口不存在', 'not_found');
+
+  const cookies = parseCookies(req);
+  const token = cookies[SESSION_COOKIE] || '';
+  const user = getSessionUserByToken(token);
+
+  await matched.handler({ req, res, url, params: matched.params, token, user });
+}
+
+const server = http.createServer((req, res) => {
+  handleRequest(req, res).catch((error) => sendError(res, error));
+});
+
+server.on('clientError', (error, socket) => {
+  if (!socket.writable) return;
+  socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+});
+
+server.requestTimeout = 60 * 1000;
+server.headersTimeout = 65 * 1000;
+
+let shuttingDown = false;
+
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`\n收到 ${signal}，正在保存会话与统计数据…`);
+  server.close();
+  try {
+    await Promise.all([flushAuth(), flushMetrics()]);
+  } catch (error) {
+    console.error('[shutdown]', error);
+  }
+  process.exit(0);
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('unhandledRejection', (reason) => console.error('[unhandled]', reason));
+
+async function main() {
+  await ensureDirs();
+  await initAuth();
+  await initMetrics();
+  await getLibrary();
+  server.listen(PORT, HOST, () => {
+    console.log('');
+    console.log('  ✿  桃井爱莉  FanAiri  ✿');
+    console.log(`  → http://localhost:${PORT}`);
+    console.log(`  → 控制后台：http://localhost:${PORT}/admin/`);
+    console.log('');
+  });
+}
+
+main().catch((error) => {
+  console.error('[startup]', error);
+  process.exit(1);
+});
+
+

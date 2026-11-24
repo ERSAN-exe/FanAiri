@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>桃井爱莉  FanAiri ｜ 桃井 愛莉 · MORE MORE JUMP!</title>
+  <meta name="description" content="桃井爱莉粉丝向交流网站">
+  <meta name="theme-color" content="#FFAACC">
+  <meta property="og:title" content="桃井爱莉  FanAiri">
+  <meta property="og:description" content="粉色舞台上的可靠妈妈  —— 角色介绍、卡面、音乐与粉丝交流 ">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <script src="/assets/js/boot.js"></script>
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body data-page="home">
+  <div id="siteHeaderMount"></div>
+
+  <main id="mainContent">
+    <section class="hero" id="top">
+      <div class="container hero-grid">
+        <div class="hero-copy" data-reveal>
+          <span class="eyebrow"><span class="eyebrow-dot"></span>MORE MORE JUMP! ·  FanAiri</span>
+          <h1 class="hero-title">
+            <span class="hero-name">桃井爱莉</span>
+            <span class="hero-name-jp">桃井 愛莉</span>
+          </h1>
+          <p class="hero-romaji">MOMOI AIRI</p>
+          <p class="hero-tagline">「如果能向大家传递希望，那不是超棒吗？」</p>
+          <p class="hero-desc">
+            MORE MORE JUMP! 的妈妈位——桃井爱莉 
+            这是一个粉丝向交流网站，收录了爱莉的角色资料、卡面、音乐、箱活，同时还可以在这里发布和观看插画、在讨论区和大家交流
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-ghost" href="/illustrations">浏览插画</a>
+            <a class="btn btn-ghost" href="/forum">去讨论区和大家聊聊</a>
+          </div>
+        </div>
+
+        <div class="hero-visual" data-reveal>
+          <div class="hero-arch">
+            <img src="/res/Cards/4star/シャイン・オン・ミー/花后.png" alt="桃井爱莉 特训后卡面">
+            <span class="hero-arch-star" aria-hidden="true">✧</span>
+          </div>
+          <span class="float-chip chip-a">♡ 応援中</span>
+          <span class="float-chip chip-b">Airi</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section chibi-home-section" id="chibiRoomSection">
+      <div class="container">
+        <header class="section-head chibi-room-head" data-reveal>
+          <div>
+            <span class="eyebrow">CHIBI ROOM</span>
+            <h2 class="section-title">爱莉们的小房间</h2>
+            <p class="section-sub">在线粉丝领养的爱莉小人会在这里活动；点击小人有惊喜</p>
+          </div>
+        </header>
+
+        <div class="chibi-room-shell" data-reveal>
+          <div class="chibi-room" id="chibiRoom">
+            <div class="chibi-room-wall" aria-hidden="true"></div>
+            <div class="chibi-room-floor" aria-hidden="true"></div>
+            <div class="chibi-room-window" aria-hidden="true">
+              <span class="chibi-window-cloud cloud-a"></span>
+              <span class="chibi-window-cloud cloud-b"></span>
+            </div>
+            <div class="chibi-room-poster" aria-hidden="true">
+              <img src="/res/pictures/MOREMOREJUMPlogo.png" alt="">
+            </div>
+            <div class="chibi-room-rug" aria-hidden="true"></div>
+            <div class="chibi-room-sofa" aria-hidden="true">
+              <span class="chibi-sofa-back"></span>
+              <span class="chibi-sofa-seat"></span>
+              <span class="chibi-sofa-cushion cushion-a"></span>
+              <span class="chibi-sofa-cushion cushion-b"></span>
+            </div>
+            <div class="chibi-stage" id="chibiStage" aria-label="爱莉的小人房间"></div>
+            <div class="chibi-labels" id="chibiLabels" aria-hidden="true"></div>
+            <div class="chibi-bubbles" id="chibiBubbles" aria-hidden="true"></div>
+            <div class="chibi-room-empty" id="chibiRoomEmpty">
+              <span class="chibi-empty-icon" aria-hidden="true">✧</span>
+              <strong>房间里还没有爱莉小人</strong>
+              <span>领取一只爱莉，让她住进这个小房间吧 </span>
+            </div>
+            <button class="btn btn-primary chibi-summon-btn" id="chibiSummonBtn" type="button" hidden>
+              召唤爱莉
+            </button>
+          </div>
+
+          <footer class="chibi-room-footer">
+            <p class="chibi-room-note" id="chibiRoomNote">在线粉丝的小人会在这里随机散步、发呆和说话 </p>
+            <div class="chibi-room-actions">
+              <button class="btn btn-primary support-btn" id="supportBtn" type="button">
+                为爱莉应援 <strong id="supportCount">0</strong>
+              </button>
+              <button class="btn btn-ghost chibi-feed-btn" id="chibiFeedBtn" type="button">
+                给爱莉投喂食物
+              </button>
+              <button class="btn btn-ghost chibi-claim-btn" id="chibiClaimBtn" type="button" hidden>
+                领取一个爱莉小人
+              </button>
+              <a class="btn btn-ghost" href="/chibi">查看我的爱莉</a>
+            </div>
+          </footer>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="siteFooterMount"></div>
+
+  <div class="support-effect" id="supportEffect" aria-hidden="true" hidden></div>
+
+  <script src="/assets/js/shell.js"></script>
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/chibi.js?v=20261125-7"></script>
+  <script src="/assets/js/support.js"></script>
+  <script src="/assets/js/player.js"></script>
+  <script src="/assets/js/app.js"></script>
+</body>
+</html>

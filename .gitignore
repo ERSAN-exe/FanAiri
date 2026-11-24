@@ -1,0 +1,34 @@
+# ---------- 隐藏文件 ----------
+.*
+!.gitignore
+!.gitattributes
+# 如需使用 GitHub Actions，取消下面两行注释
+# !.github/
+# !.github/**
+
+# ---------- 用户数据 ----------
+/UsrContent/
+/Users/
+
+# ---------- 指定忽略的站点资源 ----------
+/res/songs/
+/res/Cards/
+/res/cards/
+/res/items/reactions/
+/res/items/airimojis/
+/res/items/*.zip
+/res/items/**/*.zip
+
+# ---------- README ----------
+/README*
+/readme*
+
+# ---------- 依赖 / 本地缓存 / 日志 ----------
+node_modules/
+npm-debug.log*
+*.log
+*.pid
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db

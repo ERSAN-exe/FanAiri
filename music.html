@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>音乐播放 ｜ 桃井爱莉  FanAiri</title>
+  <meta name="description" content="这里是桃井爱莉的箱曲播放器！">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <script src="/assets/js/boot.js"></script>
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body data-page="music">
+  <div id="siteHeaderMount"></div>
+  <main id="mainContent">
+    <section class="section" id="music">
+      <div class="container">
+        <header class="section-head" data-reveal>
+          <div>
+            <span class="eyebrow">MUSIC</span>
+            <h2 class="section-title">音乐播放</h2>
+            <p class="section-sub">你知道的爱莉的歌都很好听</p>
+          </div>
+        </header>
+
+        <div class="music-layout">
+          <div class="playlist panel" data-reveal>
+            <header class="playlist-head">
+              <h3>播放列表</h3>
+              <span id="playlistCount">0 首</span>
+            </header>
+            <ol class="playlist-list" id="playlist"></ol>
+            <div class="empty-state empty-compact" id="playlistEmpty">
+              <span class="empty-icon" aria-hidden="true">♪</span>
+              <p>还没有歌曲</p>
+            </div>
+          </div>
+
+          <div class="player panel" data-reveal>
+            <div class="player-cover" id="musicCover"></div>
+            <div class="player-main">
+              <p class="player-kicker">NOW PLAYING</p>
+              <h3 id="musicTitle">尚未选择曲目</h3>
+              <p class="player-meta" id="musicMeta">播放列表为空</p>
+              <div class="player-tags" id="musicTags" hidden></div>
+
+              <input class="range range-progress" id="progressRange" type="range" min="0" max="1000" value="0" step="1" aria-label="播放进度" disabled>
+              <div class="player-times">
+                <span id="timeCurrent">0:00</span>
+                <span id="timeTotal">0:00</span>
+              </div>
+
+              <div class="player-controls">
+                <button class="icon-btn" id="shuffleBtn" type="button" aria-label="随机播放" aria-pressed="false" title="随机播放">
+                  <svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+                </button>
+                <button class="icon-btn" id="prevBtn" type="button" aria-label="上一首" title="上一首">
+                  <svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="19 20 9 12 19 4"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+                </button>
+                <button class="play-btn" id="playBtn" type="button" aria-label="播放" title="播放 / 暂停" data-playing="false">
+                  <svg class="control-icon icon-play" viewBox="0 0 24 24" aria-hidden="true"><polygon points="8 5 19 12 8 19" fill="currentColor"/></svg>
+                  <svg class="control-icon icon-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>
+                </button>
+                <button class="icon-btn" id="nextBtn" type="button" aria-label="下一首" title="下一首">
+                  <svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+                </button>
+                <button class="icon-btn" id="repeatBtn" type="button" aria-label="循环模式：关闭" aria-pressed="false" title="循环模式" data-repeat="off">
+                  <svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                  <span class="repeat-one" aria-hidden="true">1</span>
+                </button>
+                <label class="volume-control">
+                  <svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+                  <input class="range range-volume" id="volumeRange" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="音量">
+                </label>
+              </div>
+            </div>
+            <div class="player-empty-prompt" id="playerEmptyPrompt" hidden>
+              <p>选择一首歌曲播放</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="siteFooterMount"></div>
+
+  <div class="mini-player" id="miniPlayer" hidden>
+    <div class="mini-cover" id="miniCover" aria-hidden="true"></div>
+    <div class="mini-info">
+      <strong id="miniTitle">—</strong>
+      <div class="mini-track"><span id="miniProgress"></span></div>
+    </div>
+    <button class="icon-btn mini-btn" id="miniPlay" type="button" aria-label="播放 / 暂停" data-playing="false">
+      <svg class="control-icon icon-play" viewBox="0 0 24 24" aria-hidden="true"><polygon points="8 5 19 12 8 19" fill="currentColor"/></svg>
+      <svg class="control-icon icon-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>
+    </button>
+    <button class="icon-btn mini-btn" id="miniNext" type="button" aria-label="下一首">
+      <svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+    </button>
+    <button class="icon-btn mini-btn" id="miniClose" type="button" aria-label="收起迷你播放器">×</button>
+  </div>
+
+  <audio id="audio" preload="metadata"></audio>
+
+  <script src="/assets/js/shell.js"></script>
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/player.js"></script>
+  <script src="/assets/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>全卡面一览 ｜ 桃井爱莉  FanAiri</title>
+  <meta name="description" content="桃井爱莉全卡面一览 更新可能有延迟">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <script src="/assets/js/boot.js"></script>
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body data-page="cards">
+  <div id="siteHeaderMount"></div>
+  <main id="mainContent">
+    <section class="section" id="cards">
+      <div class="container">
+        <header class="section-head" data-reveal>
+          <div>
+            <span class="eyebrow">CARD GALLERY</span>
+            <h2 class="section-title">全卡面一览</h2>
+            <p class="section-sub">按照卡面上线时间排序</p>
+          </div>
+        </header>
+
+        <div class="toolbar">
+          <div class="segmented" id="cardTabs" role="tablist" aria-label="卡面版本">
+            <button type="button" class="seg-btn is-active" data-view="all" role="tab" aria-selected="true">全部</button>
+            <button type="button" class="seg-btn" data-view="untrained" role="tab" aria-selected="false">特训前</button>
+            <button type="button" class="seg-btn" data-view="trained" role="tab" aria-selected="false">特训后</button>
+          </div>
+        </div>
+
+        <div class="card-groups" id="cardGrid" aria-live="polite"></div>
+        <div class="empty-state" id="cardEmpty" hidden>
+          <span class="empty-icon" aria-hidden="true">✧</span>
+          <h3>暂时还没有卡面</h3>
+          <p>卡面正在准备中，请稍后再来看看 </p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="siteFooterMount"></div>
+
+  <dialog class="dialog dialog-wide" id="cardDialog" aria-labelledby="cardDialogTitle">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="cardDialogTitle">卡面</h2>
+        <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+      <div class="card-detail">
+        <div class="card-detail-media">
+          <button class="gallery-nav prev" type="button" id="cardDialogPrev" aria-label="上一张">‹</button>
+          <img id="cardDialogImage" alt="">
+          <button class="gallery-nav next" type="button" id="cardDialogNext" aria-label="下一张">›</button>
+        </div>
+        <div class="card-detail-info">
+          <div class="card-dialog-stars" id="cardDialogRarity" hidden></div>
+          <h3 id="cardDialogSubtitle"></h3>
+          <div class="segmented segmented-sm" id="cardDialogSides" role="tablist" aria-label="卡面版本"></div>
+
+          <dl class="card-facts" id="cardDialogFacts">
+            <div class="card-fact-row">
+              <dt>卡面属性</dt>
+              <dd class="card-fact-attr">
+                <img class="card-attr-icon" id="cardDialogAttrIcon" alt="">
+                <span id="cardDialogAttr"></span>
+              </dd>
+            </div>
+            <div class="card-fact-row">
+              <dt>上线时间</dt>
+              <dd id="cardDialogRelease"></dd>
+            </div>
+            <div class="card-fact-row">
+              <dt>卡牌类型</dt>
+              <dd id="cardDialogCardType"></dd>
+            </div>
+            <div class="card-fact-row">
+              <dt>是否带发型</dt>
+              <dd id="cardDialogHair"></dd>
+            </div>
+            <div class="card-fact-row">
+              <dt>所属活动</dt>
+              <dd><a class="card-event-link" id="cardDialogEvent" href="#" target="_blank" rel="noopener noreferrer"></a></dd>
+            </div>
+            <div class="card-fact-row card-fact-skill">
+              <dt>卡面技能<br><small>满级后</small></dt>
+              <dd>
+                <strong class="card-skill-name" id="cardDialogSkillName"></strong>
+                <span class="card-skill-desc" id="cardDialogSkillMax"></span>
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+      <div class="card-sekai-row">
+        <a class="btn btn-ghost" id="cardDialogSekaiLink" href="#" target="_blank" rel="noopener noreferrer" hidden>在 Sekai Viewer 查看此卡面 ↗</a>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="/assets/js/shell.js"></script>
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/cards.js"></script>
+  <script src="/assets/js/player.js"></script>
+  <script src="/assets/js/app.js"></script>
+</body>
+</html>

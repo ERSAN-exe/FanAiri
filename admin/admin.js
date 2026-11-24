@@ -1,0 +1,1252 @@
+(function () {
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+  const STATUS_LABELS = { pending: '待审核', approved: '已通过', rejected: '未通过' };
+  const state = {
+    user: null,
+    tab: 'overview',
+    stats: null,
+    works: [],
+    chat: [],
+    users: [],
+    announcements: [],
+    worksFilter: 'pending',
+    userQuery: '',
+    timer: null,
+    aiTimer: null,
+  };
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  function button(label, className, onClick) {
+    const node = el('button', className, label);
+    node.type = 'button';
+    if (onClick) node.addEventListener('click', onClick);
+    return node;
+  }
+
+  function fmtDate(iso) {
+    const stamp = Date.parse(iso);
+    if (!Number.isFinite(stamp)) return '—';
+    const date = new Date(stamp);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+      date.getDate(),
+    ).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(
+      date.getMinutes(),
+    ).padStart(2, '0')}`;
+  }
+
+  function fmtAgo(iso) {
+    const stamp = Date.parse(iso);
+    if (!Number.isFinite(stamp)) return '';
+    const diff = Date.now() - stamp;
+    if (diff < 60 * 1000) return '刚刚';
+    if (diff < 60 * 60 * 1000) return `${Math.floor(diff / 60000)} 分钟前`;
+    if (diff < 24 * 60 * 60 * 1000) return `${Math.floor(diff / 3600000)} 小时前`;
+    return `${Math.floor(diff / 86400000)} 天前`;
+  }
+
+  function fmtBytes(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number) || number <= 0) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB'];
+    let size = number;
+    let index = 0;
+    while (size >= 1024 && index < units.length - 1) {
+      size /= 1024;
+      index += 1;
+    }
+    return `${size.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
+  }
+
+  function fmtNumber(value) {
+    return Number(value || 0).toLocaleString('zh-CN');
+  }
+
+  function toast(message, type = 'info') {
+    const stack = $('#adminToasts');
+    if (!stack) return;
+    const node = el('div', `admin-toast ${type}`, message);
+    stack.appendChild(node);
+    window.setTimeout(() => {
+      node.classList.add('is-leaving');
+      window.setTimeout(() => node.remove(), 300);
+    }, 2800);
+  }
+
+  async function request(path, options = {}) {
+    const { method = 'GET', body, skipAuth = false } = options;
+    const headers = {};
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const response = await fetch(path, {
+      method,
+      headers,
+      credentials: 'same-origin',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await response.text();
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = null;
+    }
+    if (!response.ok) {
+      if (!skipAuth && (response.status === 401 || response.status === 403)) {
+        showLogin('登录状态已失效或没有管理员权限，请重新登录');
+      }
+      const error = new Error((data && data.error) || `请求失败（${response.status}）`);
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  }
+
+  function showLogin(message = '') {
+    state.user = null;
+    if (state.aiTimer) {
+      clearInterval(state.aiTimer);
+      state.aiTimer = null;
+    }
+    const loginView = $('#loginView');
+    const app = $('#adminApp');
+    if (loginView) loginView.hidden = false;
+    if (app) app.hidden = true;
+    const name = $('#adminUserName');
+    const logoutBtn = $('#adminLogout');
+    if (name) name.hidden = true;
+    if (logoutBtn) logoutBtn.hidden = true;
+    const error = $('#loginError');
+    if (error) {
+      error.textContent = message;
+      error.hidden = !message;
+    }
+    if (state.timer) {
+      clearInterval(state.timer);
+      state.timer = null;
+    }
+  }
+
+  function showApp() {
+    const loginView = $('#loginView');
+    const app = $('#adminApp');
+    if (loginView) loginView.hidden = true;
+    if (app) app.hidden = false;
+    const name = $('#adminUserName');
+    const logoutBtn = $('#adminLogout');
+    if (name) {
+      name.hidden = false;
+      name.textContent = `${state.user.displayName} · ${
+        state.user.username === '01ersan23' ? '站长' : '管理员'
+      }`;
+    }
+    if (logoutBtn) logoutBtn.hidden = false;
+  }
+
+  function startAutoRefresh() {
+    if (state.timer) clearInterval(state.timer);
+    state.timer = window.setInterval(() => {
+      if (!state.user) return;
+      if (state.tab === 'overview') refreshStats().catch(() => {});
+    }, 30000);
+  }
+
+  async function login(event) {
+    event.preventDefault();
+    const form = $('#loginForm');
+    const submit = $('#loginSubmit');
+    if (!form || !submit) return;
+    const data = new FormData(form);
+    const username = String(data.get('username') || '').trim();
+    const password = String(data.get('password') || '');
+    if (!username || !password) {
+      showLogin('请填写用户名和密码');
+      return;
+    }
+    submit.disabled = true;
+    submit.textContent = '登录中…';
+    try {
+      const result = await request('/api/auth/login', {
+        method: 'POST',
+        body: { username, password },
+        skipAuth: true,
+      });
+      if (!result.user || !result.user.isAdmin) {
+        await request('/api/auth/logout', {
+          method: 'POST',
+          body: {},
+          skipAuth: true,
+        }).catch(() => {});
+        throw new Error('该账号没有管理员权限');
+      }
+      state.user = result.user;
+      form.reset();
+      showApp();
+      startAutoRefresh();
+      await loadAll();
+      toast(`欢迎回来，${state.user.displayName}`, 'success');
+    } catch (error) {
+      const passwordInput = form.elements.password;
+      if (passwordInput) passwordInput.value = '';
+      showLogin(error.message || '登录失败');
+    } finally {
+      submit.disabled = false;
+      submit.textContent = '登录后台';
+    }
+  }
+
+  async function logout() {
+    try {
+      await request('/api/auth/logout', { method: 'POST', body: {}, skipAuth: true });
+    } catch {
+
+    }
+    state.stats = null;
+    state.works = [];
+    state.chat = [];
+    state.users = [];
+    state.announcements = [];
+    const content = $('#adminContent');
+    if (content) content.textContent = '';
+    showLogin();
+    toast('已退出后台', 'success');
+  }
+
+  async function loadAll() {
+    const [stats, works, chat, users, announcements] = await Promise.all([
+      request('/api/admin/stats'),
+      request('/api/admin/works'),
+      request('/api/admin/chat'),
+      request('/api/admin/users'),
+      request('/api/announcements'),
+    ]);
+    state.stats = stats;
+    state.works = Array.isArray(works.works) ? works.works : [];
+    state.chat = Array.isArray(chat.messages) ? chat.messages : [];
+    state.users = Array.isArray(users.users) ? users.users : [];
+    state.announcements = Array.isArray(announcements.announcements)
+      ? announcements.announcements
+      : [];
+    render();
+  }
+
+  async function refreshStats() {
+    const stats = await request('/api/admin/stats');
+    state.stats = stats;
+    if (state.tab === 'overview') render();
+  }
+
+  function setTab(tab) {
+    state.tab = tab;
+    $$('#adminTabs [data-view]').forEach((node) => {
+      node.classList.toggle('is-active', node.dataset.view === tab);
+    });
+    render();
+    if (tab === 'overview') refreshStats().catch((error) => toast(error.message, 'error'));
+  }
+
+  function render() {
+    const content = $('#adminContent');
+    if (!content) return;
+    content.textContent = '';
+    if (!state.user) return;
+    if (state.tab === 'overview') renderOverview(content);
+    else if (state.tab === 'works') renderWorks(content);
+    else if (state.tab === 'chat') renderChat(content);
+    else if (state.tab === 'users') renderUsers(content);
+    else if (state.tab === 'announcements') renderAnnouncements(content);
+    else if (state.tab === 'ai') renderAiSettings(content);
+  }
+
+  async function boot() {
+    try {
+      const me = await request('/api/auth/me', { skipAuth: true });
+      if (me && me.user && me.user.isAdmin) {
+        state.user = me.user;
+        showApp();
+        startAutoRefresh();
+        await loadAll();
+      } else {
+        showLogin(me && me.user ? '当前账号没有管理员权限，请使用管理员账号登录' : '');
+      }
+    } catch {
+      showLogin();
+    }
+  }
+
+  function statusBadge(status) {
+    if (status === 'pending') return el('span', 'admin-badge pending', STATUS_LABELS.pending);
+    if (status === 'rejected') return el('span', 'admin-badge rejected', STATUS_LABELS.rejected);
+    return el('span', 'admin-badge approved', STATUS_LABELS.approved);
+  }
+
+  function sectionHead(title, sub, actions = null) {
+    const head = el('div', 'admin-section-head');
+    const text = el('div');
+    text.appendChild(el('h2', 'admin-section-title', title));
+    if (sub) text.appendChild(el('p', 'admin-section-sub', sub));
+    head.appendChild(text);
+    if (actions) head.appendChild(actions);
+    return head;
+  }
+
+  function empty(message) {
+    return el('div', 'admin-empty', message);
+  }
+
+  function statCard(label, value, note) {
+    const card = el('div', 'admin-stat');
+    card.appendChild(el('span', 'admin-stat-label', label));
+    card.appendChild(el('strong', 'admin-stat-value', value));
+    if (note) card.appendChild(el('span', 'admin-stat-note', note));
+    return card;
+  }
+
+  function fmtUptime(seconds) {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor((total % 86400) / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    if (days) return `${days} 天 ${hours} 小时`;
+    if (hours) return `${hours} 小时 ${minutes} 分`;
+    return `${minutes} 分钟`;
+  }
+
+  function renderOverview(root) {
+    const stats = state.stats;
+    if (!stats) {
+      root.appendChild(empty('正在加载统计数据…'));
+      return;
+    }
+    const counts = stats.counts || {};
+    const metrics = stats.metrics || {};
+    const today = metrics.today || {};
+    const totals = metrics.totals || {};
+
+    root.appendChild(
+      sectionHead(
+        '网站概览',
+        '访问量、注册请求、内容审核与服务状态',
+        button('刷新数据', 'admin-btn ghost small', () => {
+          refreshStats().catch((error) => toast(error.message, 'error'));
+        }),
+      ),
+    );
+
+    const grid = el('div', 'admin-stat-grid');
+    grid.append(
+      statCard('今日访问', fmtNumber(today.pageViews), `独立访客 ${fmtNumber(today.uniqueVisitors)}`),
+      statCard('总访问量', fmtNumber(totals.pageViews), '首页累计访问'),
+      statCard('今日注册请求', fmtNumber(today.registrationAttempts), `成功 ${fmtNumber(today.registrations)}`),
+      statCard('注册成功 / 失败', `${fmtNumber(totals.registrations)} / ${fmtNumber(totals.registrationFailures)}`, '历史累计'),
+      statCard('注册用户', fmtNumber(counts.users), `当前在线 ${fmtNumber(counts.online)}`),
+      statCard('待审核插画', fmtNumber(counts.works ? counts.works.pending : 0), `共 ${fmtNumber(counts.works ? counts.works.total : 0)} 张`),
+      statCard('聊天消息', fmtNumber(counts.chat ? counts.chat.messages : 0), '讨论区即时消息'),
+    );
+    root.appendChild(grid);
+
+    const chartPanel = el('section', 'admin-panel');
+    const chartHead = el('div', 'admin-panel-head');
+    chartHead.appendChild(el('h3', 'admin-panel-title', '近 14 日访问量'));
+    chartHead.appendChild(el('span', 'admin-panel-note', '柱状图按每日访问次数统计'));
+    chartPanel.appendChild(chartHead);
+    const days = Array.isArray(metrics.days) ? metrics.days : [];
+    if (!days.length) {
+      chartPanel.appendChild(empty('还没有访问数据，刷新前台页面后即可开始统计'));
+    } else {
+      const chart = el('div', 'admin-chart');
+      const max = Math.max(1, ...days.map((day) => Number(day.pageViews) || 0));
+      days.forEach((day) => {
+        const bar = el('div', 'admin-chart-bar');
+        const track = el('div', 'admin-chart-track');
+        const fill = el('div', 'admin-chart-fill');
+        fill.style.height = `${Math.max(2, Math.round(((Number(day.pageViews) || 0) / max) * 100))}%`;
+        fill.title = `${day.date}：${day.pageViews} 次访问，${day.uniqueVisitors} 位独立访客`;
+        track.appendChild(fill);
+        bar.appendChild(track);
+        bar.appendChild(el('span', 'admin-chart-label', day.date.slice(5)));
+        chart.appendChild(bar);
+      });
+      chartPanel.appendChild(chart);
+    }
+    root.appendChild(chartPanel);
+
+    const twoCol = el('div', 'admin-two-col');
+    const usersPanel = el('section', 'admin-panel');
+    const usersHead = el('div', 'admin-panel-head');
+    usersHead.appendChild(el('h3', 'admin-panel-title', '最近注册'));
+    usersHead.appendChild(el('span', 'admin-panel-note', '按注册时间倒序'));
+    usersPanel.appendChild(usersHead);
+    const recentUsers = (stats.recent && stats.recent.users) || [];
+    if (!recentUsers.length) {
+      usersPanel.appendChild(empty('暂无注册用户'));
+    } else {
+      const list = el('div', 'admin-info-list');
+      recentUsers.forEach((user) => {
+        const row = el('div', 'admin-info-row');
+        row.appendChild(el('span', 'admin-info-label', user.displayName));
+        row.appendChild(el('span', 'admin-info-value', `${user.username} · ${fmtAgo(user.createdAt)}`));
+        list.appendChild(row);
+      });
+      usersPanel.appendChild(list);
+    }
+    twoCol.appendChild(usersPanel);
+
+    const serverPanel = el('section', 'admin-panel');
+    const serverHead = el('div', 'admin-panel-head');
+    serverHead.appendChild(el('h3', 'admin-panel-title', '服务状态'));
+    serverHead.appendChild(el('span', 'admin-panel-note', '实时'));
+    serverPanel.appendChild(serverHead);
+    const server = stats.server || {};
+    const memory = server.memory || {};
+    const systemMemory = server.systemMemory || {};
+    const info = el('div', 'admin-info-list');
+    const infoRows = [
+      ['运行时间', fmtUptime(server.uptimeSeconds)],
+      ['Node.js', server.node || '—'],
+      ['平台', `${server.platform || '—'} / ${server.arch || '—'}`],
+      ['CPU', `${server.cpuCount || 0} 核 · ${server.cpuModel || '—'}`],
+      ['进程内存', `RSS ${fmtBytes(memory.rss)} · Heap ${fmtBytes(memory.heapUsed)}`],
+      ['系统内存', `${fmtBytes(systemMemory.free)} 可用 / ${fmtBytes(systemMemory.total)}`],
+      ['负载', Array.isArray(server.loadavg) ? server.loadavg.join(' / ') : '—'],
+      ['PID', String(server.pid || '—')],
+    ];
+    infoRows.forEach(([label, value]) => {
+      const row = el('div', 'admin-info-row');
+      row.appendChild(el('span', 'admin-info-label', label));
+      row.appendChild(el('span', 'admin-info-value', value));
+      info.appendChild(row);
+    });
+    serverPanel.appendChild(info);
+    twoCol.appendChild(serverPanel);
+    root.appendChild(twoCol);
+
+    const quick = el('section', 'admin-section');
+    quick.appendChild(sectionHead('待办审核', '新投稿默认进入审核队列'));
+    const pendingWorks = state.works.filter((work) => work.status === 'pending').slice(0, 3);
+    if (!pendingWorks.length) {
+      quick.appendChild(empty('当前没有待审核内容'));
+    } else {
+      const quickList = el('div', 'admin-list');
+      pendingWorks.forEach((work) => {
+        const row = el('div', 'admin-review');
+        const media = el('div', 'admin-review-media');
+        const img = el('img');
+        img.src = work.url;
+        img.alt = work.title;
+        media.appendChild(img);
+        row.appendChild(media);
+        const body = el('div', 'admin-review-body');
+        const head = el('div', 'admin-review-head');
+        head.appendChild(statusBadge(work.status));
+        head.appendChild(el('strong', 'admin-review-title', work.title));
+        body.appendChild(head);
+        body.appendChild(
+          el(
+            'div',
+            'admin-review-meta',
+            `插画 · ${work.author ? work.author.displayName : '—'} · ${fmtAgo(work.createdAt)}`,
+          ),
+        );
+        const actions = el('div', 'admin-review-actions');
+        actions.appendChild(
+          button('通过', 'admin-btn approve small', () => changeWorkStatus(work.id, 'approved')),
+        );
+        actions.appendChild(
+          button('拒绝', 'admin-btn danger small', () => changeWorkStatus(work.id, 'rejected')),
+        );
+        actions.appendChild(button('查看', 'admin-btn ghost small', () => openWorkDetail(work)));
+        body.appendChild(actions);
+        row.appendChild(body);
+        quickList.appendChild(row);
+      });
+      quick.appendChild(quickList);
+    }
+    root.appendChild(quick);
+  }
+
+  function makeFilterBar(current, onChange) {
+    const wrap = el('div', 'admin-filters');
+    [
+      ['pending', '待审核'],
+      ['approved', '已通过'],
+      ['rejected', '未通过'],
+      ['all', '全部'],
+    ].forEach(([value, label]) => {
+      wrap.appendChild(
+        button(label, `admin-filter${current === value ? ' is-active' : ''}`, () => onChange(value)),
+      );
+    });
+    return wrap;
+  }
+
+  function workCard(work) {
+    const row = el('div', 'admin-review');
+    const media = el('div', 'admin-review-media');
+    const img = el('img');
+    img.src = work.url;
+    img.alt = work.title;
+    img.loading = 'lazy';
+    img.style.cursor = 'zoom-in';
+    img.addEventListener('click', () => openWorkDetail(work));
+    media.appendChild(img);
+    row.appendChild(media);
+
+    const body = el('div', 'admin-review-body');
+    const head = el('div', 'admin-review-head');
+    head.appendChild(statusBadge(work.status));
+    if (work.reprint) head.appendChild(el('span', 'admin-badge reprint', '转载'));
+    head.appendChild(el('strong', 'admin-review-title', work.title));
+    body.appendChild(head);
+    body.appendChild(
+      el(
+        'div',
+        'admin-review-meta',
+        `${work.author ? work.author.displayName : '—'} · ${fmtAgo(work.createdAt)} · ♥ ${work.likes || 0} · ${work.id}`,
+      ),
+    );
+    if (work.description) body.appendChild(el('p', 'admin-review-desc', work.description));
+
+    const actions = el('div', 'admin-review-actions');
+    if (work.status !== 'approved') {
+      actions.appendChild(
+        button('通过', 'admin-btn approve small', () => changeWorkStatus(work.id, 'approved')),
+      );
+    }
+    if (work.status !== 'rejected') {
+      actions.appendChild(
+        button('拒绝', 'admin-btn danger small', () => changeWorkStatus(work.id, 'rejected')),
+      );
+    }
+    if (work.status !== 'pending') {
+      actions.appendChild(
+        button('转为待审', 'admin-btn soft small', () => changeWorkStatus(work.id, 'pending')),
+      );
+    }
+    actions.appendChild(button('查看', 'admin-btn ghost small', () => openWorkDetail(work)));
+    actions.appendChild(button('删除', 'admin-btn danger small', () => removeWork(work)));
+    body.appendChild(actions);
+    row.appendChild(body);
+    return row;
+  }
+
+  async function changeWorkStatus(id, status) {
+    try {
+      await request(`/api/admin/works/${encodeURIComponent(id)}/status`, {
+        method: 'POST',
+        body: { status },
+      });
+      toast(`插画已${status === 'approved' ? '通过' : status === 'rejected' ? '拒绝' : '转为待审'}`, 'success');
+      await loadAll();
+    } catch (error) {
+      toast(error.message || '操作失败', 'error');
+    }
+  }
+
+  async function removeWork(work) {
+    if (!window.confirm(`确定删除插画「${work.title}」吗？删除后无法恢复`)) return;
+    try {
+      await request(`/api/admin/works/${encodeURIComponent(work.id)}`, { method: 'DELETE' });
+      toast('插画已删除', 'success');
+      await loadAll();
+    } catch (error) {
+      toast(error.message || '删除失败', 'error');
+    }
+  }
+
+  function renderWorks(root) {
+    root.appendChild(
+      sectionHead('插画审核', '通过后才会出现在前台作品墙；拒绝或待审只有作者和管理员可见'),
+    );
+    const list = state.works.filter(
+      (work) => state.worksFilter === 'all' || work.status === state.worksFilter,
+    );
+    const toolbar = el('div', 'admin-toolbar');
+    toolbar.appendChild(
+      makeFilterBar(state.worksFilter, (value) => {
+        state.worksFilter = value;
+        render();
+      }),
+    );
+    toolbar.appendChild(el('span', 'admin-count', `${list.length} 条记录`));
+    root.appendChild(toolbar);
+
+    if (!list.length) {
+      root.appendChild(empty('这个分类下还没有插画'));
+      return;
+    }
+    const wrapper = el('div', 'admin-list');
+    list.forEach((work) => wrapper.appendChild(workCard(work)));
+    root.appendChild(wrapper);
+  }
+
+  async function removeChatMessage(message) {
+    if (!window.confirm('确定删除这条聊天消息吗？')) return;
+    try {
+      await request(`/api/admin/chat/${encodeURIComponent(message.id)}`, { method: 'DELETE' });
+      toast('聊天消息已删除', 'success');
+      await loadAll();
+    } catch (error) {
+      toast(error.message || '删除失败', 'error');
+    }
+  }
+
+  function renderChat(root) {
+    root.appendChild(
+      sectionHead('聊天管理', '讨论区消息会即时公开；发现不当内容可以在这里删除'),
+    );
+    const list = state.chat.slice().reverse();
+    const toolbar = el('div', 'admin-toolbar');
+    toolbar.appendChild(el('span', 'admin-count', `${list.length} 条消息`));
+    root.appendChild(toolbar);
+
+    if (!list.length) {
+      root.appendChild(empty('讨论区还没有聊天消息'));
+      return;
+    }
+
+    const wrapper = el('div', 'admin-list');
+    list.forEach((message) => {
+      const row = el('div', 'admin-review');
+      const body = el('div', 'admin-review-body');
+      const head = el('div', 'admin-review-head');
+      head.appendChild(el('span', 'admin-badge', '聊天'));
+      head.appendChild(
+        el('strong', 'admin-review-title', message.author ? message.author.displayName : '—'),
+      );
+      body.appendChild(head);
+      body.appendChild(
+        el('div', 'admin-review-meta', `${fmtAgo(message.createdAt)} · ${fmtDate(message.createdAt)}`),
+      );
+      body.appendChild(el('p', 'admin-chat-text', message.body));
+      const actions = el('div', 'admin-review-actions');
+      actions.appendChild(
+        button('删除', 'admin-btn danger small', () => removeChatMessage(message)),
+      );
+      body.appendChild(actions);
+      row.appendChild(body);
+      wrapper.appendChild(row);
+    });
+    root.appendChild(wrapper);
+  }
+
+  function openDetail(title, content) {
+    const dialog = $('#detailDialog');
+    const titleNode = $('#detailTitle');
+    const contentNode = $('#detailContent');
+    if (!dialog || !contentNode) return;
+    if (titleNode) titleNode.textContent = title;
+    contentNode.textContent = '';
+    contentNode.appendChild(content);
+    if (dialog.open) return;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  }
+
+  function closeDetail() {
+    const dialog = $('#detailDialog');
+    if (dialog && dialog.open && typeof dialog.close === 'function') dialog.close();
+  }
+
+  function openWorkDetail(work) {
+    const wrapper = el('div');
+    const imageWrap = el('div', 'admin-detail-image');
+    const img = el('img');
+    img.src = work.url;
+    img.alt = work.title;
+    imageWrap.appendChild(img);
+    wrapper.appendChild(imageWrap);
+
+    const meta = el('div', 'admin-detail-meta');
+    meta.appendChild(statusBadge(work.status));
+    if (work.reprint) meta.appendChild(el('span', 'admin-badge reprint', '转载'));
+    meta.appendChild(el('span', '', `作者：${work.author ? work.author.displayName : '—'}`));
+    meta.appendChild(el('span', '', fmtDate(work.createdAt)));
+    meta.appendChild(el('span', '', `♥ ${work.likes || 0}`));
+    wrapper.appendChild(meta);
+
+    if (work.description) wrapper.appendChild(el('p', 'admin-detail-text', work.description));
+
+    const actions = el('div', 'admin-btn-row');
+    actions.style.marginTop = '14px';
+    if (work.status !== 'approved') {
+      actions.appendChild(
+        button('通过', 'admin-btn approve small', () => {
+          changeWorkStatus(work.id, 'approved').then(closeDetail);
+        }),
+      );
+    }
+    if (work.status !== 'rejected') {
+      actions.appendChild(
+        button('拒绝', 'admin-btn danger small', () => {
+          changeWorkStatus(work.id, 'rejected').then(closeDetail);
+        }),
+      );
+    }
+    actions.appendChild(
+      button('删除', 'admin-btn danger small', () => {
+        removeWork(work).then(closeDetail);
+      }),
+    );
+    wrapper.appendChild(actions);
+    openDetail(work.title || '插画详情', wrapper);
+  }
+
+  async function changeUserRole(user) {
+    const role = user.role === 'admin' ? 'user' : 'admin';
+    const label = role === 'admin' ? '设为管理员' : '取消管理员';
+    if (!window.confirm(`确定要${label}「${user.displayName}」吗？`)) return;
+    try {
+      const data = await request(`/api/admin/users/${encodeURIComponent(user.id)}/role`, {
+        method: 'POST',
+        body: { role },
+      });
+      if (Array.isArray(data.users)) state.users = data.users;
+      toast(role === 'admin' ? '已设为管理员' : '已取消管理员', 'success');
+      render();
+    } catch (error) {
+      toast(error.message || '操作失败', 'error');
+    }
+  }
+
+  async function toggleUserBan(user) {
+    const banned = !user.banned;
+    if (!window.confirm(`确定要${banned ? '封禁' : '解封'}「${user.displayName}」吗？`)) return;
+    try {
+      const data = await request(`/api/admin/users/${encodeURIComponent(user.id)}/ban`, {
+        method: 'POST',
+        body: { banned },
+      });
+      if (Array.isArray(data.users)) state.users = data.users;
+      toast(banned ? '用户已封禁' : '用户已解封', 'success');
+      render();
+    } catch (error) {
+      toast(error.message || '操作失败', 'error');
+    }
+  }
+
+  async function toggleUserBadge(user, badge) {
+    const labels = { sponsor: '赞助者', artist: '画师' };
+    const label = labels[badge] || '标识';
+    const next = !user[badge];
+    if (!window.confirm(`确定要${next ? '设为' : '取消'}${label}「${user.displayName}」吗？`)) return;
+    try {
+      const data = await request(`/api/admin/users/${encodeURIComponent(user.id)}/badge`, {
+        method: 'POST',
+        body: { badge, value: next },
+      });
+      if (Array.isArray(data.users)) state.users = data.users;
+      toast(next ? `已设为${label}` : `已取消${label}`, 'success');
+      render();
+    } catch (error) {
+      toast(error.message || '操作失败', 'error');
+    }
+  }
+
+  function userMatchesQuery(user, query) {
+    if (!query) return true;
+    return [user.displayName, user.username, user.email, user.id]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(query);
+  }
+
+  async function removeUser(user) {
+    if (!window.confirm(`确定删除用户「${user.displayName}」吗？用户文件会被永久删除`)) return;
+    try {
+      const data = await request(`/api/admin/users/${encodeURIComponent(user.id)}`, {
+        method: 'DELETE',
+      });
+      if (Array.isArray(data.users)) state.users = data.users;
+      toast('用户已删除', 'success');
+      render();
+    } catch (error) {
+      toast(error.message || '删除失败', 'error');
+    }
+  }
+
+  function userCard(user) {
+    const row = el('article', 'admin-user-row');
+    const avatar = el('div', 'admin-user-avatar');
+    avatar.style.background = user.avatarColor || '#FFAACC';
+    if (user.avatarUrl) {
+      const img = el('img');
+      img.src = user.avatarUrl;
+      img.alt = user.displayName || '用户头像';
+      avatar.appendChild(img);
+    } else {
+      avatar.textContent = Array.from(user.displayName || '?')[0] || '?';
+    }
+    row.appendChild(avatar);
+
+    const body = el('div', 'admin-user-body');
+    const head = el('div', 'admin-user-head');
+    head.appendChild(el('strong', 'admin-user-name', user.displayName || '未命名用户'));
+    const roleLabel =
+      user.username === '01ersan23' ? '站长' : user.role === 'admin' ? '管理员' : '普通用户';
+    head.appendChild(
+      el(
+        'span',
+        `admin-badge ${user.role === 'admin' ? 'official' : ''}`,
+        roleLabel,
+      ),
+    );
+    if (user.banned) head.appendChild(el('span', 'admin-badge rejected', '已封禁'));
+    if (user.sponsor) head.appendChild(el('span', 'admin-badge sponsor', '赞助者'));
+    if (user.artist) head.appendChild(el('span', 'admin-badge artist', '画师'));
+    body.appendChild(head);
+
+    const meta = el('div', 'admin-user-meta');
+    meta.appendChild(el('span', '', `@${user.username}`));
+    meta.appendChild(el('span', '', user.email || '未填写邮箱'));
+    meta.appendChild(el('span', '', `注册于 ${fmtDate(user.createdAt)}`));
+    if (user.lastLoginAt) meta.appendChild(el('span', '', `最近登录 ${fmtAgo(user.lastLoginAt)}`));
+    body.appendChild(meta);
+
+    const actions = el('div', 'admin-user-actions');
+    if (state.user && state.user.id === user.id) {
+      actions.appendChild(el('span', 'admin-muted', '当前登录账号'));
+    } else if (user.username === '01ersan23') {
+      actions.appendChild(el('span', 'admin-muted', '内置站长账号'));
+    } else {
+      actions.appendChild(
+        button(user.role === 'admin' ? '取消管理员' : '设为管理员', 'admin-btn soft small', () =>
+          changeUserRole(user),
+        ),
+      );
+      actions.appendChild(
+        button(user.sponsor ? '取消赞助者' : '设为赞助者', 'admin-btn soft small', () =>
+          toggleUserBadge(user, 'sponsor'),
+        ),
+      );
+      actions.appendChild(
+        button(user.artist ? '取消画师' : '设为画师', 'admin-btn soft small', () =>
+          toggleUserBadge(user, 'artist'),
+        ),
+      );
+      actions.appendChild(
+        button(user.banned ? '解封' : '封禁', 'admin-btn ghost small', () => toggleUserBan(user)),
+      );
+      actions.appendChild(button('删除用户', 'admin-btn danger small', () => removeUser(user)));
+    }
+    body.appendChild(actions);
+    row.appendChild(body);
+    return row;
+  }
+
+  function aiStatusLabel(status) {
+    return {
+      allowed: '通过',
+      blocked: '已拦截',
+      error: '调用异常',
+      skipped: '未执行（AI 未启用）',
+    }[status] || '暂无记录';
+  }
+
+  function aiStatusClass(status) {
+    return { allowed: 'approved', blocked: 'rejected', error: 'pending' }[status] || '';
+  }
+
+  function renderAiAudit(config) {
+    const audit = config.audit || {};
+    const stats = audit.stats || {};
+    const panel = el('section', 'admin-panel admin-ai-audit');
+    const head = el('div', 'admin-ai-audit-head');
+    const title = el('div');
+    title.appendChild(el('h3', 'admin-panel-title', 'AI 工作状态'));
+    title.appendChild(el('p', 'admin-hint', '这里会记录最近审核的是哪类内容、文本摘要、通过 / 拦截结果和接口异常，便于确认 AI 是否正常工作；页面每 10 秒自动刷新状态'));
+    head.appendChild(title);
+    const actions = el('div', 'admin-ai-actions');
+    actions.appendChild(button('刷新状态', 'admin-btn small', () => render()));
+    const test = button('测试 AI 审核', 'admin-btn small primary', async () => {
+      test.disabled = true;
+      test.textContent = '测试中…';
+      try {
+        const data = await request('/api/admin/ai-config/test', { method: 'POST', body: {} });
+        const verdict = data && data.verdict ? data.verdict : {};
+        const label = aiStatusLabel(verdict.status);
+        toast(`AI 测试结果：${label}${verdict.reason ? ` · ${verdict.reason}` : ''}`, verdict.status === 'error' ? 'error' : 'success');
+        render();
+      } catch (error) {
+        toast(error.message || 'AI 测试失败', 'error');
+      } finally {
+        test.disabled = false;
+        test.textContent = '测试 AI 审核';
+      }
+    });
+    actions.appendChild(test);
+    head.appendChild(actions);
+    panel.appendChild(head);
+
+    const metrics = el('div', 'admin-ai-metrics');
+    [
+      ['最近审核', stats.lastAt ? fmtDate(stats.lastAt) : '暂无'],
+      ['最近结果', aiStatusLabel(stats.lastStatus)],
+      ['通过', fmtNumber(stats.allowed || 0)],
+      ['拦截', fmtNumber(stats.blocked || 0)],
+      ['异常', fmtNumber(stats.errors || 0)],
+    ].forEach(([label, value]) => {
+      const item = el('div', 'admin-ai-metric');
+      item.appendChild(el('span', 'admin-ai-metric-label', label));
+      item.appendChild(el('strong', 'admin-ai-metric-value', String(value)));
+      metrics.appendChild(item);
+    });
+    panel.appendChild(metrics);
+
+    const note = el(
+      'p',
+      'admin-ai-audit-note',
+      !config.enabled
+        ? 'AI 审核当前未启用，文本会直接发布；启用并保存 API Key 后才会开始记录审核结果'
+        : !config.apiKeySet
+          ? 'AI 审核已勾选启用，但还没有保存 API Key，暂时不会执行审核'
+          : stats.lastAt
+            ? `AI 审核已启用，最近一次审核发生在 ${fmtDate(stats.lastAt)}；下方为最近记录`
+            : 'AI 审核已启用，等待首次审核记录发布昵称、讨论区、聊天或插画简介后会出现在这里',
+    );
+    panel.appendChild(note);
+
+    const logs = Array.isArray(audit.logs) ? audit.logs : [];
+    if (!logs.length) {
+      panel.appendChild(empty('还没有 AI 审核记录'));
+      return panel;
+    }
+    const list = el('div', 'admin-ai-logs');
+    logs.forEach((log) => {
+      const row = el('article', 'admin-ai-log');
+      const logHead = el('div', 'admin-ai-log-head');
+      logHead.appendChild(
+        el('span', `admin-badge ${aiStatusClass(log.status)}`, aiStatusLabel(log.status)),
+      );
+      logHead.appendChild(el('strong', '', log.context || '用户内容'));
+      logHead.appendChild(el('time', '', fmtDate(log.at)));
+      row.appendChild(logHead);
+      row.appendChild(el('p', 'admin-ai-log-text', `审核内容：${log.text || '（空）'}`));
+      if (log.reason) row.appendChild(el('p', 'admin-ai-log-reason', `AI 结果：${log.reason}`));
+      const meta = [];
+      if (log.model) meta.push(`模型 ${log.model}`);
+      if (Number.isFinite(log.durationMs)) meta.push(`${log.durationMs} ms`);
+      if (meta.length) row.appendChild(el('p', 'admin-ai-log-meta', meta.join(' · ')));
+      list.appendChild(row);
+    });
+    panel.appendChild(list);
+    panel.appendChild(
+      el('p', 'admin-hint', `只保留最近 ${audit.limit || 120} 条审核记录；异常记录表示 AI 服务没有正常返回`),
+    );
+    return panel;
+  }
+
+  async function renderAiSettings(root) {
+    if (state.aiTimer) {
+      clearInterval(state.aiTimer);
+      state.aiTimer = null;
+    }
+    root.appendChild(
+      sectionHead(
+        'AI 聊天审核',
+        '使用 OpenAI 兼容接口审核昵称、讨论区、聊天和插画简介；AI 判定违规时禁止发布',
+      ),
+    );
+    const loading = empty('正在读取 AI 配置…');
+    root.appendChild(loading);
+    try {
+      const config = await request('/api/admin/ai-config');
+      if (state.tab !== 'ai') return;
+      loading.remove();
+      const panel = el('section', 'admin-panel');
+      const status = el('div', 'admin-review-meta');
+      status.appendChild(el('span', `admin-badge ${config.enabled ? 'approved' : ''}`, config.enabled ? '已启用' : '未启用'));
+      status.appendChild(el('span', '', config.apiKeySet ? 'API Key 已保存' : '尚未保存 API Key'));
+      panel.appendChild(status);
+
+      const form = el('form', 'admin-form-panel');
+      form.style.marginTop = '14px';
+      const endpointField = el('label', 'admin-field');
+      endpointField.appendChild(el('span', '', 'API 提供商链接 / Base URL'));
+      const endpoint = el('input');
+      endpoint.type = 'url';
+      endpoint.name = 'endpoint';
+      endpoint.placeholder = 'https://api.deepseek.com';
+      endpoint.value = config.endpoint || '';
+      endpointField.appendChild(endpoint);
+
+      const keyField = el('label', 'admin-field');
+      keyField.appendChild(el('span', '', 'API Key'));
+      const apiKey = el('input');
+      apiKey.type = 'password';
+      apiKey.name = 'apiKey';
+      apiKey.autocomplete = 'new-password';
+      apiKey.placeholder = config.apiKeySet ? '已保存，留空则不修改' : '请输入 API Key';
+      keyField.appendChild(apiKey);
+
+      const modelField = el('label', 'admin-field');
+      modelField.appendChild(el('span', '', '模型名称'));
+      const model = el('input');
+      model.type = 'text';
+      model.name = 'model';
+      model.value = config.model || 'gpt-4o-mini';
+      model.placeholder = 'deepseek-flash';
+      modelField.appendChild(model);
+
+      const enabledLabel = el('label', 'admin-field admin-checkbox-field');
+      const enabled = el('input');
+      enabled.type = 'checkbox';
+      enabled.name = 'enabled';
+      enabled.checked = Boolean(config.enabled);
+      enabledLabel.append(enabled, el('span', '', '启用 AI 内容审核'));
+
+      const hint = el(
+        'p',
+        'admin-hint',
+        '只需填写 OpenAI / Anthropic 兼容接口的 base_url，例如 OpenAI：https://api.deepseek.com；Anthropic：https://api.deepseek.com/anthropic AI 判定违规时会拒绝发布血腥、暴力、涉政等内容；API Key 只保存在服务端配置文件中，不会返回前端；服务异常时不会阻断全站发布',
+      );
+      const submit = button('保存 AI 设置', 'admin-btn primary', null);
+      submit.type = 'submit';
+      form.append(endpointField, keyField, modelField, enabledLabel, hint, submit);
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        submit.disabled = true;
+        submit.textContent = '保存中…';
+        try {
+          await request('/api/admin/ai-config', {
+            method: 'POST',
+            body: {
+              enabled: enabled.checked,
+              endpoint: endpoint.value.trim(),
+              apiKey: apiKey.value,
+              model: model.value.trim(),
+            },
+          });
+          toast('AI 审核设置已保存', 'success');
+          render();
+        } catch (error) {
+          toast(error.message || '保存失败', 'error');
+        } finally {
+          submit.disabled = false;
+          submit.textContent = '保存 AI 设置';
+        }
+      });
+      panel.appendChild(form);
+      root.appendChild(panel);
+      let auditPanel = renderAiAudit(config);
+      root.appendChild(auditPanel);
+      if (state.aiTimer) clearInterval(state.aiTimer);
+      state.aiTimer = window.setInterval(async () => {
+        if (state.tab !== 'ai') {
+          clearInterval(state.aiTimer);
+          state.aiTimer = null;
+          return;
+        }
+        try {
+          const latest = await request('/api/admin/ai-config');
+          if (state.tab !== 'ai' || !auditPanel.isConnected) return;
+          const nextPanel = renderAiAudit(latest);
+          auditPanel.replaceWith(nextPanel);
+          auditPanel = nextPanel;
+        } catch {
+
+        }
+      }, 10000);
+    } catch (error) {
+      if (state.tab === 'ai') {
+        loading.textContent = error.message || '读取 AI 配置失败';
+      }
+    }
+  }
+
+  function renderUsers(root) {
+    root.appendChild(
+      sectionHead('用户管理', '管理注册用户：可设为管理员、赞助者、画师、封禁 / 解封或删除账号'),
+    );
+    const toolbar = el('div', 'admin-toolbar');
+    const search = el('label', 'admin-search');
+    const searchInput = el('input', 'admin-input');
+    searchInput.type = 'search';
+    searchInput.placeholder = '搜索昵称 / 用户名 / 邮箱';
+    searchInput.setAttribute('aria-label', '搜索用户');
+    searchInput.value = state.userQuery;
+    search.appendChild(searchInput);
+    toolbar.appendChild(search);
+    const adminCount = state.users.filter((user) => user.role === 'admin').length;
+    const count = el('span', 'admin-count', `${state.users.length} 个用户 · ${adminCount} 个管理员`);
+    toolbar.appendChild(count);
+    root.appendChild(toolbar);
+
+    if (!state.users.length) {
+      root.appendChild(empty('还没有注册用户'));
+      return;
+    }
+    const list = el('div', 'admin-list');
+    const filterEmpty = empty('没有找到匹配的用户');
+    filterEmpty.hidden = true;
+    root.append(list, filterEmpty);
+
+    const applyFilter = () => {
+      const query = state.userQuery.trim().toLowerCase();
+      const matches = state.users.filter((user) => userMatchesQuery(user, query));
+      list.textContent = '';
+      matches.forEach((user) => list.appendChild(userCard(user)));
+      filterEmpty.hidden = matches.length > 0;
+      count.textContent = query
+        ? `${matches.length} / ${state.users.length} 个用户 · ${adminCount} 个管理员`
+        : `${state.users.length} 个用户 · ${adminCount} 个管理员`;
+    };
+    searchInput.addEventListener('input', () => {
+      state.userQuery = searchInput.value;
+      applyFilter();
+    });
+    applyFilter();
+  }
+
+  function renderAnnouncements(root) {
+    root.appendChild(sectionHead('公告管理', '公告会显示在前台「公告」区域，可置顶'));
+    const layout = el('div', 'admin-two-col');
+
+    const formPanel = el('section', 'admin-panel');
+    formPanel.appendChild(el('h3', 'admin-panel-title', '发布公告'));
+    const form = el('form', 'admin-form-panel');
+    form.style.marginTop = '12px';
+
+    const titleField = el('label', 'admin-field');
+    titleField.appendChild(el('span', '', '公告标题'));
+    const titleInput = el('input', 'admin-input');
+    titleInput.maxLength = 80;
+    titleInput.required = true;
+    titleInput.placeholder = '例如：投稿审核规则更新';
+    titleField.appendChild(titleInput);
+    form.appendChild(titleField);
+
+    const bodyField = el('label', 'admin-field');
+    bodyField.appendChild(el('span', '', '公告内容'));
+    const bodyInput = el('textarea', 'admin-textarea');
+    bodyInput.maxLength = 2000;
+    bodyInput.required = true;
+    bodyInput.rows = 5;
+    bodyInput.placeholder = '支持换行，纯文本展示';
+    bodyField.appendChild(bodyInput);
+    form.appendChild(bodyField);
+
+    const pinLabel = el('label', 'admin-checkbox');
+    const pinInput = el('input');
+    pinInput.type = 'checkbox';
+    pinLabel.append(pinInput, el('span', '', '置顶这条公告'));
+    form.appendChild(pinLabel);
+
+    const submit = button('发布公告', 'admin-btn primary', null);
+    submit.type = 'submit';
+    form.appendChild(submit);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const title = titleInput.value.trim();
+      const body = bodyInput.value.trim();
+      if (!title || !body) {
+        toast('请填写公告标题和内容', 'error');
+        return;
+      }
+      submit.disabled = true;
+      submit.textContent = '发布中…';
+      try {
+        await request('/api/admin/announcements', {
+          method: 'POST',
+          body: { title, body, pinned: pinInput.checked },
+        });
+        toast('公告已发布', 'success');
+        await loadAll();
+      } catch (error) {
+        toast(error.message || '发布失败', 'error');
+      } finally {
+        submit.disabled = false;
+        submit.textContent = '发布公告';
+      }
+    });
+    formPanel.appendChild(form);
+    layout.appendChild(formPanel);
+
+    const listPanel = el('section', 'admin-panel');
+    listPanel.appendChild(el('h3', 'admin-panel-title', '现有公告'));
+    if (!state.announcements.length) {
+      const emptyNode = empty('还没有公告');
+      emptyNode.style.marginTop = '12px';
+      listPanel.appendChild(emptyNode);
+    } else {
+      const list = el('div', 'admin-list');
+      list.style.marginTop = '12px';
+      state.announcements.forEach((item) => {
+        const card = el('article', `admin-announcement${item.pinned ? ' is-pinned' : ''}`);
+        const head = el('div', 'admin-announcement-head');
+        if (item.pinned) head.appendChild(el('span', 'admin-badge official', '置顶'));
+        head.appendChild(el('h3', '', item.title));
+        card.appendChild(head);
+        card.appendChild(el('p', 'admin-announcement-body', item.body));
+        const meta = el('div', 'admin-announcement-meta');
+        meta.appendChild(el('span', '', item.author ? item.author.displayName : '站长'));
+        meta.appendChild(el('span', '', fmtDate(item.createdAt)));
+        card.appendChild(meta);
+        const actions = el('div', 'admin-review-actions');
+        actions.appendChild(
+          button(item.pinned ? '取消置顶' : '置顶', 'admin-btn soft small', async () => {
+            try {
+              await request(`/api/admin/announcements/${encodeURIComponent(item.id)}/pin`, {
+                method: 'POST',
+                body: {},
+              });
+              toast(item.pinned ? '已取消置顶' : '已置顶', 'success');
+              await loadAll();
+            } catch (error) {
+              toast(error.message || '操作失败', 'error');
+            }
+          }),
+        );
+        actions.appendChild(
+          button('删除', 'admin-btn danger small', async () => {
+            if (!window.confirm(`确定删除公告「${item.title}」吗？`)) return;
+            try {
+              await request(`/api/admin/announcements/${encodeURIComponent(item.id)}`, {
+                method: 'DELETE',
+              });
+              toast('公告已删除', 'success');
+              await loadAll();
+            } catch (error) {
+              toast(error.message || '删除失败', 'error');
+            }
+          }),
+        );
+        card.appendChild(actions);
+        list.appendChild(card);
+      });
+      listPanel.appendChild(list);
+    }
+    layout.appendChild(listPanel);
+    root.appendChild(layout);
+  }
+
+  document.addEventListener('click', (event) => {
+    if (event.target.closest('[data-close]')) {
+      closeDetail();
+      return;
+    }
+    const dialog = $('#detailDialog');
+    if (dialog && event.target === dialog) dialog.close();
+  });
+
+  const loginForm = $('#loginForm');
+  if (loginForm) loginForm.addEventListener('submit', login);
+  const logoutBtn = $('#adminLogout');
+  if (logoutBtn) logoutBtn.addEventListener('click', logout);
+  const tabs = $('#adminTabs');
+  if (tabs) {
+    tabs.addEventListener('click', (event) => {
+      const target = event.target.closest('[data-view]');
+      if (target) setTab(target.dataset.view);
+    });
+  }
+
+  boot();
+})();

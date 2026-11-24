@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>插画 ｜ 桃井爱莉  FanAiri</title>
+  <meta name="description" content="桃井爱莉插画作品墙与转载作品收录 ">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <script src="/assets/js/boot.js"></script>
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body data-page="illustrations">
+  <div id="siteHeaderMount"></div>
+  <main id="mainContent">
+    <section class="section" id="illust">
+      <div class="container">
+        <header class="section-head" data-reveal>
+          <div>
+            <span class="eyebrow">GALLERY</span>
+            <h2 class="section-title">插画作品墙</h2>
+            <p class="section-sub">这里展示大家笔下的爱莉，以及本站收录的转载作品</p>
+          </div>
+          <button class="btn btn-primary" type="button" id="illustUploadBtn">上传插画</button>
+        </header>
+
+        <div class="toolbar">
+          <div class="segmented" id="illustTabs" role="tablist" aria-label="作品排序">
+            <button type="button" class="seg-btn is-active" data-filter="new" role="tab" aria-selected="true">最新</button>
+            <button type="button" class="seg-btn" data-filter="hot" role="tab" aria-selected="false">最受欢迎</button>
+            <button type="button" class="seg-btn" data-filter="reprint" role="tab" aria-selected="false">转载作品</button>
+            <button type="button" class="seg-btn" data-filter="mine" role="tab" aria-selected="false">我的作品</button>
+          </div>
+          <div class="toolbar-right">
+            <label class="search-field illust-search">
+              <span class="sr-only">搜索插画</span>
+              <input id="illustSearch" type="search" placeholder="搜索标题、作者或简介…" autocomplete="off" enterkeyhint="search">
+              <button class="illust-search-clear" id="illustSearchClear" type="button" aria-label="清空搜索" hidden>×</button>
+            </label>
+            <span class="toolbar-count" id="illustCount"></span>
+          </div>
+        </div>
+
+        <div class="masonry" id="illustGrid" aria-live="polite"></div>
+        <div class="empty-state" id="illustEmpty" hidden>
+          <span class="empty-icon" aria-hidden="true">✧</span>
+          <h3 id="illustEmptyTitle">还没有公开作品</h3>
+          <p id="illustEmptyText">成为第一个把爱莉画下来的人吧</p>
+          <button class="btn btn-ghost" type="button" id="illustEmptyBtn">上传插画</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="siteFooterMount"></div>
+
+  <dialog class="dialog" id="uploadDialog" aria-labelledby="uploadTitle">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="uploadTitle">上传插画</h2>
+        <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+      <form class="stack-form" id="uploadForm" novalidate>
+        <label class="dropzone" id="dropzone">
+          <input type="file" id="uploadInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+          <img id="uploadPreview" class="upload-preview" alt="待上传图片预览" hidden>
+          <span class="dropzone-hint" id="dropzoneHint">
+            <strong>点击选择</strong>或把图片拖到这里
+            <small>支持 PNG / JPEG / WebP / GIF · 最大 8MB</small>
+          </span>
+        </label>
+        <label class="field">
+          <span>作品标题</span>
+          <input name="title" type="text" maxlength="60" required placeholder="给作品起个名字">
+        </label>
+        <label class="field">
+          <span>作品说明（选填）</span>
+          <textarea name="description" rows="3" maxlength="500" placeholder="想对大家说的话…"></textarea>
+        </label>
+        <label class="field">
+          <span>作品类型</span>
+          <select name="reprint" id="uploadReprint" class="select">
+            <option value="0">原创</option>
+            <option value="1">转载</option>
+          </select>
+        </label>
+        <label class="field" id="uploadSourceField" hidden>
+          <span>来源链接</span>
+          <input name="sourceUrl" type="url" maxlength="500" placeholder="https://…">
+        </label>
+        <p class="form-error" data-error hidden></p>
+        <button class="btn btn-primary btn-block" type="submit" id="uploadSubmit">提交审核</button>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="dialog dialog-wide" id="workDialog" aria-labelledby="workDialogTitle">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="workDialogTitle">作品</h2>
+        <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+      <div class="work-detail" id="workDetail"></div>
+    </div>
+  </dialog>
+
+  <script src="/assets/js/shell.js"></script>
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/works.js"></script>
+  <script src="/assets/js/player.js"></script>
+  <script src="/assets/js/app.js"></script>
+</body>
+</html>

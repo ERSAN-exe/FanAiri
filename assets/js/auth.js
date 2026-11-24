@@ -1,0 +1,640 @@
+(function () {
+  const FA = (window.FA = window.FA || {});
+  const { $, el, avatar, closeDialog, openDialog, toast } = FA.ui;
+  const $$ = (selector) => Array.from(document.querySelectorAll(selector));
+
+  const state = { user: null, ready: false };
+  const listeners = new Set();
+
+  function notify() {
+    listeners.forEach((listener) => {
+      try {
+        listener(state.user);
+      } catch (error) {
+        console.error('[auth listener]', error);
+      }
+    });
+  }
+
+  function onChange(listener) {
+    listeners.add(listener);
+    if (state.ready) listener(state.user);
+    return () => listeners.delete(listener);
+  }
+
+  function render() {
+    const slot = $('#authSlot');
+    if (!slot) return;
+    slot.textContent = '';
+
+    if (!state.user) {
+      const button = el('button', 'login-btn', '登录 / 注册');
+      button.type = 'button';
+      button.addEventListener('click', () => openAuth('login'));
+      slot.appendChild(button);
+      return;
+    }
+
+    const wrap = el('div', 'user-menu-wrap');
+    const chip = el('button', 'user-chip');
+    chip.type = 'button';
+    chip.setAttribute('aria-haspopup', 'true');
+    chip.setAttribute('aria-expanded', 'false');
+    chip.appendChild(avatar(state.user));
+    chip.appendChild(el('span', '', state.user.displayName));
+
+    const menu = el('div', 'user-menu');
+    menu.appendChild(el('div', 'menu-note', `@${state.user.username}`));
+
+    const settings = el('button', '', '个人设置');
+    settings.type = 'button';
+    settings.addEventListener('click', () => {
+      menu.classList.remove('is-open');
+      openProfile();
+    });
+
+    const myWorks = el('button', '', '我的作品');
+    myWorks.type = 'button';
+    myWorks.addEventListener('click', () => {
+      menu.classList.remove('is-open');
+      if (FA.works && document.body.dataset.page === 'illustrations') {
+        FA.works.setFilter('mine');
+        document.getElementById('illust')?.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+      const target = '/illustrations?filter=mine';
+      if (FA.router && typeof FA.router.navigate === 'function') FA.router.navigate(target);
+      else window.location.href = target;
+    });
+
+    const admin = state.user.isAdmin ? el('button', '', '控制后台') : null;
+    if (admin) {
+      admin.type = 'button';
+      admin.addEventListener('click', () => {
+        menu.classList.remove('is-open');
+        window.location.href = '/admin/';
+      });
+    }
+
+    const logout = el('button', '', '退出登录');
+    logout.type = 'button';
+    logout.addEventListener('click', async () => {
+      menu.classList.remove('is-open');
+      try {
+        await FA.api.post('/api/auth/logout', {});
+      } catch {
+        /* 即使请求失败也清理本地状态 */
+      }
+      state.user = null;
+      closeDialog($('#profileDialog'));
+      closeDialog($('#passwordDialog'));
+      closeDialog($('#emailDialog'));
+      render();
+      notify();
+      toast('已退出登录，期待再见～', 'success');
+    });
+
+    menu.append(settings, myWorks);
+    if (admin) menu.appendChild(admin);
+    menu.appendChild(logout);
+    chip.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (event.target.closest('.avatar')) {
+        menu.classList.remove('is-open');
+        chip.setAttribute('aria-expanded', 'false');
+        openProfile();
+        return;
+      }
+      const open = menu.classList.toggle('is-open');
+      chip.setAttribute('aria-expanded', String(open));
+    });
+    wrap.append(chip, menu);
+    slot.appendChild(wrap);
+  }
+
+  function updateAccount(user) {
+    state.user = user;
+    state.ready = true;
+    render();
+    notify();
+    renderProfileSummary();
+  }
+
+  function renderProfileSummary() {
+    const user = state.user;
+    if (!user) return;
+    const box = $('#profileAvatar');
+    if (box) {
+      box.textContent = '';
+      box.appendChild(avatar(user));
+    }
+    const name = $('#profileName');
+    const email = $('#profileEmailText');
+    const username = $('#profileUsername');
+    const badges = $('#profileBadges');
+    if (name) name.textContent = user.displayName || '—';
+    if (email) email.textContent = user.email || '未绑定邮箱';
+    if (username) username.textContent = `@${user.username || '—'}`;
+    if (badges) {
+      badges.textContent = '';
+      const entries = [];
+      if (user.isAdmin) entries.push(['tag', '站长']);
+      if (user.isSponsor) entries.push(['tag sponsor-tag', '赞助者']);
+      if (user.isArtist) entries.push(['tag artist-tag', '画师']);
+      entries.forEach(([className, label]) => badges.appendChild(el('span', className, label)));
+      badges.hidden = entries.length === 0;
+    }
+  }
+
+  function openProfile() {
+    if (!state.user) {
+      openAuth('login');
+      return;
+    }
+    const dialog = $('#profileDialog');
+    if (!dialog) return;
+    renderProfileSummary();
+    const nameForm = $('#profileNameForm');
+    const bioForm = $('#profileBioForm');
+    const emailForm = $('#profileEmailForm');
+    const passwordForm = $('#profilePasswordForm');
+    if (nameForm?.elements.displayName) nameForm.elements.displayName.value = state.user.displayName || '';
+    if (bioForm?.elements.bio) bioForm.elements.bio.value = state.user.bio || '';
+    if (emailForm) emailForm.reset();
+    if (passwordForm) passwordForm.reset();
+    resetEmailDialog();
+    dialog.querySelectorAll('[data-error]').forEach((node) => {
+      node.hidden = true;
+      node.textContent = '';
+    });
+    openDialog(dialog);
+  }
+
+  function resetEmailDialog() {
+    const verifyForm = $('#profileEmailVerifyForm');
+    const emailForm = $('#profileEmailForm');
+    if (verifyForm) {
+      verifyForm.reset();
+      verifyForm.hidden = false;
+      const current = verifyForm.elements.email;
+      const currentText = $('#profileEmailCurrentText');
+      if (current) current.value = state.user?.email || '';
+      if (currentText) currentText.textContent = state.user?.email || '未绑定邮箱';
+    }
+    if (emailForm) {
+      emailForm.reset();
+      emailForm.hidden = true;
+    }
+  }
+
+
+  async function postProfile(form, path, payload, message) {
+    setLoading(form, true, '保存中…');
+    try {
+      const data = await FA.api.post(path, payload);
+      if (data && data.user) updateAccount(data.user);
+      toast(message, 'success');
+      return true;
+    } catch (error) {
+      showError(form, error.message || '保存失败，请稍后再试');
+      return false;
+    } finally {
+      setLoading(form, false);
+    }
+  }
+
+  async function uploadAvatarFile(file, input) {
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
+      toast('头像仅支持 PNG / JPEG / WebP / GIF', 'error');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast('头像不能超过 8MB', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const data = await FA.api.post('/api/auth/profile/avatar', { image: String(reader.result || '') });
+        if (data && data.user) updateAccount(data.user);
+        toast('头像已更新', 'success');
+      } catch (error) {
+        toast(error.message || '头像上传失败', 'error');
+      } finally {
+        if (input) input.value = '';
+      }
+    };
+    reader.onerror = () => toast('读取头像失败', 'error');
+    reader.readAsDataURL(file);
+  }
+
+  function setTab(tab) {
+    const dialog = $('#authDialog');
+    if (!dialog) return;
+    dialog.querySelectorAll('[data-auth-tab]').forEach((button) => {
+      const active = button.dataset.authTab === tab;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', String(active));
+    });
+    const loginForm = $('#loginForm');
+    const registerForm = $('#registerForm');
+    const resetForm = $('#resetForm');
+    if (loginForm) loginForm.hidden = tab !== 'login';
+    if (registerForm) registerForm.hidden = tab !== 'register';
+    if (resetForm) resetForm.hidden = tab !== 'reset';
+    dialog.querySelectorAll('[data-error]').forEach((node) => {
+      node.hidden = true;
+      node.textContent = '';
+    });
+    const form = tab === 'register' ? registerForm : tab === 'reset' ? resetForm : loginForm;
+    window.setTimeout(() => form?.querySelector('input')?.focus(), 60);
+  }
+
+  function openAuth(tab = 'login') {
+    const dialog = $('#authDialog');
+    if (!dialog) return;
+    setTab(tab);
+    openDialog(dialog);
+  }
+
+  function showError(form, message) {
+    const node = form.querySelector('[data-error]');
+    if (!node) return;
+    node.textContent = message;
+    node.hidden = false;
+  }
+
+  function isEmail(value) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+  }
+
+  async function requestEmailCode(button) {
+    const form = button.closest('form');
+    if (!form) return;
+    const purpose = button.dataset.emailCode;
+    const email = String(form.elements.email?.value || '').trim();
+    if (!isEmail(email)) {
+      showError(form, '请填写有效的邮箱地址');
+      return;
+    }
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = '发送中…';
+    try {
+      const data = await FA.api.post('/api/auth/email-code', { email, purpose });
+      if (data && data.devCode && form.elements.code) {
+        form.elements.code.value = data.devCode;
+        toast('开发模式验证码已自动填入', 'info');
+      } else {
+        const sentTo = purpose === 'change-email-old' ? '当前邮箱' : '新邮箱';
+        toast(
+          purpose === 'reset'
+            ? '如果该邮箱已注册，验证码已发送'
+            : `验证码已发送到${sentTo}，请查收邮件`,
+          'success',
+        );
+      }
+    } catch (error) {
+      showError(form, error.message || '验证码发送失败，请稍后再试');
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
+    }
+  }
+
+  function setLoading(form, loading, label) {
+    const button = form.querySelector('button[type="submit"]');
+    if (!button) return;
+    if (loading) {
+      button.dataset.label = button.textContent;
+      button.textContent = label || '请稍候…';
+      button.disabled = true;
+    } else {
+      button.textContent = button.dataset.label || button.textContent;
+      button.disabled = false;
+    }
+  }
+
+  async function submitAuth(form, path, payload, successMessage, loadingLabel) {
+    setLoading(form, true, loadingLabel);
+    try {
+      const data = await FA.api.post(path, payload);
+      state.user = data.user;
+      state.ready = true;
+      render();
+      notify();
+      closeDialog($('#authDialog'));
+      form.reset();
+      toast(successMessage, 'success');
+      return true;
+    } catch (error) {
+      showError(form, error.message || '操作失败，请稍后再试');
+      return false;
+    } finally {
+      setLoading(form, false);
+    }
+  }
+
+  function requireUser(message = '请先登录后再操作') {
+    if (state.user) return true;
+    toast(message, 'error');
+    openAuth('login');
+    return false;
+  }
+
+  async function refresh() {
+    try {
+      const data = await FA.api.get('/api/auth/me');
+      state.user = data && data.user ? data.user : null;
+    } catch {
+      state.user = null;
+    }
+    state.ready = true;
+    render();
+    notify();
+  }
+
+  function getUser() {
+    return state.user;
+  }
+
+  function init() {
+    const dialog = $('#authDialog');
+    dialog?.querySelectorAll('[data-auth-tab]').forEach((button) => {
+      button.addEventListener('click', () => setTab(button.dataset.authTab));
+    });
+
+    const loginForm = $('#loginForm');
+    loginForm?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const data = new FormData(loginForm);
+      const username = String(data.get('username') || '').trim();
+      const password = String(data.get('password') || '');
+      if (!username || !password) {
+        showError(loginForm, '请填写用户名和密码');
+        return;
+      }
+      submitAuth(loginForm, '/api/auth/login', { username, password }, `欢迎回来，${username}！`, '登录中…');
+    });
+
+    const registerForm = $('#registerForm');
+    registerForm?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const data = new FormData(registerForm);
+      const username = String(data.get('username') || '').trim();
+      const displayName = String(data.get('displayName') || '').trim();
+      const email = String(data.get('email') || '').trim();
+      const code = String(data.get('code') || '').trim();
+      const password = String(data.get('password') || '');
+      const confirmPassword = String(data.get('confirmPassword') || '');
+      if (!/^[A-Za-z0-9]{3,20}$/.test(username)) {
+        showError(registerForm, '用户名需为 3–20 位英文或数字');
+        return;
+      }
+      const nickLength = [...displayName].length;
+      if (nickLength < 2 || nickLength > 10) {
+        showError(registerForm, '昵称需为 2–10 个字');
+        return;
+      }
+      if (!isEmail(email)) {
+        showError(registerForm, '请填写有效的邮箱地址');
+        return;
+      }
+      if (!/^\d{6}$/.test(code)) {
+        showError(registerForm, '请输入 6 位邮箱验证码');
+        return;
+      }
+      if (password.length < 8) {
+        showError(registerForm, '密码至少需要 8 位');
+        return;
+      }
+      if (password !== confirmPassword) {
+        showError(registerForm, '两次输入的密码不一致');
+        return;
+      }
+      submitAuth(
+        registerForm,
+        '/api/auth/register',
+        { username, displayName, email, code, password, confirmPassword },
+        '注册成功，欢迎加入爱莉的粉丝站！',
+        '注册中…',
+      );
+    });
+
+    const resetForm = $('#resetForm');
+    resetForm?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const data = new FormData(resetForm);
+      const email = String(data.get('email') || '').trim();
+      const code = String(data.get('code') || '').trim();
+      const password = String(data.get('password') || '');
+      const confirmPassword = String(data.get('confirmPassword') || '');
+      if (!isEmail(email)) {
+        showError(resetForm, '请填写有效的邮箱地址');
+        return;
+      }
+      if (!/^\d{6}$/.test(code)) {
+        showError(resetForm, '请输入 6 位邮箱验证码');
+        return;
+      }
+      if (password.length < 8) {
+        showError(resetForm, '新密码至少需要 8 位');
+        return;
+      }
+      if (password !== confirmPassword) {
+        showError(resetForm, '两次输入的密码不一致');
+        return;
+      }
+      setLoading(resetForm, true, '重置中…');
+      try {
+        await FA.api.post('/api/auth/reset-password', {
+          email,
+          code,
+          password,
+          confirmPassword,
+        });
+        resetForm.reset();
+        state.user = null;
+        state.ready = true;
+        render();
+        notify();
+        setTab('login');
+        toast('密码已重置，请使用新密码登录', 'success');
+      } catch (error) {
+        showError(resetForm, error.message || '密码重置失败，请稍后再试');
+      } finally {
+        setLoading(resetForm, false);
+      }
+    });
+
+    dialog?.querySelectorAll('[data-email-code]').forEach((button) => {
+      button.addEventListener('click', () => requestEmailCode(button));
+    });
+
+    const profileDialog = $('#profileDialog');
+    const nameForm = $('#profileNameForm');
+    const bioForm = $('#profileBioForm');
+    const passwordForm = $('#profilePasswordForm');
+    const emailForm = $('#profileEmailForm');
+    const emailVerifyForm = $('#profileEmailVerifyForm');
+    $('#emailDialog')?.querySelectorAll('[data-email-code]').forEach((button) => {
+      button.addEventListener('click', () => requestEmailCode(button));
+    });
+
+    $('#profilePasswordTrigger')?.addEventListener('click', () => {
+      passwordForm?.reset();
+      passwordForm?.querySelector('[data-error]')?.setAttribute('hidden', '');
+      openDialog($('#passwordDialog'));
+    });
+
+    $('#profileEmailTrigger')?.addEventListener('click', () => {
+      resetEmailDialog();
+      openDialog($('#emailDialog'));
+    });
+
+    nameForm?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const displayName = String(nameForm.elements.displayName.value || '').trim();
+      const length = [...displayName].length;
+      if (length < 2 || length > 10) {
+        showError(nameForm, '昵称需为 2–10 个字');
+        return;
+      }
+      const ok = await postProfile(nameForm, '/api/auth/profile/display-name', { displayName }, '昵称已更新');
+      if (ok) nameForm.elements.displayName.value = state.user.displayName;
+    });
+
+    bioForm?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const bio = String(bioForm.elements.bio.value || '').trim();
+      if ([...bio].length > 200) {
+        showError(bioForm, '简介不能超过 200 个字');
+        return;
+      }
+      const ok = await postProfile(bioForm, '/api/auth/profile/bio', { bio }, '简介已更新');
+      if (ok) bioForm.elements.bio.value = state.user.bio || '';
+    });
+
+    passwordForm?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const currentPassword = String(passwordForm.elements.currentPassword.value || '');
+      const password = String(passwordForm.elements.password.value || '');
+      const confirmPassword = String(passwordForm.elements.confirmPassword.value || '');
+      if (!currentPassword) {
+        showError(passwordForm, '请输入当前密码');
+        return;
+      }
+      if (password.length < 8) {
+        showError(passwordForm, '新密码至少需要 8 位');
+        return;
+      }
+      if (password !== confirmPassword) {
+        showError(passwordForm, '两次输入的新密码不一致');
+        return;
+      }
+      const ok = await postProfile(
+        passwordForm,
+        '/api/auth/profile/password',
+        { currentPassword, password, confirmPassword },
+        '密码已修改',
+      );
+      if (ok) {
+        passwordForm.reset();
+        closeDialog($('#passwordDialog'));
+      }
+    });
+
+    emailVerifyForm?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const code = String(emailVerifyForm.elements.code.value || '').trim();
+      if (!/^\d{6}$/.test(code)) {
+        showError(emailVerifyForm, '请输入 6 位当前邮箱验证码');
+        return;
+      }
+      setLoading(emailVerifyForm, true, '验证中…');
+      try {
+        const data = await FA.api.post('/api/auth/profile/email/verify-current', { code });
+        if (emailForm) {
+          emailForm.elements.proof.value = data.proof || '';
+          emailForm.hidden = false;
+          emailVerifyForm.hidden = true;
+          emailForm.elements.email.focus();
+        }
+        toast('当前邮箱验证成功，请填写新邮箱', 'success');
+      } catch (error) {
+        showError(emailVerifyForm, error.message || '当前邮箱验证失败');
+      } finally {
+        setLoading(emailVerifyForm, false);
+      }
+    });
+
+    emailForm?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const email = String(emailForm.elements.email.value || '').trim();
+      const code = String(emailForm.elements.code.value || '').trim();
+      const proof = String(emailForm.elements.proof.value || '').trim();
+      if (!isEmail(email)) {
+        showError(emailForm, '请填写有效的邮箱地址');
+        return;
+      }
+      if (!/^\d{6}$/.test(code)) {
+        showError(emailForm, '请输入 6 位新邮箱验证码');
+        return;
+      }
+      if (!proof) {
+        showError(emailForm, '请先验证当前邮箱');
+        return;
+      }
+      const ok = await postProfile(emailForm, '/api/auth/profile/email', { email, code, proof }, '邮箱已更新');
+      if (ok) {
+        emailForm.reset();
+        resetEmailDialog();
+        closeDialog($('#emailDialog'));
+        renderProfileSummary();
+      }
+    });
+
+    [profileDialog, $('#passwordDialog'), $('#emailDialog')].forEach((root) => {
+      root?.querySelectorAll('.profile-form').forEach((form) => {
+        form.addEventListener('input', () => {
+          const node = form.querySelector('[data-error]');
+          if (node) node.hidden = true;
+        });
+      });
+    });
+
+    $('#profileAvatarInput')?.addEventListener('change', (event) => {
+      const file = event.target.files && event.target.files[0];
+      uploadAvatarFile(file, event.target);
+    });
+
+    [loginForm, registerForm, resetForm].forEach((form) => {
+      form?.addEventListener('input', () => {
+        const node = form.querySelector('[data-error]');
+        if (node) node.hidden = true;
+      });
+    });
+
+    document.addEventListener('click', (event) => {
+      if (!event.target.closest('.user-menu-wrap')) {
+        $$('.user-menu.is-open').forEach((menu) => menu.classList.remove('is-open'));
+        $$('.user-chip[aria-expanded="true"]').forEach((chip) => chip.setAttribute('aria-expanded', 'false'));
+      }
+    });
+
+    render();
+  }
+
+  FA.auth = {
+    init,
+    refresh,
+    requireUser,
+    onChange,
+    getUser,
+    openAuth,
+    openProfile,
+    isLoggedIn: () => Boolean(state.user),
+  };
+
+})();

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>活动列表 ｜ 桃井爱莉  FanAiri</title>
+  <meta name="description" content="桃井爱莉箱活整理">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <script src="/assets/js/boot.js"></script>
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body data-page="activities">
+  <div id="siteHeaderMount"></div>
+  <main id="mainContent">
+    <section class="section" id="activities">
+      <div class="container">
+        <header class="section-head" data-reveal>
+          <div>
+            <span class="eyebrow">ACTIVITIES</span>
+            <h2 class="section-title">活动列表</h2>
+            <p class="section-sub">MORE MORE JUMP! 的爱莉箱活整理</p>
+          </div>
+        </header>
+
+        <div class="event-timeline" id="eventGrid" aria-live="polite"></div>
+        <div class="empty-state" id="eventEmpty" hidden>
+          <span class="empty-icon" aria-hidden="true">✧</span>
+          <h3>暂时还没有活动资料</h3>
+          <p>活动素材正在准备中，请稍后再来看看</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="siteFooterMount"></div>
+
+  <dialog class="dialog dialog-wide" id="eventDialog" aria-labelledby="eventDialogTitle">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="eventDialogTitle">活动</h2>
+        <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+
+      <div class="event-detail">
+        <div class="event-visual" id="eventVisual">
+          <img class="event-bg" id="eventBg" alt="">
+          <img class="event-logo" id="eventLogo" alt="">
+        </div>
+        <div class="event-info">
+          <span class="eyebrow" id="eventEyebrow">MORE MORE JUMP!</span>
+          <h3 id="eventName"></h3>
+          <p class="event-original" id="eventOriginal"></p>
+          <dl class="event-meta" id="eventMeta"></dl>
+          <p class="event-summary" id="eventSummary"></p>
+
+          <div class="event-song-card">
+            <span class="event-song-kicker">BOX SONG</span>
+            <div class="event-song-row">
+              <button class="play-btn event-play-btn" id="eventPlay" type="button" aria-label="播放箱曲" title="播放箱曲" data-playing="false">
+                <svg class="control-icon icon-play" viewBox="0 0 24 24" aria-hidden="true"><polygon points="8 5 19 12 8 19" fill="currentColor"/></svg>
+                <svg class="control-icon icon-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>
+              </button>
+              <div class="event-song-copy">
+                <strong id="eventSongTitle">箱曲准备中</strong>
+                <small id="eventSongArtist">站内音乐</small>
+              </div>
+            </div>
+          </div>
+
+          <a class="btn btn-ghost event-sekai-link" id="eventSekaiLink" href="#" target="_blank" rel="noopener noreferrer">在 Sekai Viewer 查看活动 ↗</a>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="/assets/js/shell.js"></script>
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/events.js"></script>
+  <script src="/assets/js/player.js"></script>
+  <script src="/assets/js/app.js"></script>
+</body>
+</html>

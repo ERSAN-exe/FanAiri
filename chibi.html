@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>我的爱莉 ｜ 桃井爱莉  FanAiri</title>
+  <meta name="description" content="查看你领养的爱莉小人的好感度、互动次数和服装，和爱莉一起待在房间里 ">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <script src="/assets/js/boot.js"></script>
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body data-page="chibi">
+  <div id="siteHeaderMount"></div>
+  <main id="mainContent">
+    <section class="section" id="chibiProfile">
+      <div class="container">
+        <header class="section-head">
+          <div>
+            <span class="eyebrow">MY AIRI</span>
+            <h2 class="section-title">我的爱莉</h2>
+            <p class="section-sub">她住在这里，也会记得你每一次来陪她说话 </p>
+          </div>
+          <a class="btn btn-ghost" href="/">回到主页房间</a>
+        </header>
+
+        <div class="chibi-profile-layout">
+          <div class="chibi-room chibi-profile-room" id="chibiPageRoom">
+            <div class="chibi-room-wall" aria-hidden="true"></div>
+            <div class="chibi-room-floor" aria-hidden="true"></div>
+            <div class="chibi-room-window" aria-hidden="true">
+              <span class="chibi-window-cloud cloud-a"></span>
+              <span class="chibi-window-cloud cloud-b"></span>
+            </div>
+            <div class="chibi-room-poster" aria-hidden="true">
+              <img src="/res/pictures/MOREMOREJUMPlogo.png" alt="">
+            </div>
+            <div class="chibi-room-rug" aria-hidden="true"></div>
+            <div class="chibi-stage" id="chibiPageStage" aria-label="我的爱莉"></div>
+            <div class="chibi-labels" id="chibiPageLabels" aria-hidden="true"></div>
+            <div class="chibi-bubbles" id="chibiPageBubbles" aria-hidden="true"></div>
+            <div class="chibi-room-empty" id="chibiPageEmpty">
+              <span class="chibi-empty-icon" aria-hidden="true">✧</span>
+              <strong>还没有领养爱莉</strong>
+              <span>领取一只爱莉，开始你们的小房间生活 </span>
+            </div>
+          </div>
+
+          <aside class="chibi-profile-panel">
+            <div id="chibiProfileContent" hidden>
+              <span class="eyebrow">ADOPTED AIRI</span>
+              <h3 class="chibi-profile-title" id="chibiProfileTitle">爱莉</h3>
+              <p class="chibi-profile-owner">领养人：<strong id="chibiProfileOwner">—</strong></p>
+              <p class="chibi-profile-costume">当前服装：<strong id="chibiProfileCostume">—</strong></p>
+
+              <div class="chibi-stat-grid">
+                <div class="chibi-stat">
+                  <span>好感度</span>
+                  <strong id="chibiProfileAffection">0</strong>
+                </div>
+                <div class="chibi-stat">
+                  <span>互动次数</span>
+                  <strong id="chibiProfileInteractions">0</strong>
+                </div>
+              </div>
+
+              <dl class="chibi-profile-facts">
+                <div><dt>领养时间</dt><dd id="chibiProfileSince">—</dd></div>
+                <div><dt>最近互动</dt><dd id="chibiProfileLast">还没有互动</dd></div>
+              </dl>
+
+              <div class="chibi-profile-actions">
+                <button class="btn btn-primary" id="chibiPageChange" type="button">更换爱莉服装</button>
+                <button class="btn btn-ghost" id="chibiFeedPageBtn" type="button">给爱莉投喂食物</button>
+              </div>
+            </div>
+
+            <div id="chibiProfileGuest">
+              <span class="eyebrow">ADOPTED AIRI</span>
+              <h3 class="chibi-profile-title">领养一只爱莉</h3>
+              <p class="chibi-profile-owner">选择一套服装，让她住进你的主页小房间 </p>
+              <button class="btn btn-primary" id="chibiPageClaim" type="button">领取一个爱莉小人</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="siteFooterMount"></div>
+  <div class="support-effect" id="supportEffect" aria-hidden="true" hidden></div>
+
+  <script src="/assets/js/shell.js"></script>
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/chibi.js?v=20261125-7"></script>
+  <script src="/assets/js/player.js"></script>
+  <script src="/assets/js/app.js"></script>
+</body>
+</html>
