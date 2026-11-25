@@ -19,10 +19,6 @@
 /res/items/*.zip
 /res/items/**/*.zip
 
-# ---------- README ----------
-/README*
-/readme*
-
 # ---------- 依赖 / 本地缓存 / 日志 ----------
 node_modules/
 npm-debug.log*

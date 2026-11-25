@@ -1,6 +1,6 @@
 # FanAiri（fanairi.top）生产部署与安全加固指南
 
-本文档描述如何把当前本地项目部署到一台公网服务器，使用 `fanairi.top` 作为站点域名，使用 163 邮箱发送注册 / 找回密码 / 改邮箱验证码，并把控制后台从主站 `/admin` 分离到独立子域名 `admin.fanairi.top`。
+本文档描述如何把当前本地项目部署到一台公网服务器，使用 `fanairi.top` 作为站点域名，使用 163 邮箱发送注册 / 找回密码 / 改邮箱验证码，并把控制后台从主站 `/admin` 分离到独立子域名 `admin.fanairi.top`
 
 > 目标架构：
 >
@@ -17,28 +17,28 @@
 
 ### 0.1 当前代码需要先补齐两项生产安全配置
 
-当前 `lib/http.mjs` 的 `getClientIp()` 直接读取 `req.socket.remoteAddress`。放到 Nginx 后面后，所有访客的 IP 都会变成 Nginx 的地址，导致：
+当前 `lib/http.mjs` 的 `getClientIp()` 直接读取 `req.socket.remoteAddress`放到 Nginx 后面后，所有访客的 IP 都会变成 Nginx 的地址，导致：
 
 - 注册、登录、验证码、应援等限流被所有用户共享；
 - 访问统计的独立访客数据不准确；
-- 某个用户触发限流后，可能影响其他用户。
+- 某个用户触发限流后，可能影响其他用户
 
-需要增加 `TRUST_PROXY` 支持，只信任本机 Nginx 传来的 `X-Real-IP`。
+需要增加 `TRUST_PROXY` 支持，只信任本机 Nginx 传来的 `X-Real-IP`
 
-另一个问题是 `setCookie()` 当前默认不带 `Secure`。HTTPS 上线后应增加 `COOKIE_SECURE` 支持，让 Session Cookie 带 `Secure`，避免通过 HTTP 传输。
+另一个问题是 `setCookie()` 当前默认不带 `Secure`HTTPS 上线后应增加 `COOKIE_SECURE` 支持，让 Session Cookie 带 `Secure`，避免通过 HTTP 传输
 
-**这两项是“完整安全部署”的前置条件，建议在 Act 模式先完成代码修改，再按本文档上线。**
+**这两项是“完整安全部署”的前置条件，建议在 Act 模式先完成代码修改，再按本文档上线**
 
 ### 0.2 当前项目只能运行一个 Node 实例
 
-项目使用 JSON 文件和进程内锁保存数据，`withLock()` 不能跨进程工作。
+项目使用 JSON 文件和进程内锁保存数据，`withLock()` 不能跨进程工作
 
 因此：
 
 - 不要使用 PM2 cluster；
 - 不要启动两个 `server.mjs`；
 - 不要运行多个 Docker 副本共享同一个 `UsrContent/`；
-- 更新时先停服务、备份、再启动。
+- 更新时先停服务、备份、再启动
 
 ### 0.3 163 个人邮箱的限制
 
@@ -48,9 +48,9 @@
 - 发件人必须是这个 163 地址；
 - 不能用自己的域名作为 `SMTP_FROM`；
 - 个人 163 的 SPF / DKIM / DMARC 由 163 控制，你无法修改；
-- 邮件可能进入垃圾箱，注册量增大后建议迁移到自有域名 + 专业邮件服务。
+- 邮件可能进入垃圾箱，注册量增大后建议迁移到自有域名 + 专业邮件服务
 
-如果后续使用 163 企业邮箱 + 自有域名，才能按 163 企业邮箱控制台给出的记录配置 SPF / DKIM / DMARC。
+如果后续使用 163 企业邮箱 + 自有域名，才能按 163 企业邮箱控制台给出的记录配置 SPF / DKIM / DMARC
 
 ---
 
@@ -65,7 +65,7 @@
 - 2GB 以上内存；
 - 至少 20GB 可用磁盘（`res/` 约 1.6GB，另需用户上传和备份空间）；
 - 中国内地服务器需确认域名 ICP 备案，否则 80/443 可能被拦截；
-- 如果服务器在海外，先测试到 `smtp.163.com:465` 的连通性。
+- 如果服务器在海外，先测试到 `smtp.163.com:465` 的连通性
 
 ### 1.2 域名 DNS
 
@@ -77,7 +77,7 @@ A     www.fanairi.top          SERVER_IP
 A     admin.fanairi.top        SERVER_IP
 ```
 
-如果使用 IPv6，再添加对应的 AAAA 记录。
+如果使用 IPv6，再添加对应的 AAAA 记录
 
 确认解析：
 
@@ -93,7 +93,7 @@ dig +short admin.fanairi.top
 1. 设置 → POP3 / SMTP / IMAP；
 2. 开启 SMTP 服务；
 3. 生成“客户端授权密码”；
-4. 记录授权码，填入后面的 `SMTP_PASS`。
+4. 记录授权码，填入后面的 `SMTP_PASS`
 
 163 参数：
 
@@ -117,7 +117,7 @@ git status --short
 npm run check
 ```
 
-如果工作区有未提交修改，先确认是否需要提交。
+如果工作区有未提交修改，先确认是否需要提交
 
 ### 2.2 备份本地用户数据
 
@@ -128,11 +128,11 @@ tar -czf ~/fanairi-UsrContent-$(date +%F).tar.gz \
   -C /Users/01ersan23/FanAiri UsrContent
 ```
 
-`res/` 体积较大，使用另一个磁盘或 rsync 备份，不建议每次都压缩成 tar。
+`res/` 体积较大，使用另一个磁盘或 rsync 备份，不建议每次都压缩成 tar
 
 ### 2.3 先本地测试 163 SMTP
 
-不要把授权码写进 Git 或提交 `.env`。可以临时在当前终端执行：
+不要把授权码写进 Git 或提交 `.env`可以临时在当前终端执行：
 
 ```bash
 export SMTP_HOST=smtp.163.com
@@ -154,7 +154,7 @@ npm start
 2. 确认收到邮件；
 3. 检查垃圾箱；
 4. 完成注册；
-5. 测试找回密码和修改邮箱。
+5. 测试找回密码和修改邮箱
 
 ### 2.4 决定要迁移哪些数据
 
@@ -165,13 +165,13 @@ npm start
 - 迁移 `chat.json`、`chibi.json`、`support.json` 等：保留站点数据；
 - 删除 `sessions.json`：让所有旧会话失效，强制重新登录；
 - 删除 `email-codes.json`：清除测试验证码；
-- 如果 `metrics.json` 里包含本地测试统计，可选择重置。
+- 如果 `metrics.json` 里包含本地测试统计，可选择重置
 
 ---
 
 ## 3. 部署前的代码安全加固
 
-这一节是当前项目从“本地可运行”到“公网安全运行”的关键。建议先完成，再进行服务器部署。
+这一节是当前项目从“本地可运行”到“公网安全运行”的关键建议先完成，再进行服务器部署
 
 ### 3.1 增加 TRUST_PROXY
 
@@ -206,7 +206,7 @@ proxy_set_header X-Real-IP $remote_addr;
 proxy_set_header X-Forwarded-For $remote_addr;
 ```
 
-如果 Nginx 和 Node 不在同一台机器，需要把 `isLoopback` 改成你实际的私网代理地址，并确保只有 Nginx 能访问 Node。
+如果 Nginx 和 Node 不在同一台机器，需要把 `isLoopback` 改成你实际的私网代理地址，并确保只有 Nginx 能访问 Node
 
 ### 3.2 增加 COOKIE_SECURE
 
@@ -244,11 +244,11 @@ export function clearCookie(res, name, path = '/') {
 COOKIE_SECURE=1
 ```
 
-只能在 HTTPS 已经可用后开启，否则登录会失效。
+只能在 HTTPS 已经可用后开启，否则登录会失效
 
 ### 3.3 修改后台入口链接
 
-如果主站不再提供 `/admin/`，主站右上角“控制后台”按钮不能再跳 `/admin/`。
+如果主站不再提供 `/admin/`，主站右上角“控制后台”按钮不能再跳 `/admin/`
 
 在 `assets/js/auth.js` 中把：
 
@@ -270,7 +270,7 @@ window.location.href = 'https://admin.fanairi.top/';
 </a>
 ```
 
-如果后台入口固定在 `admin.fanairi.top/admin/`，建议把后台根路径 `/` 重定向到 `/admin/`，并让“打开前台”明确指向主站域名，避免在后台域名下回到后台自身。
+如果后台入口固定在 `admin.fanairi.top/admin/`，建议把后台根路径 `/` 重定向到 `/admin/`，并让“打开前台”明确指向主站域名，避免在后台域名下回到后台自身
 
 ### 3.4 确认上传限制
 
@@ -280,13 +280,13 @@ window.location.href = 'https://admin.fanairi.top/';
 - 公告图片：`12 * 1024 * 1024`
 - 其他 JSON：更小
 
-Nginx 的 `client_max_body_size` 必须至少为 16MB，后文配置会设置。
+Nginx 的 `client_max_body_size` 必须至少为 16MB，后文配置会设置
 
 ---
 
 ## 4. 服务器初始化
 
-以下命令以 Ubuntu 24.04 为例，使用 `SERVER_IP` 代表服务器公网 IP。
+以下命令以 Ubuntu 24.04 为例，使用 `SERVER_IP` 代表服务器公网 IP
 
 ### 4.1 更新系统并安装软件
 
@@ -320,7 +320,7 @@ sudo ufw enable
 sudo ufw status
 ```
 
-不要开放 3000 端口。
+不要开放 3000 端口
 
 ### 4.4 SSH 安全
 
@@ -329,7 +329,7 @@ sudo ufw status
 - 使用 SSH 密钥登录；
 - 禁用 root 密码登录；
 - 禁用密码认证（确认密钥可用后再改）；
-- 安装 fail2ban。
+- 安装 fail2ban
 
 修改 `/etc/ssh/sshd_config`：
 
@@ -345,7 +345,7 @@ sudo sshd -t
 sudo systemctl restart ssh
 ```
 
-不要在未确认密钥登录可用前直接关闭密码登录，避免把自己锁在服务器外。
+不要在未确认密钥登录可用前直接关闭密码登录，避免把自己锁在服务器外
 
 ---
 
@@ -359,7 +359,7 @@ sudo chown fanairi:fanairi /opt/fanairi
 sudo -u fanairi git clone https://github.com/ERSAN-exe/FanAiri.git /opt/fanairi
 ```
 
-如果目录不是空的，先把旧部署移到备份目录，或使用 Git 的部署目录方案。
+如果目录不是空的，先把旧部署移到备份目录，或使用 Git 的部署目录方案
 
 ### 5.2 安装依赖并检查语法
 
@@ -368,11 +368,11 @@ sudo -u fanairi bash -lc 'cd /opt/fanairi && npm install --omit=dev'
 sudo -u fanairi bash -lc 'cd /opt/fanairi && npm run check'
 ```
 
-项目本身没有第三方运行时依赖，但保留这一步可以确保 npm 环境和脚本可用。
+项目本身没有第三方运行时依赖，但保留这一步可以确保 npm 环境和脚本可用
 
 ### 5.3 同步 `res/`
 
-`res/` 不在 Git 中，但包含卡面、歌曲、插画、视频、表情等素材，约 1.6GB。
+`res/` 不在 Git 中，但包含卡面、歌曲、插画、视频、表情等素材，约 1.6GB
 
 在**本地**执行：
 
@@ -389,7 +389,7 @@ sudo mkdir -p /opt/fanairi/res
 sudo chown fanairi:fanairi /opt/fanairi/res
 ```
 
-大文件迁移建议放在 `tmux` 或 `screen` 中执行，避免 SSH 断开导致中断。
+大文件迁移建议放在 `tmux` 或 `screen` 中执行，避免 SSH 断开导致中断
 
 ### 5.4 同步 `UsrContent/`
 
@@ -401,9 +401,9 @@ rsync -av --partial --info=progress2 \
   fanairi@SERVER_IP:/opt/fanairi/UsrContent/
 ```
 
-如果你不想迁移本地测试数据，可以跳过这一步，让服务启动时自动创建空目录和默认文件。
+如果你不想迁移本地测试数据，可以跳过这一步，让服务启动时自动创建空目录和默认文件
 
-**不要对 `UsrContent/` 使用 `--delete`**，除非你明确要丢弃服务器上的用户数据。
+**不要对 `UsrContent/` 使用 `--delete`**，除非你明确要丢弃服务器上的用户数据
 
 ### 5.5 清理会话和临时验证码
 
@@ -414,7 +414,7 @@ sudo rm -f /opt/fanairi/UsrContent/sessions.json
 sudo rm -f /opt/fanairi/UsrContent/email-codes.json
 ```
 
-服务启动时会自动创建新文件。
+服务启动时会自动创建新文件
 
 ### 5.6 权限
 
@@ -425,7 +425,7 @@ sudo chmod 755 /opt/fanairi/res
 sudo chmod 700 /opt/fanairi/UsrContent
 ```
 
-`UsrContent/` 包含用户数据和会话，目录权限应为 `700`。
+`UsrContent/` 包含用户数据和会话，目录权限应为 `700`
 
 ### 5.7 确认磁盘空间
 
@@ -434,7 +434,7 @@ df -h /
 du -sh /opt/fanairi/res /opt/fanairi/UsrContent
 ```
 
-预留至少 10GB 以上空间给上传内容、日志和备份。
+预留至少 10GB 以上空间给上传内容、日志和备份
 
 ---
 
@@ -484,7 +484,7 @@ openssl rand -hex 32
 EMAIL_DEV_MODE=1
 ```
 
-正式环境必须移除 `EMAIL_DEV_MODE`。否则验证码不会真正发送，只会出现在日志并返回给前端。
+正式环境必须移除 `EMAIL_DEV_MODE`否则验证码不会真正发送，只会出现在日志并返回给前端
 
 设置权限：
 
@@ -511,7 +511,7 @@ sudo chmod 600 /etc/fanairi.env
 - 不要为 `163.com` 添加 SPF/DKIM/DMARC 记录，你没有该域名的 DNS 控制权；
 - 163 会以自己的域名和签名发送；
 - 邮件是否进垃圾箱由 163 信誉、收件方策略和内容决定；
-- 免费邮箱有发送量限制，不适合大规模注册邮件。
+- 免费邮箱有发送量限制，不适合大规模注册邮件
 
 如果使用 163 企业邮箱 + 自有域名，请在 163 企业邮箱控制台获取并配置：
 
@@ -521,7 +521,7 @@ DKIM  TXT / CNAME
 DMARC TXT
 ```
 
-不要凭猜测填写 SPF include，必须使用服务商提供的值。
+不要凭猜测填写 SPF include，必须使用服务商提供的值
 
 ---
 
@@ -570,10 +570,10 @@ WantedBy=multi-user.target
 
 说明：
 
-- `ReadWritePaths` 只允许写 `UsrContent/`，代码和 `res/` 保持只读。
-- 不要使用 root 运行 Node。
-- 不要开启多个实例。
-- `EnvironmentFile` 只在 systemd 启动时读取；直接修改文件后必须重启服务。
+- `ReadWritePaths` 只允许写 `UsrContent/`，代码和 `res/` 保持只读
+- 不要使用 root 运行 Node
+- 不要开启多个实例
+- `EnvironmentFile` 只在 systemd 启动时读取；直接修改文件后必须重启服务
 
 启动：
 
@@ -611,7 +611,7 @@ ss -lntp | grep 3000
 - 主站不提供 `/admin/`，也不暴露 `/api/admin/`；
 - `admin.fanairi.top`：只提供后台页面、后台静态资源和后台 API；
 - 主站“控制后台”按钮跳转到 `https://admin.fanairi.top/`；
-- 后台使用独立的登录会话，不复用主站 Session Cookie。
+- 后台使用独立的登录会话，不复用主站 Session Cookie
 
 ### 8.1 主站 Nginx 配置
 
@@ -679,7 +679,7 @@ location ^~ /admin/ {
 }
 ```
 
-这仍然不会在主站实际提供后台页面，但更推荐直接改成独立后台地址并从主站彻底返回 404。
+这仍然不会在主站实际提供后台页面，但更推荐直接改成独立后台地址并从主站彻底返回 404
 
 ### 8.2 后台子域名 Nginx 配置
 
@@ -689,7 +689,7 @@ location ^~ /admin/ {
 https://admin.fanairi.top/
 ```
 
-根路径重定向到 `/admin/`，实际后台页面由 Node 的 `/admin/` 路由提供。
+根路径重定向到 `/admin/`，实际后台页面由 Node 的 `/admin/` 路由提供
 
 创建 `/etc/nginx/sites-available/fanairi-admin`：
 
@@ -780,7 +780,7 @@ server {
 - `https://admin.fanairi.top/` → 302 到 `/admin/`；
 - `https://admin.fanairi.top/admin/` → 后台页面；
 - 后台调用的 `/api/admin/*`、`/api/auth/*`、`/api/announcements` 在后台域名可用；
-- 主站和后台仍由同一个 Node 进程提供，但公网入口完全隔离。
+- 主站和后台仍由同一个 Node 进程提供，但公网入口完全隔离
 
 ### 8.3 后台登录会话说明
 
@@ -788,9 +788,9 @@ server {
 
 - 主站登录得到的 Cookie 不会自动发送到 `admin.fanairi.top`；
 - 在后台域名需要单独登录一次；
-- 这种隔离更安全，不建议为了省一次登录而把 Cookie 设置成 `.fanairi.top` 共享。
+- 这种隔离更安全，不建议为了省一次登录而把 Cookie 设置成 `.fanairi.top` 共享
 
-如果需要共享，必须明确接受主站和后台共享 Session 的风险；默认不推荐。
+如果需要共享，必须明确接受主站和后台共享 Session 的风险；默认不推荐
 
 ### 8.4 可选：限制后台来源 IP
 
@@ -802,7 +802,7 @@ allow 10.0.0.0/8;
 deny all;
 ```
 
-放在 `server { ... }` 内。没有固定 IP 时，可以改用 Cloudflare Access、VPN 或仅保留后台自身登录。
+放在 `server { ... }` 内没有固定 IP 时，可以改用 Cloudflare Access、VPN 或仅保留后台自身登录
 
 ### 8.5 启用站点
 
@@ -818,7 +818,7 @@ sudo systemctl reload nginx
 
 ## 9. HTTPS 证书配置
 
-使用 Let's Encrypt + Certbot。先确保 DNS 已经指向服务器，且 80/443 已放行。
+使用 Let's Encrypt + Certbot先确保 DNS 已经指向服务器，且 80/443 已放行
 
 ### 9.1 首次申请证书
 
@@ -833,7 +833,7 @@ Certbot 会：
 
 - 自动完成 HTTP-01 验证；
 - 为三个域名签发一张证书；
-- 尝试修改 Nginx 配置启用 443。
+- 尝试修改 Nginx 配置启用 443
 
 本指南前面的 Nginx 配置已经写死了证书路径：
 
@@ -842,7 +842,7 @@ Certbot 会：
 /etc/letsencrypt/live/fanairi.top/privkey.pem
 ```
 
-如果 Certbot 使用其他目录名称，请改成实际路径。
+如果 Certbot 使用其他目录名称，请改成实际路径
 
 ### 9.2 检查证书
 
@@ -859,7 +859,7 @@ https://fanairi.top
 https://admin.fanairi.top/admin/
 ```
 
-确认没有证书警告。
+确认没有证书警告
 
 ### 9.3 自动续期
 
@@ -868,7 +868,7 @@ sudo systemctl status certbot.timer
 sudo certbot renew --dry-run
 ```
 
-Certbot 通常会安装 `certbot.timer` 自动续期。若没有：
+Certbot 通常会安装 `certbot.timer` 自动续期若没有：
 
 ```bash
 sudo systemctl enable --now certbot.timer
@@ -882,7 +882,7 @@ sudo systemctl enable --now certbot.timer
 add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
 ```
 
-建议先使用较短时间测试，再改为一年。启用 HSTS 后，浏览器会强制使用 HTTPS，回退到 HTTP 会比较麻烦。
+建议先使用较短时间测试，再改为一年启用 HSTS 后，浏览器会强制使用 HTTPS，回退到 HTTP 会比较麻烦
 
 ### 9.5 如果使用 Cloudflare
 
@@ -893,9 +893,9 @@ add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" alway
 - SSL/TLS 模式必须使用 Full (strict)，不要使用 Flexible；
 - 需要正确配置真实客户端 IP，否则 Nginx 看到的会是 Cloudflare IP；
 - 可以使用 `set_real_ip_from` + `real_ip_header CF-Connecting-IP`，并只信任 Cloudflare 官方 IP 段；
-- 或者直接使用 Cloudflare Origin Certificate，并在 Nginx 配置对应证书路径。
+- 或者直接使用 Cloudflare Origin Certificate，并在 Nginx 配置对应证书路径
 
-如果不想处理这些复杂度，建议先使用普通 DNS + Let's Encrypt。
+如果不想处理这些复杂度，建议先使用普通 DNS + Let's Encrypt
 
 ---
 
@@ -922,7 +922,7 @@ timeout 10 openssl s_client \
 - 检查 UFW 出站规则；
 - 确认服务器没有禁用 465；
 - 海外服务器访问 163 可能不稳定，必要时换国内服务器；
-- 163 可能对云服务器 IP 有风控。
+- 163 可能对云服务器 IP 有风控
 
 ### 10.2 检查服务日志
 
@@ -940,7 +940,7 @@ sudo journalctl -u fanairi -n 100 --no-pager
 6. 完成注册；
 7. 测试找回密码；
 8. 测试修改邮箱；
-9. 检查 163 是否返回 `535`、`550`、`421` 等错误。
+9. 检查 163 是否返回 `535`、`550`、`421` 等错误
 
 ### 10.4 常见 163 错误
 
@@ -959,7 +959,7 @@ sudo journalctl -u fanairi -n 100 --no-pager
 - 不要尝试给 `163.com` 配 SPF/DKIM/DMARC；
 - 这些记录由 163 管理；
 - 你只能通过 163 后台和发送行为改善送达率；
-- 如果注册邮件是业务关键，建议迁移到自有域名 + 专业邮件服务。
+- 如果注册邮件是业务关键，建议迁移到自有域名 + 专业邮件服务
 
 ---
 
@@ -997,7 +997,7 @@ curl -I https://admin.fanairi.top/admin/
 
 - 根路径 302 到 `/admin/`；
 - `/admin/` 返回 200；
-- 未登录访问 `/api/admin/stats` 返回 401/403。
+- 未登录访问 `/api/admin/stats` 返回 401/403
 
 ### 11.4 浏览器功能检查
 
@@ -1007,7 +1007,7 @@ curl -I https://admin.fanairi.top/admin/
 - 讨论区在线头像和消息正常刷新；
 - 后台子域名可独立登录；
 - 后台用户管理、插画审核、聊天管理、公告发布、AI 审核正常；
-- 主站右上角“控制后台”不会跳到主站 `/admin/`。
+- 主站右上角“控制后台”不会跳到主站 `/admin/`
 
 ### 11.5 上传检查
 
@@ -1016,7 +1016,7 @@ curl -I https://admin.fanairi.top/admin/
 - Nginx 不返回 413；
 - Node 不返回 413；
 - 文件写入 `UsrContent/`；
-- 前台图片正常显示。
+- 前台图片正常显示
 
 ### 11.6 服务器重启检查
 
@@ -1031,7 +1031,7 @@ sudo systemctl status fanairi
 curl -fsS http://127.0.0.1:3000/api/health
 ```
 
-确认服务自动启动，Nginx 和证书也正常。
+确认服务自动启动，Nginx 和证书也正常
 
 ---
 
@@ -1043,7 +1043,7 @@ curl -fsS http://127.0.0.1:3000/api/health
 - `/opt/fanairi/UsrContent`：`700`，运行用户 `fanairi` 可读写；
 - `/opt/fanairi/res`：只读即可；
 - 不要把 `UsrContent` 放进 Nginx 的静态根目录；
-- 不要将 `.env`、SMTP 授权码、`UsrContent` 提交到 Git。
+- 不要将 `.env`、SMTP 授权码、`UsrContent` 提交到 Git
 
 检查：
 
@@ -1055,7 +1055,7 @@ sudo ufw status
 
 ### 12.2 备份
 
-`UsrContent/` 是关键数据，必须定期备份。
+`UsrContent/` 是关键数据，必须定期备份
 
 每日备份示例：
 
@@ -1071,7 +1071,7 @@ sudo tar -czf /var/backups/fanairi/UsrContent-$(date +%F-%H%M).tar.gz \
 - 备份文件加密；
 - 至少保留一份异地备份；
 - 定期在测试机恢复一次，确认备份可用；
-- 备份 `res/` 可选，但它是站点核心素材，建议另存一份。
+- 备份 `res/` 可选，但它是站点核心素材，建议另存一份
 
 ### 12.3 日志
 
@@ -1087,7 +1087,7 @@ sudo tail -f /var/log/nginx/access.log
 sudo tail -f /var/log/nginx/error.log
 ```
 
-不要把 SMTP 授权码打印进日志。
+不要把 SMTP 授权码打印进日志
 
 ### 12.4 fail2ban
 
@@ -1098,7 +1098,7 @@ sudo systemctl enable --now fail2ban
 sudo fail2ban-client status
 ```
 
-如果要对 Nginx 登录失败做封禁，需要为 `/var/log/nginx` 配置对应 jail；后台自身已有登录限流，二者可配合使用。
+如果要对 Nginx 登录失败做封禁，需要为 `/var/log/nginx` 配置对应 jail；后台自身已有登录限流，二者可配合使用
 
 ### 12.5 Nginx 和系统安全
 
@@ -1109,7 +1109,7 @@ sudo fail2ban-client status
 - 保持 Nginx、OpenSSL、Node 更新；
 - 设置 `server_tokens off`；
 - HTTPS 稳定后启用 HSTS；
-- 后台子域名可增加 IP 白名单、VPN 或 Cloudflare Access。
+- 后台子域名可增加 IP 白名单、VPN 或 Cloudflare Access
 
 ### 12.6 更新流程
 
@@ -1125,7 +1125,7 @@ sudo systemctl start fanairi
 curl -fsS http://127.0.0.1:3000/api/health
 ```
 
-如果更新涉及 `res/`，在低峰期同步并检查图片、音乐、视频。
+如果更新涉及 `res/`，在低峰期同步并检查图片、音乐、视频
 
 ### 12.7 证书更新
 
@@ -1134,7 +1134,7 @@ sudo certbot renew --dry-run
 sudo systemctl status certbot.timer
 ```
 
-不要删除 `/etc/letsencrypt/`，否则证书和续期配置会丢失。
+不要删除 `/etc/letsencrypt/`，否则证书和续期配置会丢失
 
 ### 12.8 不要做的事
 
@@ -1144,7 +1144,7 @@ sudo systemctl status certbot.timer
 - 不要在正式环境保留 `EMAIL_DEV_MODE=1`；
 - 不要把后台重新挂回主站 `/admin`；
 - 不要给 `UsrContent/` 执行 `rsync --delete`；
-- 不要将 `SMTP_PASS`、`EMAIL_CODE_SECRET` 写入仓库。
+- 不要将 `SMTP_PASS`、`EMAIL_CODE_SECRET` 写入仓库
 
 ---
 
@@ -1165,11 +1165,11 @@ curl -fsS http://127.0.0.1:3000/api/health
 - Node 没启动；
 - `HOST` 不是 `127.0.0.1` 或端口不一致；
 - `UsrContent` 权限错误；
-- systemd `ReadWritePaths` 没包含实际写入目录。
+- systemd `ReadWritePaths` 没包含实际写入目录
 
 ### 13.2 主站 `/admin/` 返回 404
 
-这是预期行为。后台应访问：
+这是预期行为后台应访问：
 
 ```text
 https://admin.fanairi.top/
@@ -1201,7 +1201,7 @@ sudo certbot certificates
 - 确认 `COOKIE_SECURE=1` 且 HTTPS 正常；
 - 确认 `TRUST_PROXY=1` 且 Nginx 正确传递 `X-Real-IP`；
 - 查看浏览器 Cookie 的 Domain/Path；
-- 主站和后台是不同主机名，宿主 Cookie 不共享，后台需要单独登录。
+- 主站和后台是不同主机名，宿主 Cookie 不共享，后台需要单独登录
 
 ### 13.5 163 邮件发送失败
 
@@ -1220,7 +1220,7 @@ nc -vz smtp.163.com 465
 - `SMTP_SECURE=1`；
 - `SMTP_PORT=465`；
 - 服务器出站 465 放行；
-- 163 后台已开启 SMTP。
+- 163 后台已开启 SMTP
 
 ### 13.6 Nginx 413
 
@@ -1243,18 +1243,18 @@ sudo systemctl reload nginx
 - 检查 Nginx 没有拦截 `/user-avatar/`、`/user-art/`、`/announcement-img/`；
 - 检查图片文件实际存在；
 - 检查 CSP 控制台错误；
-- 检查存储磁盘是否已满。
+- 检查存储磁盘是否已满
 
 ### 13.8 所有用户被一起限流
 
-说明 `getClientIp()` 仍拿到 Nginx 地址。
+说明 `getClientIp()` 仍拿到 Nginx 地址
 
 检查：
 
 - `TRUST_PROXY=1` 是否设置；
 - Nginx 是否覆盖 `X-Real-IP`；
 - Node 是否重启加载新环境；
-- `getClientIp()` 是否真的读取了 `x-real-ip`。
+- `getClientIp()` 是否真的读取了 `x-real-ip`
 
 ---
 

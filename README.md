@@ -1,0 +1,306 @@
+# 桃井爱莉  FanAiri
+
+桃井爱莉（桃井 愛莉 / Momoi Airi）粉丝向展示与交流网站 零前端框架、零第三方依赖，使用原生 HTML / CSS / JavaScript 与一个轻量 Node.js 服务端 
+
+## 功能
+
+- **主页**：角色主视觉与应援按钮；点击应援会记录次数、播放全屏特效并为自己的爱莉增加好感度，房间内还可以给爱莉投喂食物 
+- **小知识 / 角色资料**：展示角色基本资料、故事简介与性格关键词 
+- **全卡面一览**：花前 / 花后自动配对，按稀有度分组；1–2 星固定花前星星，3 星及以上随特训版本切换，生日卡使用生日卡标识；详情弹窗显示属性、上线时间、所属活动和满级技能 
+- **音乐播放**：FLAC 内嵌封面、播放列表图标、随机、列表循环、单曲循环、进度拖动、音量与跨页面迷你播放器；爱莉箱曲按最新一箱到最早一箱排列，并显示「一箱曲」「二箱曲」等标识；迷你播放器封面上可跳转音乐页，叉号可关闭，窄屏滚动时自动收回按钮 
+- **友情链接**：SekaiViewer、MoeSekai、Haruki工具箱、FanAiri QQ 群与春也Haruya绘制的爱莉动图下载墙；默认只显示动图首帧缩略图，不自动下载 GIF，支持单张下载和整包下载；所有站外链接跳转前会弹出提示 
+- **页脚与联系**：页脚提供 GitHub、Bilibili、邮箱与爱发电按钮，站长邮箱 `zero23_feedback@outlook.com` 
+- **插画**：用户投稿作品墙（原创 / 转载、待审核 / 已通过 / 未通过、点赞、删除）与转载作品收录；悬停作者可查看个人资料卡 
+- **讨论区**：聊天室形式，登录后即时发言，支持删除自己的消息、插入与显示表情包；在线人数只在讨论区显示；悬停作者可查看头像、昵称、@用户名与简介 
+- **公告**：独立公告页展示站长发布的公告，支持 Markdown（标题、列表、链接、图片等）、图片上传与置顶 
+- **活动列表**：按活动时间线从上到下、由新到旧排列，左侧显示虚线时间线；读取 `res/events` 的爱莉箱活卡片，展示活动背景、标志、资料、箱曲播放和 Sekai Viewer 链接 
+- **四格漫画**：读取 `res/comic` 中的四格漫画 PNG / PDF，按文件名顺序展示 
+- **控制后台**：独立 `admin/` 页面，审核插画、管理聊天、管理用户、发布公告、查看访问量 / 注册请求 / 服务状态 
+- **账号系统**：注册 / 登录、邮箱验证码、忘记密码、个人设置（修改昵称 / 简介 / 邮箱 / 密码、上传头像）、二次确认密码、昵称 2–10 字、用户名仅英文数字、scrypt 加盐密码、HttpOnly 会话 Cookie、限流；修改邮箱需先验证当前邮箱，再验证新邮箱 
+- **跨页音乐播放**：站内导航使用前端路由，切换页面时复用同一个 `audio` 元素，不中断正在播放的音乐 
+- **卡面资料**：卡面一览按星级分组，组内按上线时间从新到旧排序，星级显示在分组标题上；详情中的卡牌类型按 master `cardSupplyType` 校准为常驻 / 期间限定 / CFES限定 / BFES限定 / WorldLink限定 / 联动限定 / 生日，并根据 `costume3ds` 的 `hair` 部件判断是否带发型 
+- **AI 内容审核**：后台可配置 OpenAI / Anthropic 兼容 API 的 base_url（例如 OpenAI：`https://api.deepseek.com`；Anthropic：`https://api.deepseek.com/anthropic`）、API Key 和模型，系统自动补全接口路径；审核昵称、个人简介、讨论区、聊天及插画简介，拦截血腥暴力、涉政等违规内容；后台可查看最近审核内容摘要、通过 / 拦截 / 异常状态，并可测试 AI 连通性 
+- **响应式与无障碍**：移动端导航、键盘焦点、`prefers-reduced-motion`、纯文本渲染防 XSS 
+
+## 快速开始
+
+要求 Node.js `>= 18.17` 
+
+```bash
+npm start        # 启动服务，默认 http://localhost:3000
+npm run dev      # 监听文件变化自动重启
+npm run check    # 检查服务端、前台与后台 JS 语法
+```
+
+- 主页（主视觉、爱莉小屋与应援）：`http://localhost:3000/`
+- 小知识 / 角色资料：`http://localhost:3000/trivia`
+- 卡面：`http://localhost:3000/cards`
+- 音乐：`http://localhost:3000/music`
+- 插画：`http://localhost:3000/illustrations`
+- 讨论区：`http://localhost:3000/forum`
+- 公告：`http://localhost:3000/news`
+- 活动列表：`http://localhost:3000/activities`
+- 四格漫画：`http://localhost:3000/comic`
+- 我的爱莉：`http://localhost:3000/chibi`
+- 友情链接：`http://localhost:3000/friends`
+- 控制后台：`http://localhost:3000/admin/`
+
+主页保留首屏主视觉、爱莉小人领养入口、下方小房间与应援按钮，其他资料与功能均为独立页面 
+
+本地测试邮箱验证码且暂时没有 SMTP 时，可以这样启动：
+
+```bash
+EMAIL_DEV_MODE=1 npm start
+```
+
+开发模式不会发送真实邮件，验证码会显示在服务端日志中，并自动填入前端验证码输入框 公开部署时请配置 SMTP，并移除 `EMAIL_DEV_MODE` 
+
+可通过环境变量调整：
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `PORT` | `3000` | 监听端口 |
+| `HOST` | `0.0.0.0` | 监听地址 |
+| `ADMIN_USER` | 空 | 可选：额外指定一个管理员用户名；站长账号已由种子数据内置 |
+| `SMTP_HOST` | 空 | SMTP 服务器地址；配置后发送注册 / 重置验证码 |
+| `SMTP_PORT` | `465` / `587` | SMTP 端口，配合 `SMTP_SECURE` 决定默认值 |
+| `SMTP_SECURE` | 空 | 设为 `1` 使用 SSL（常见于 465），否则尝试 STARTTLS（常见于 587） |
+| `SMTP_USER` | 空 | SMTP 登录用户名 |
+| `SMTP_PASS` | 空 | SMTP 登录密码或授权码 |
+| `SMTP_FROM` | `SMTP_USER` | 发件人，例如 `FanAiri <no-reply@example.com>` |
+| `SMTP_HELO` | `localhost` | SMTP EHLO 名称 |
+| `EMAIL_CODE_SECRET` | 内置本地值 | 验证码哈希密钥，公开部署时请改为随机长字符串 |
+| `EMAIL_DEV_MODE` | 空 | 本地测试设为 `1`：不发送邮件，验证码写入服务端日志并返回前端自动填入 |
+
+## 素材放置指南
+
+首次启动会自动创建 `res` 下的基础目录；卡面、音乐、插画等文件直接放入即可，刷新页面就会读取，无需修改代码 
+
+```
+res/
+├─ items/                 主视觉 / 立绘（首张图或文件名含 hero、portrait、立绘 的图片会优先作为首屏立绘）
+├─ Cards/                 按「稀有度 / 卡名 / 花前·花后」组织（推荐）
+│  ├─ 4star/
+│  │  └─ 甘いひととき/
+│  │     ├─ 花前.png
+│  │     └─ 花后.png
+│  ├─ 3star/ …
+│  ├─ 2star/ …            单张卡面可直接放图片
+│  ├─ 1star/ …
+│  └─ birthday/
+├─ songs/                 音乐文件（FLAC 会自动读取完整元数据与内嵌封面）
+├─ pictures/              站点图标 / 星星 / 生日标识等品牌资源
+├─ events/                爱莉箱活素材（banner_event_story.png / bg.png / logo.png）
+├─ comic/                 四格漫画图片（按文件名 / 目录顺序展示）
+└─ videos/                站点视频资源（不参与作品墙）
+```
+
+也兼容旧版平铺结构 `res/Cards/untrained/` + `res/Cards/trained/`，两种布局可以同时存在 
+
+### 卡面
+
+- 支持格式：`PNG` / `JPG` / `JPEG` / `WebP` / `AVIF` / `GIF` / `SVG` 
+- 推荐结构：`res/Cards/{稀有度}/{卡名}/花前.png` 与 `花后.png`，同目录下的两张图会自动配对成「特训前 / 特训后」 
+- 兼容结构：`res/Cards/untrained/` 与 `res/Cards/trained/` 中「去掉扩展名后的文件名」相同即视为同一张卡的前后篇 
+- 也可用后缀区分，例如 `airi_001_untrained.png` 与 `airi_001_trained.png`、`airi_001_u.jpg` 与 `airi_001_t.png`，会自动去掉 `_untrained` / `_trained` / `_u` / `_t` / `特训前` / `特训后` / `未觉醒` / `觉醒` / `花前` / `花后` 等后缀 
+- 稀有度会尝试从目录名或文件名识别，例如 `4star`、`★4`、`rarity_4`、`r4`；生日卡、1★ / 2★ 等没有前后篇的图片会作为单张卡面独立展示 
+- 卡面页默认按稀有度分组；特训前使用 `res/pictures/花前星星.png`，特训后使用 `res/pictures/花后星星.png`，生日卡使用 `res/pictures/生日卡标识.png` 
+- 可选 `res/Cards/meta.json` 覆盖标题与稀有度：
+
+```json
+{
+  "4star/甘いひととき/花前.png": { "title": "甜蜜时光", "rarity": 4 },
+  "4star/甘いひととき": { "title": "甜蜜时光", "rarity": 4 },
+  "3star/夢を応援！": { "title": "为梦想应援", "rarity": 3 }
+}
+```
+
+键名可以是相对 `res/Cards` 的完整路径、去掉扩展名的路径、配对后的卡面 key，或完整文件名 
+
+### 音乐
+
+- 支持格式：`MP3` / `M4A` / `AAC` / `OGG` / `OGA` / `WAV` / `FLAC` / `WEBM` 
+- 文件名即曲名；`01_`、`02.` 这类数字前缀会被去掉 
+- 可选 `res/songs/meta.json` 覆盖曲名：
+
+```json
+{
+  "01_More_More_Jump.mp3": { "title": "More More Jump!" },
+  "Stella": { "title": "Stella（爱莉 Solo Ver.）" }
+}
+```
+
+- FLAC 会自动读取 Vorbis Comment 标签、STREAMINFO 技术信息和内嵌封面；播放器展示标题、艺术家、专辑、日期、流派、音轨 / 碟号等摘要 
+- 内嵌封面会缓存到 `UsrContent/covers/`，通过 `/cover-art/` 提供；没有内嵌封面时使用首屏立绘 / `res/items` 作为播放器封面 
+- 服务端支持 Range 请求，可自由拖动进度条 
+
+### 内容扩展模板
+
+后续添加新内容时可以直接使用下面的模板；新增后重启服务或等待下次读取即可 
+
+#### 新卡面
+
+将卡面放入 `res/Cards`，推荐一张卡一个目录并使用「花前 / 花后」命名：
+
+```text
+res/Cards/4star/新卡名/花前.png
+res/Cards/4star/新卡名/花后.png
+```
+
+如需覆盖卡名或稀有度，在 `res/Cards/meta.json` 增加：
+
+```json
+{
+  "4star/新卡名": { "title": "新卡名", "rarity": 4 }
+}
+```
+
+#### 新活动
+
+在 `lib/event-data.mjs` 的 `MORE_MORE_JUMP_EVENTS` 数组中增加一个活动对象，并把素材放入 `res/events/<folder>/`：
+
+```js
+{
+  folder: '新活动文件夹名',
+  eventId: 999,
+  nameZh: '中文活动名',
+  nameEn: 'Event Name',
+  nameJp: 'イベント名',
+  attribute: 'Cute',
+  period: '2027/01/01 - 2027/01/08',
+  songFile: '新箱曲.flac',
+  songTitle: '新箱曲',
+  summary: '活动简介 ',
+}
+```
+
+#### 新箱曲
+
+将对应的 FLAC 放入 `res/songs/`，然后在 `lib/airi-box-songs.mjs` 的 `AIRI_BOX_SONGS` 中追加：
+
+```js
+{
+  boxNumber: 8,
+  label: '八箱曲',
+  eventId: 999,
+  eventName: '中文活动名',
+  title: '新箱曲',
+  releasedAt: '2027-01-01',
+}
+```
+
+本地歌曲文件名或 FLAC 标题需要与 `title` 对应，服务端会自动匹配并按箱数从新到旧排序 
+
+#### 新小知识卡片
+
+在 `trivia.html` 的 `#knowledgeGrid` 中追加下面的卡片，或替换当前的空占位卡片：
+
+```html
+<article class="knowledge-card" data-reveal>
+  <h3>小知识标题</h3>
+  <p>这里填写关于爱莉、MORE MORE JUMP! 或 Project SEKAI 的小知识内容 </p>
+  <span class="knowledge-tag">爱莉小知识</span>
+</article>
+```
+
+### 站点图片与视频
+
+- `res/pictures`：存放站点图标、logo、装饰图片等品牌资源 
+- `res/items/reactions`：讨论区表情包图片；文件名保持 `reaction00001.PNG` – `reaction00013.PNG` 即可自动显示
+- `res/items/airimojis`：友情链接页可下载的爱莉动图；服务端会自动列出所有 GIF
+- `res/items/airimojis/thumbs`：动图首帧 WebP 缩略图，友情链接页默认只加载这里，不自动下载 GIF；新增 GIF 后运行 `python3 scripts/generate-airimojis-thumbs.py` 生成缩略图
+- `res/items/爱莉表情包.zip`：友情链接页「下载压缩包」按钮指向的整包文件
+- `res/videos`：存放站点视频资源，支持 `MP4` / `WebM` / `OGV` / `MOV` / `M4V` / `MKV` 
+- 这些目录都不会出现在插画作品墙 
+
+插画作品仍然保存在 `UsrContent/illustrates`：
+
+- 用户投稿：默认进入审核队列；可选择原创或转载，转载必须填写来源链接 
+- 转载作品：原创 / 转载作品均可投稿，转载内容需要填写来源链接，并会集中展示在前台「转载作品」分类 
+
+## 爱莉小屋 / Chibi
+
+主页首屏下方是爱莉的小房间：
+
+- 主页小房间是公共区域：所有在线且已领养的用户都会显示爱莉小人；未领养的用户不会出现在房间里，但可以查看其他人的爱莉 
+- 领取后可以选择 **校服 / 私服 / 组合服装** 三种服装 
+- 房间最多同时显示 10 只小人；在线人数超过 10 时，小人会从边缘走出并淡出，再由其他用户的小人从边缘淡入 
+- 每个小人的影子下方显示领养人的昵称；小人会在房间内随机散步、待机和做动作 只有自己的小人可以点击对话和拖拽移动，其他用户的小人不可操作；悬停其他用户的小人可查看领养人的资料卡（头像、昵称、@用户名与简介） 
+- 房间墙面相框使用 `res/pictures/MOREMOREJUMPlogo.png` 
+- 夜间（本地时间 23:00–07:00）窗外会变成黑色星空，所有小人闭眼休息、停止随机移动，头顶会显示动态的蓝色 Zzz；点击自己的小人可以手动唤醒 1 分钟，之后再闭眼休息 
+- 主页房间与 `/chibi` 页面共用同一份手动唤醒倒计时，在其中一个页面唤醒后，另一个页面也会同步保持清醒 
+- 主页房间可「给爱莉投喂食物」，每次增加 2 点好感度，每小时最多投喂 1 次；点击应援也会为自己的爱莉增加 1 点好感度，每分钟最多应援 1 次 
+- 主页应援按钮位于房间下方，点击应援会让房间里所有小人一起开心跳跃 
+- `/chibi` 页面可以查看自己领养的爱莉：服装、好感度、互动次数、领养时间和最近互动时间，也可以更换服装；未领取时仍可通过主页房间的领取按钮领取 
+- 小人模型来自 [pjsk-pet](https://github.com/eeeeto/pjsk-pet) 使用的 Project SEKAI SD Spine 资源；模型美术版权归原权利方所有，仅作同人展示用途 小人渲染需要浏览器支持 WebGL，并使用了 `@pixi/unsafe-eval` 以兼容站点的 CSP 
+- 领养记录保存在 `UsrContent/chibi.json`，不含密码等账号敏感信息 
+
+## 数据与安全
+
+- 运行数据保存在 `UsrContent/`：`Users/`、`chat.json`、`work-comments.json`（插画评论）、`chibi.json`（爱莉领养记录）、`comments/`（历史话题数据，仅保留）、`illustrates/`、`covers/`、`sessions.json`、`support.json`、`email-codes.json`、`metrics.json`、`announcements/index.json`（公告元数据）、`announcements/*.md`（公告 Markdown 正文）、`announcements/img/`（公告图片） 
+- 注册时必须填写邮箱并验证 6 位验证码；密码需要二次确认 忘记密码通过注册邮箱验证码重置，并会清除该用户的旧会话；修改邮箱需要先验证当前邮箱，再验证新邮箱；修改密码需要当前密码 
+- 内容审核：用户新投稿默认 `pending`，前台只公开 `approved`；聊天消息即时公开，站长可在后台删除不当消息；旧话题数据保留在 `comments/`，当前前台仅提供聊天室 
+- 密码使用 `scrypt` 加盐哈希；会话令牌仅以 SHA-256 摘要形式落盘，Cookie 为 `HttpOnly` + `SameSite=Lax` 
+- 站长账号密码只以 scrypt salt/hash 形式保存在 `lib/admin-seed.mjs`，仓库与运行数据中都没有明文密码 
+- 注册规则：用户名 3–20 位英文或数字；昵称 2–10 个字（任意字符）；密码 8–72 位 
+- 用户内容全部按纯文本渲染（公告正文除外，公告使用安全的 Markdown 渲染）；上传图片会做 MIME 与文件头校验，并限制 8MB 
+- 已内置 CSP、目录穿越防护、登录 / 注册 / 聊天 / 点赞限流，以及 `/api/admin/*` 的站长权限校验 
+- 公开部署时建议放在 HTTPS 反向代理之后，并设置强随机环境变量与定期备份 `UsrContent/` 
+
+## 控制后台
+
+控制后台前端独立放在 `admin/`，由同一个 Node 进程在 `/admin/` 提供；如需独立域名，可将 `/admin/` 与 `/api/admin/*` 反向代理到本服务 
+
+- **站长账号**：用户名 `01ersan23`，昵称 `铃一贰叁` 密码只以 scrypt 哈希保存在 `lib/admin-seed.mjs`；如需更换密码，请生成新的 salt/hash 后替换该文件 
+- **插画审核**：待审核 / 通过 / 拒绝 / 删除 
+- **聊天管理**：查看讨论区消息，删除不当内容 
+- **用户管理**：搜索昵称 / 用户名 / 邮箱；查看注册用户、邮箱与最近登录；可设为管理员 / 赞助者 / 画师、取消管理员 / 赞助者 / 画师、封禁 / 解封、删除用户 
+- **公告**：发布、置顶 / 取消置顶、删除，前台「公告」展示；被设为赞助者的用户会自动出现在公告页赞助者名单 
+- **状态监控**：今日 / 总访问量、独立访客、注册请求、注册成功 / 失败、用户数、在线人数、内容数量、近 14 日访问趋势、Node 进程与系统状态 
+- **后台接口**：`/api/admin/stats`、`/api/admin/users*`、`/api/admin/works*`、`/api/admin/chat*`、`/api/admin/announcements*`，全部需要管理员会话 
+
+## 主题色
+
+| 名称 | 色值 |
+| --- | --- |
+| 主色 · 粉桃 | `#FFAACC` |
+| 青绿 | `#33CCBB` |
+| 叶绿 | `#88DD44` |
+| 蜜桃 | `#FFCCAA` |
+| 天空蓝 | `#99CCFF` |
+| 薄荷 | `#99EEDD` |
+
+颜色统一定义在 `assets/css/tokens.css` 的 CSS 变量中 
+
+## 目录结构
+
+```
+FanAiri/
+├─ index.html             主页（主视觉、爱莉小屋与应援）
+├─ trivia.html            小知识 / 角色资料
+├─ cards.html             全卡面一览
+├─ music.html             音乐播放
+├─ illustrations.html     插画作品墙
+├─ forum.html             讨论区聊天室
+├─ news.html              公告
+├─ activities.html        活动列表与箱曲播放
+├─ comic.html             四格漫画
+├─ chibi.html             我的爱莉 / 好感度
+├─ friends.html           友情链接、QQ 群与爱莉动图下载
+├─ server.mjs
+├─ package.json
+├─ admin/                 独立控制后台（index.html · admin.css · admin.js）
+├─ assets/
+│  ├─ css/                tokens.css · layout.css · components.css
+│  ├─ js/                 boot · shell · config · api · ui · auth · cards · player · works · chat · announcements · online · support · comics · events · friends · chibi · app
+│  ├─ chibi/              爱莉 SD 模型、图集、Spine 与 CSP 兼容运行时
+│  └─ img/                icon.svg
+├─ lib/                   router · http · store · auth · email · ai · admin-seed · admin · library · airi-box-songs · flac · works · chat · announcements · metrics · support · comics · events · event-data · sekai-data · sekai-card-details · sekai-card-meta · chibi
+├─ scripts/               生成爱莉动图首帧缩略图等维护脚本
+├─ res/                   用户素材（见上方指南）
+└─ UsrContent/            运行时数据（自动生成：用户、聊天、爱莉领养、历史评论、作品、封面、会话、统计、公告）
+```
+
+## 说明
+
+本项目为非官方粉丝作品，与 SEGA / Colorful Palette / Crypton Future Media 无关 角色与相关素材版权归原权利方所有；用户投稿作品版权归投稿者所有 

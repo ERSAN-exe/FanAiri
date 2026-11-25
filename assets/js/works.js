@@ -173,7 +173,7 @@
         const button = $('#illustEmptyBtn');
         if (query) {
           if (title) title.textContent = '没有找到相关作品';
-          if (text) text.textContent = `没有找到与「${query}」相关的作品，换个关键词试试。`;
+          if (text) text.textContent = `没有找到与「${query}」相关的作品，换个关键词试试`;
           if (button) button.textContent = '清空搜索';
         } else if (state.filter === 'reprint') {
           if (title) title.textContent = '暂时还没有转载作品';
@@ -377,7 +377,7 @@
   async function deleteComment(comment) {
     const confirmed = await confirmAction({
       title: '删除评论',
-      message: '确定要删除这条评论吗？删除后无法恢复。',
+      message: '确定要删除这条评论吗？删除后无法恢复',
       okText: '删除',
     });
     if (!confirmed) return;
