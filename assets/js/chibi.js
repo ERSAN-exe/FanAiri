@@ -279,12 +279,17 @@
   function ensureRoomCalendar(roomEl) {
     let calendar = roomEl.querySelector('.chibi-room-calendar');
     if (!calendar) {
+      let decor = roomEl.querySelector('.chibi-room-wall-decor');
+      if (!decor) {
+        decor = el('div', 'chibi-room-wall-decor');
+        roomEl.insertBefore(decor, roomEl.querySelector('.chibi-room-rug') || null);
+      }
       calendar = el('div', 'chibi-room-calendar');
       calendar.setAttribute('aria-live', 'polite');
       calendar.appendChild(el('small', 'chibi-calendar-label', 'TODAY'));
       calendar.appendChild(el('strong', 'chibi-calendar-date', ''));
       calendar.appendChild(el('span', 'chibi-calendar-weekday', ''));
-      roomEl.appendChild(calendar);
+      decor.appendChild(calendar);
     }
     const now = new Date();
     const dateText = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;

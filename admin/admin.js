@@ -1307,7 +1307,7 @@
       state.announcements.forEach((item) => {
         const card = el('article', `admin-announcement${item.pinned ? ' is-pinned' : ''}`);
         const head = el('div', 'admin-announcement-head');
-        if (item.pinned) head.appendChild(el('span', 'admin-badge official', '置顶'));
+        if (item.pinned) head.appendChild(el('span', 'admin-badge pin', '置顶'));
         head.appendChild(el('h3', '', item.title));
         card.appendChild(head);
         card.appendChild(el('p', 'admin-announcement-body', item.body));

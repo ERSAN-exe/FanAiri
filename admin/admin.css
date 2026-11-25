@@ -962,28 +962,35 @@ img {
 }
 
 .admin-badge.official {
-  background: linear-gradient(135deg, #ffd36a, #ff9f43);
-  color: #5b3200;
+  background: rgba(255, 196, 87, 0.28);
+  color: #8a5200;
 }
 
 .admin-badge.sponsor {
-  background: rgba(255, 204, 90, 0.24);
-  color: #99600c;
+  background: rgba(255, 150, 190, 0.28);
+  color: #a32e61;
 }
 
 .admin-badge.admin {
-  background: rgba(153, 204, 255, 0.34);
-  color: #356a9e;
+  background: rgba(120, 190, 255, 0.3);
+  color: #24618f;
 }
 
 .admin-badge.artist {
-  background: rgba(153, 204, 255, 0.34);
-  color: #356a9e;
+  background: rgba(185, 160, 255, 0.3);
+  color: #6240a0;
+}
+
+.admin-badge.pin {
+  padding: 4px 11px;
+  background: rgba(51, 204, 187, 0.2);
+  color: #1f8f83;
+  font-size: 11px;
 }
 
 .admin-badge.reprint {
-  background: rgba(153, 204, 255, 0.34);
-  color: #356a9e;
+  background: rgba(148, 128, 140, 0.16);
+  color: #6e5a67;
 }
 
 .admin-empty {

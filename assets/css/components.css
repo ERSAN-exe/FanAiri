@@ -607,19 +607,19 @@
 }
 
 .profile-summary-text .profile-badges .tag.sponsor-tag {
-  color: #99600c;
+  color: #a32e61;
 }
 
 .profile-summary-text .profile-badges .tag.owner-tag {
-  color: #8a5608;
+  color: #8a5200;
 }
 
 .profile-summary-text .profile-badges .tag.admin-tag {
-  color: #356a9e;
+  color: #24618f;
 }
 
 .profile-summary-text .profile-badges .tag.artist-tag {
-  color: #356a9e;
+  color: #6240a0;
 }
 
 .profile-avatar-upload {
@@ -668,23 +668,23 @@
 }
 
 .tag.sponsor-tag {
-  background: rgba(255, 204, 90, 0.22);
-  color: #99600c;
+  background: rgba(255, 150, 190, 0.28);
+  color: #a32e61;
 }
 
 .tag.owner-tag {
-  background: rgba(255, 204, 90, 0.28);
-  color: #8a5608;
+  background: rgba(255, 196, 87, 0.28);
+  color: #8a5200;
 }
 
 .tag.admin-tag {
-  background: rgba(153, 204, 255, 0.34);
-  color: #356a9e;
+  background: rgba(120, 190, 255, 0.3);
+  color: #24618f;
 }
 
 .tag.artist-tag {
-  background: rgba(153, 204, 255, 0.3);
-  color: #356a9e;
+  background: rgba(185, 160, 255, 0.3);
+  color: #6240a0;
 }
 
 .tag-btn {
@@ -3115,6 +3115,17 @@
   max-width: 620px;
 }
 
+@media (max-width: 760px) {
+  .chibi-room-head {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .chibi-room-head > div {
+    width: 100%;
+  }
+}
+
 .chibi-claim-btn[hidden] {
   display: none;
 }
@@ -3300,35 +3311,54 @@
   }
 }
 
+.chibi-room-wall-decor {
+  position: absolute;
+  inset: 0 0 30%;
+  z-index: 1;
+  pointer-events: none;
+}
+
 .chibi-room-calendar {
   position: absolute;
-  top: 51%;
+  top: 70%;
   left: 6%;
   z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 1px;
-  width: 112px;
+  width: 108px;
   padding: 11px 12px 9px;
-  border: 1px solid rgba(201, 141, 95, 0.38);
+  border: 1px solid rgba(201, 141, 95, 0.42);
   border-radius: 4px;
-  background: linear-gradient(180deg, #fffdf7, #fff7e8);
-  box-shadow: 3px 5px 12px rgba(106, 66, 41, 0.18);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.68), transparent 34%),
+    linear-gradient(180deg, #fffdf7, #fff5e5);
+  box-shadow: 4px 6px 12px rgba(106, 66, 41, 0.2);
   color: var(--ink);
   pointer-events: none;
   transform: rotate(-1.5deg);
+}
+
+.chibi-room-calendar::before {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  width: 1px;
+  height: 15px;
+  background: rgba(126, 84, 50, 0.42);
+  content: '';
 }
 
 .chibi-calendar-pin {
   position: absolute;
   top: -6px;
   left: 50%;
-  width: 34px;
-  height: 11px;
+  width: 30px;
+  height: 10px;
   border-radius: 2px;
-  background: rgba(255, 232, 174, 0.9);
-  box-shadow: 0 1px 2px rgba(106, 66, 41, 0.14);
+  background: rgba(255, 232, 174, 0.92);
+  box-shadow: 0 1px 2px rgba(106, 66, 41, 0.16);
   transform: translateX(-50%) rotate(2deg);
 }
 
