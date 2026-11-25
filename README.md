@@ -134,34 +134,206 @@ res/
 - 内嵌封面会缓存到 `UsrContent/covers/`，通过 `/cover-art/` 提供；没有内嵌封面时使用首屏立绘 / `res/items` 作为播放器封面 
 - 服务端支持 Range 请求，可自由拖动进度条 
 
-### 内容扩展模板
+### 内容扩展模板：卡面 / 箱曲 / 活动 / 小知识
 
-后续添加新内容时可以直接使用下面的模板；新增后重启服务或等待下次读取即可 
+新增内容时建议按下面的顺序操作：**先放素材，再改数据文件，最后重启并逐项检查页面和跳转链接**。
 
-#### 新卡面
+通用检查：
 
-将卡面放入 `res/Cards`，推荐一张卡一个目录并使用「花前 / 花后」命名：
+```bash
+npm run check
+npm start
+```
+
+修改 `lib/*.mjs`、`trivia.html`、`res/Cards/meta.json` 或 `res/songs/meta.json` 后需要重启服务；仅修改图片、音乐文件时通常刷新页面即可，若遇到缓存或索引未更新，也建议重启。
+
+---
+
+#### A. 小知识 / 角色资料
+
+小知识页面的内容分为两类：
+
+1. **角色基本资料、故事、关键词**：在 `assets/js/config.js` 中维护。
+2. **「你知道吗？」卡片**：直接写在 `trivia.html` 的 `#knowledgeGrid` 中。
+
+##### A-1. 修改角色资料
+
+编辑 `assets/js/config.js`：
+
+```js
+profile: [
+  { label: '姓名', value: '桃井爱莉' },
+  { label: '英文名', value: 'Momoi Airi' },
+  { label: '团队', value: 'MORE MORE JUMP!' },
+],
+
+intro: [
+  '第一段角色介绍 ',
+  '第二段角色介绍 ',
+],
+
+keywords: ['自信满满', '偶像热爱', '很会照顾大家'],
+```
+
+- `profile` 渲染为基本资料表格。
+- `intro` 渲染为「关于爱莉」正文。
+- `keywords` 渲染为性格关键词标签。
+- 修改后刷新 `/trivia`。
+
+##### A-2. 新增小知识卡片
+
+打开 `trivia.html`，找到：
+
+```html
+<div class="knowledge-grid" id="knowledgeGrid">
+```
+
+在 `#knowledgeGrid` **内部**追加卡片，示例：
+
+```html
+<article class="knowledge-card" data-reveal>
+  <h3>小知识标题</h3>
+  <p>这里填写关于爱莉、MORE MORE JUMP! 或 Project SEKAI 的小知识内容。</p>
+  <span class="knowledge-tag">爱莉小知识</span>
+</article>
+```
+
+带站内跳转链接的示例：
+
+```html
+<article class="knowledge-card" data-reveal>
+  <h3>爱莉的卡面</h3>
+  <p>可以在卡面一览中看到爱莉的历代卡面。</p>
+  <p><a href="/cards">前往卡面一览 →</a></p>
+</article>
+```
+
+站外链接必须加：
+
+```html
+<a href="https://example.com" target="_blank" rel="noopener noreferrer">外部资料</a>
+```
+
+注意事项：
+
+- 卡片必须放在 `.knowledge-grid` 内，否则会失去两列布局和 `gap` 间距，移动端也可能挤压。
+- `data-reveal` 控制滚动出现动画，不要删除。
+- `knowledge-tag` 是可选标签；不需要标签时直接省略。
+- 卡片内容是 HTML 文本，不要放入未转义的 `<script>`。
+- 站内链接使用 `/cards`、`/music`、`/activities` 这类根路径，不要写成 `cards.html` 相对路径。
+- 新增后刷新 `/trivia`，检查桌面两列、移动端单列，以及卡片内链接是否可点击。
+
+#### B. 新卡面
+
+##### B-1. 放图片
+
+推荐一张卡一个目录，目录名使用 **Project SEKAI master 中的日文卡名**，方便自动关联详情和跳转链接：
 
 ```text
 res/Cards/4star/新卡名/花前.png
 res/Cards/4star/新卡名/花后.png
 ```
 
-如需覆盖卡名或稀有度，在 `res/Cards/meta.json` 增加：
+也可以使用：
+
+- `res/Cards/3star/卡名/花前.png` 与 `花后.png`
+- 旧版 `res/Cards/untrained/` + `res/Cards/trained/`
+- `xxx_untrained.png` / `xxx_trained.png`、`xxx_u.png` / `xxx_t.png` 等后缀
+
+##### B-2. 可选：覆盖显示标题和稀有度
+
+编辑 `res/Cards/meta.json`：
 
 ```json
 {
-  "4star/新卡名": { "title": "新卡名", "rarity": 4 }
+  "4star/新卡名": {
+    "title": "中文显示标题",
+    "rarity": 4
+  }
 }
 ```
 
-#### 新活动
+##### B-3. 让详情信息和跳转链接正确显示
 
-在 `lib/event-data.mjs` 的 `MORE_MORE_JUMP_EVENTS` 数组中增加一个活动对象，并把素材放入 `res/events/<folder>/`：
+卡面页的详情弹窗会使用以下数据：
+
+- `lib/sekai-data.mjs` 的 `SEKAI_CARD_IDS`：日文卡名 → 官方卡牌 ID
+- `lib/sekai-card-details.mjs`：卡牌 ID → 属性、上线时间、活动 ID、活动名、技能
+- `lib/sekai-card-meta.mjs`：卡牌 ID → 卡牌类型、是否带发型
+
+新增卡牌时，优先让 `res/Cards/.../卡名` 或图片基名与 `SEKAI_CARD_IDS` 中的日文卡名完全一致。若新卡尚未收录，需要补：
+
+```js
+// lib/sekai-data.mjs
+'日文卡名': 12345,
+```
+
+```js
+// lib/sekai-card-details.mjs
+"12345": {
+  attr: "cute",
+  releaseAt: "2027/01/01",
+  eventId: 999,
+  eventName: "活动名",
+  skillName: "技能名",
+  skillMax: "满级技能描述",
+},
+```
+
+```js
+// lib/sekai-card-meta.mjs
+"12345": {
+  name: "日文卡名",
+  cardType: "常驻",
+  hasHair: false,
+},
+```
+
+生成链接规则：
+
+- 卡面详情链接：`https://sekai.best/card/{卡牌 ID}`
+- 所属活动链接：`https://sekai.best/event/{活动 ID}`
+
+如果 `SEKAI_CARD_IDS` 没有命中，卡面和标题仍会显示，但详情属性、技能、Sekai Viewer 链接会缺失。
+如果 `sekai-card-details.mjs` 没有 `eventId`，「所属活动」链接也不会出现。
+
+##### B-4. 验证卡面
+
+1. 重启服务。
+2. 打开 `/cards`。
+3. 检查卡面是否出现在正确星级分组。
+4. 点击卡面，检查：
+   - 花前 / 花后切换
+   - 属性
+   - 上线时间
+   - 卡牌类型
+   - 技能
+   - 「所属活动」链接
+   - 「在 Sekai Viewer 查看此卡面」链接
+5. 如果链接不对，检查 `SEKAI_CARD_IDS` 或 `sekai-card-details.mjs` 的 ID 是否填错。
+
+#### C. 新活动
+
+##### C-1. 准备活动素材
+
+在 `res/events/<活动文件夹>/` 放：
+
+```text
+res/events/新活动文件夹/
+├─ banner_event_story.png   # 必需，活动列表缩略图
+├─ bg.png                   # 可选，活动详情背景
+└─ logo.png                 # 可选，活动标题标志
+```
+
+`banner_event_story.png` 是活动是否显示的必要条件；没有它，即使 `event-data.mjs` 中有记录，活动也不会出现在 `/activities`。
+
+##### C-2. 添加活动数据
+
+编辑 `lib/event-data.mjs` 的 `MORE_MORE_JUMP_EVENTS` 数组：
 
 ```js
 {
-  folder: '新活动文件夹名',
+  folder: '新活动文件夹',
   eventId: 999,
   nameZh: '中文活动名',
   nameEn: 'Event Name',
@@ -170,13 +342,62 @@ res/Cards/4star/新卡名/花后.png
   period: '2027/01/01 - 2027/01/08',
   songFile: '新箱曲.flac',
   songTitle: '新箱曲',
-  summary: '活动简介 ',
-}
+  summary: '活动简介',
+},
 ```
 
-#### 新箱曲
+字段说明：
 
-将对应的 FLAC 放入 `res/songs/`，然后在 `lib/airi-box-songs.mjs` 的 `AIRI_BOX_SONGS` 中追加：
+| 字段 | 要求 |
+|---|---|
+| `folder` | 必须与 `res/events/` 下的真实目录名完全一致 |
+| `eventId` | 官方活动 ID；用于倒序排列、`EVENT ID` 和 Sekai Viewer 链接 |
+| `nameZh` | 活动列表和详情显示的中文名 |
+| `nameEn` / `nameJp` | 详情中的英文 / 日文名 |
+| `attribute` | 活动属性，如 `Cute` / `Cool` / `Pure` / `Happy` / `Mysterious` |
+| `period` | 页面显示的活动日期 |
+| `songFile` | 必须与 `res/songs/` 中的文件名完全一致，包括扩展名 |
+| `songTitle` | 找不到音频时用于提示的标题 |
+| `summary` | 活动详情简介 |
+
+活动列表会按 `eventId` 从大到小排列。新增活动后，`https://sekai.best/event/{eventId}` 必须能对应正确的活动。
+
+##### C-3. 验证活动
+
+1. 重启服务。
+2. 打开 `/activities`。
+3. 检查活动是否出现、排序是否正确。
+4. 点击活动卡片，检查：
+   - 缩略图 `banner_event_story.png`
+   - 背景 `bg.png`
+   - 标志 `logo.png`
+   - 活动日期和属性
+   - 箱曲标题
+   - 「播放箱曲」是否可点击
+   - 「在 Sekai Viewer 查看活动」链接是否为正确 `eventId`
+5. 若箱曲显示「箱曲准备中」，检查 `songFile` 与 `res/songs/` 中的实际文件名。
+
+#### D. 新箱曲
+
+##### D-1. 放入音乐文件
+
+把音频放入 `res/songs/`，支持：
+
+```text
+MP3 / M4A / AAC / OGG / OGA / WAV / FLAC / WEBM
+```
+
+文件名可以与 `title` 不完全相同，但为了稳定匹配，推荐文件名和 FLAC 内标题都使用正式曲名。服务端会同时用以下值匹配：
+
+- 去掉扩展名后的文件名
+- `res/songs/meta.json` 中的标题
+- FLAC 内嵌标题
+
+匹配时会忽略空格、大小写、全角 / 半角、部分标点和符号。
+
+##### D-2. 添加箱曲映射
+
+编辑 `lib/airi-box-songs.mjs` 的 `AIRI_BOX_SONGS`：
 
 ```js
 {
@@ -186,22 +407,87 @@ res/Cards/4star/新卡名/花后.png
   eventName: '中文活动名',
   title: '新箱曲',
   releasedAt: '2027-01-01',
-}
+},
 ```
 
-本地歌曲文件名或 FLAC 标题需要与 `title` 对应，服务端会自动匹配并按箱数从新到旧排序 
+- `boxNumber` 必须递增；音乐页按箱数从新到旧排列。
+- `label` 会显示在音乐页，例如「八箱曲」。
+- `eventId` 应与 `lib/event-data.mjs` 中对应活动一致。
+- `title` 应与音频文件名或 FLAC 标题匹配。
+- `releasedAt` 用于记录上线日期。
 
-#### 新小知识卡片
+##### D-3. 让活动详情可以播放箱曲
 
-在 `trivia.html` 的 `#knowledgeGrid` 中追加下面的卡片，或替换当前的空占位卡片：
+在 `lib/event-data.mjs` 对应活动对象中，把 `songFile` 写成 **`res/songs/` 下的真实文件名**：
 
-```html
-<article class="knowledge-card" data-reveal>
-  <h3>小知识标题</h3>
-  <p>这里填写关于爱莉、MORE MORE JUMP! 或 Project SEKAI 的小知识内容 </p>
-  <span class="knowledge-tag">爱莉小知识</span>
-</article>
+```js
+songFile: '新箱曲.flac',
+songTitle: '新箱曲',
 ```
+
+活动详情点击「播放箱曲」时会跳转到：
+
+```text
+/music?song=新箱曲.flac
+```
+
+音乐播放器会按 `song.file`、`song.url` 或 `song.title` 查找歌曲；找不到时按钮不可用。
+
+##### D-4. 验证箱曲
+
+1. 重启服务。
+2. 打开 `/music`。
+3. 检查歌曲是否出现、是否带正确的「八箱曲」标签。
+4. 打开 `/activities`，进入对应活动。
+5. 点击「播放箱曲」，确认跳转到 `/music?song=...` 并选中正确歌曲。
+6. 如果歌曲没有箱曲标签，检查 `title`、文件名、FLAC 标题和 `AIRI_BOX_SONGS` 是否一致。
+7. 如果活动详情没有箱曲，检查 `songFile` 是否与实际文件名完全一致（包括 `.flac`）。
+
+#### E. 一次新增一箱的推荐顺序
+
+新增一箱活动时，建议按下面顺序一次完成：
+
+1. 把箱曲文件放入 `res/songs/`。
+2. 在 `lib/airi-box-songs.mjs` 添加箱曲映射。
+3. 在 `res/events/<folder>/` 放入 `banner_event_story.png`，按需放 `bg.png` / `logo.png`。
+4. 在 `lib/event-data.mjs` 添加活动对象，填写同一个 `eventId` 和精确的 `songFile`。
+5. 放入本期新卡面到 `res/Cards/`。
+6. 如需卡面详情和跳转，补 `lib/sekai-data.mjs`、`lib/sekai-card-details.mjs`、`lib/sekai-card-meta.mjs`。
+7. 执行 `npm run check`。
+8. 重启服务。
+9. 按下方检查表逐项验证。
+
+#### F. 新增内容检查表
+
+| 页面 | 检查项 |
+|---|---|
+| `/trivia` | 新小知识卡片是否在 `.knowledge-grid` 内、上下间距正常、站内/站外链接可点击 |
+| `/cards` | 新卡面是否出现在正确星级、花前花后切换、详情属性 / 技能 / 活动链接 |
+| `/music` | 新箱曲是否出现、箱曲标签是否正确、可播放 |
+| `/activities` | 活动是否出现、banner / bg / logo、箱曲播放、Sekai Viewer 链接 |
+| `/api/library` | 卡面、歌曲索引是否返回新内容 |
+| `/api/events` | 活动对象是否包含新活动、`song`、`sekaiUrl` |
+| 服务端 | `npm run check` 通过，重启后无报错 |
+
+常用检查命令：
+
+```bash
+curl -fsS http://localhost:3000/api/library | head -c 500
+curl -fsS http://localhost:3000/api/events | head -c 500
+```
+
+#### G. 常见问题
+
+| 现象 | 检查 |
+|---|---|
+| 新活动不显示 | `res/events/<folder>/banner_event_story.png` 是否存在，`folder` 是否完全一致 |
+| 活动没有背景 / 标志 | 是否放了 `bg.png` / `logo.png`；它们在详情页中是可选资源 |
+| 活动箱曲显示「准备中」 | `event-data.mjs` 的 `songFile` 与 `res/songs/` 实际文件名是否完全一致 |
+| 箱曲没有「八箱曲」标签 | `AIRI_BOX_SONGS.title` 是否与曲名 / FLAC 标题匹配，`boxNumber` 是否正确 |
+| 卡面没有 Sekai Viewer 链接 | `lib/sekai-data.mjs` 是否收录日文卡名 → 卡牌 ID |
+| 卡面详情没有活动链接 | `lib/sekai-card-details.mjs` 对应 ID 是否有 `eventId` |
+| 卡面详情属性 / 技能为空 | `sekai-card-details.mjs` 是否补充该卡牌 ID |
+| 小知识卡片上下挤在一起 | 卡片是否误放在 `#knowledgeGrid` 外面 |
 
 ### 站点图片与视频
 
