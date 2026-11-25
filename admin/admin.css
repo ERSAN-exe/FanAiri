@@ -606,42 +606,52 @@ img {
   font-size: 10.5px;
 }
 
-/* ---------- 14 日图表 ---------- */
-.admin-chart {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  height: 150px;
-  padding-top: 10px;
+/* ---------- 14 日访问量折线图 ---------- */
+.admin-line-chart {
+  padding-top: 8px;
 }
 
-.admin-chart-bar {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 5px;
-  height: 100%;
-  min-width: 0;
-}
-
-.admin-chart-track {
-  display: flex;
-  align-items: flex-end;
-  height: 100%;
-  border-radius: 7px 7px 3px 3px;
-  background: rgba(255, 170, 204, 0.12);
-  overflow: hidden;
-}
-
-.admin-chart-fill {
+.admin-line-svg {
+  display: block;
   width: 100%;
-  min-height: 2px;
-  border-radius: 7px 7px 3px 3px;
-  background: linear-gradient(180deg, var(--pink), var(--pink-strong));
+  height: 210px;
+  overflow: visible;
 }
 
-.admin-chart-label {
+.admin-line-grid {
+  stroke: rgba(180, 65, 111, 0.12);
+  stroke-dasharray: 3 5;
+  stroke-width: 1;
+}
+
+.admin-line-area {
+  fill: url(#admin-traffic-fill);
+}
+
+.admin-line-path {
+  fill: none;
+  stroke: var(--pink-strong);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+}
+
+.admin-line-point {
+  fill: #fff;
+  stroke: var(--pink-strong);
+  stroke-width: 2;
+  cursor: help;
+}
+
+.admin-line-labels {
+  display: flex;
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.admin-line-labels span {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   color: var(--ink-mute);
   font-size: 9px;
@@ -1358,11 +1368,11 @@ img {
     grid-template-columns: 1fr;
   }
 
-  .admin-chart {
-    gap: 3px;
+  .admin-line-svg {
+    height: 170px;
   }
 
-  .admin-chart-label {
+  .admin-line-labels span {
     font-size: 8px;
   }
 }

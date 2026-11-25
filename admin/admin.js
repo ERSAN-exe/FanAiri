@@ -368,6 +368,115 @@
     return `${minutes} 分钟`;
   }
 
+  function fmtPercent(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return '—';
+    return `${number.toFixed(1)}%`;
+  }
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function svgNode(tag, attrs = {}) {
+    const node = document.createElementNS(SVG_NS, tag);
+    Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, String(value)));
+    return node;
+  }
+
+  function renderTrafficChart(days) {
+    const chart = el('div', 'admin-line-chart');
+    const values = days.map((day) => Math.max(0, Number(day.pageViews) || 0));
+    const max = Math.max(1, ...values);
+    const width = 720;
+    const height = 220;
+    const paddingX = 24;
+    const paddingTop = 18;
+    const paddingBottom = 18;
+    const drawWidth = width - paddingX * 2;
+    const drawHeight = height - paddingTop - paddingBottom;
+    const baseline = height - paddingBottom;
+    const step = days.length > 1 ? drawWidth / (days.length - 1) : 0;
+    const points = values.map((value, index) => [
+      days.length === 1 ? paddingX + drawWidth / 2 : paddingX + step * index,
+      paddingTop + drawHeight * (1 - value / max),
+    ]);
+
+    const svg = svgNode('svg', {
+      viewBox: `0 0 ${width} ${height}`,
+      preserveAspectRatio: 'none',
+      role: 'img',
+      'aria-label': `近 ${days.length} 日访问量折线图，最高 ${max} 次`,
+    });
+    svg.classList.add('admin-line-svg');
+
+    const defs = svgNode('defs');
+    const gradient = svgNode('linearGradient', {
+      id: 'admin-traffic-fill',
+      x1: '0',
+      y1: '0',
+      x2: '0',
+      y2: '1',
+    });
+    const gradientStart = svgNode('stop', { offset: '0%', 'stop-color': 'rgba(255, 111, 168, 0.3)' });
+    const gradientEnd = svgNode('stop', { offset: '100%', 'stop-color': 'rgba(255, 111, 168, 0)' });
+    gradient.append(gradientStart, gradientEnd);
+    defs.appendChild(gradient);
+    svg.appendChild(defs);
+
+    const grid = svgNode('g', { 'aria-hidden': 'true' });
+    for (let index = 0; index <= 3; index += 1) {
+      const y = paddingTop + (drawHeight * index) / 3;
+      grid.appendChild(
+        svgNode('line', {
+          x1: paddingX,
+          y1: y,
+          x2: width - paddingX,
+          y2: y,
+          class: 'admin-line-grid',
+        }),
+      );
+    }
+    svg.appendChild(grid);
+
+    if (points.length) {
+      const areaPoints = [
+        `M ${points[0][0]} ${baseline}`,
+        ...points.map(([x, y]) => `L ${x} ${y}`),
+        `L ${points[points.length - 1][0]} ${baseline}`,
+        'Z',
+      ].join(' ');
+      svg.appendChild(svgNode('path', { d: areaPoints, class: 'admin-line-area' }));
+      svg.appendChild(
+        svgNode('polyline', {
+          points: points.map(([x, y]) => `${x},${y}`).join(' '),
+          class: 'admin-line-path',
+        }),
+      );
+      points.forEach(([x, y], index) => {
+        const circle = svgNode('circle', {
+          cx: x,
+          cy: y,
+          r: 3.5,
+          class: 'admin-line-point',
+        });
+        const title = svgNode('title');
+        title.textContent = `${days[index].date}：${values[index]} 次访问，${
+          Number(days[index].uniqueVisitors) || 0
+        } 位独立访客`;
+        circle.appendChild(title);
+        svg.appendChild(circle);
+      });
+    }
+
+    const labels = el('div', 'admin-line-labels');
+    days.forEach((day) => {
+      const label = el('span', '', String(day.date || '').slice(5));
+      label.title = day.date || '';
+      labels.appendChild(label);
+    });
+    chart.append(svg, labels);
+    return chart;
+  }
+
   function renderOverview(root) {
     const stats = state.stats;
     if (!stats) {
@@ -404,26 +513,13 @@
     const chartPanel = el('section', 'admin-panel');
     const chartHead = el('div', 'admin-panel-head');
     chartHead.appendChild(el('h3', 'admin-panel-title', '近 14 日访问量'));
-    chartHead.appendChild(el('span', 'admin-panel-note', '柱状图按每日访问次数统计'));
+    chartHead.appendChild(el('span', 'admin-panel-note', '折线图按每日访问次数统计'));
     chartPanel.appendChild(chartHead);
     const days = Array.isArray(metrics.days) ? metrics.days : [];
     if (!days.length) {
       chartPanel.appendChild(empty('还没有访问数据，刷新前台页面后即可开始统计'));
     } else {
-      const chart = el('div', 'admin-chart');
-      const max = Math.max(1, ...days.map((day) => Number(day.pageViews) || 0));
-      days.forEach((day) => {
-        const bar = el('div', 'admin-chart-bar');
-        const track = el('div', 'admin-chart-track');
-        const fill = el('div', 'admin-chart-fill');
-        fill.style.height = `${Math.max(2, Math.round(((Number(day.pageViews) || 0) / max) * 100))}%`;
-        fill.title = `${day.date}：${day.pageViews} 次访问，${day.uniqueVisitors} 位独立访客`;
-        track.appendChild(fill);
-        bar.appendChild(track);
-        bar.appendChild(el('span', 'admin-chart-label', day.date.slice(5)));
-        chart.appendChild(bar);
-      });
-      chartPanel.appendChild(chart);
+      chartPanel.appendChild(renderTrafficChart(days));
     }
     root.appendChild(chartPanel);
 
@@ -456,14 +552,25 @@
     const server = stats.server || {};
     const memory = server.memory || {};
     const systemMemory = server.systemMemory || {};
+    const disk = server.disk || {};
+    const diskText = disk.total
+      ? `${fmtBytes(disk.used)} / ${fmtBytes(disk.total)} (${fmtPercent(disk.usedPercent)})`
+      : '—';
     const info = el('div', 'admin-info-list');
     const infoRows = [
       ['运行时间', fmtUptime(server.uptimeSeconds)],
       ['Node.js', server.node || '—'],
       ['平台', `${server.platform || '—'} / ${server.arch || '—'}`],
       ['CPU', `${server.cpuCount || 0} 核 · ${server.cpuModel || '—'}`],
+      ['CPU 使用率', fmtPercent(server.cpuUsagePercent)],
       ['进程内存', `RSS ${fmtBytes(memory.rss)} · Heap ${fmtBytes(memory.heapUsed)}`],
-      ['系统内存', `${fmtBytes(systemMemory.free)} 可用 / ${fmtBytes(systemMemory.total)}`],
+      [
+        '系统内存',
+        `${fmtBytes(systemMemory.used)} / ${fmtBytes(systemMemory.total)} (${fmtPercent(
+          systemMemory.usedPercent,
+        )})`,
+      ],
+      ['磁盘', diskText],
       ['负载', Array.isArray(server.loadavg) ? server.loadavg.join(' / ') : '—'],
       ['PID', String(server.pid || '—')],
     ];

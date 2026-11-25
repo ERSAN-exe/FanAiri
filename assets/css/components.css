@@ -3337,6 +3337,7 @@
   box-shadow: 4px 6px 12px rgba(106, 66, 41, 0.2);
   color: var(--ink);
   pointer-events: none;
+  text-align: left;
   transform: rotate(-1.5deg);
 }
 
@@ -3363,24 +3364,30 @@
 }
 
 .chibi-calendar-label {
+  width: 100%;
   color: var(--pink-deep);
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 0.16em;
   line-height: 1;
+  text-align: left;
 }
 
 .chibi-calendar-date {
+  width: 100%;
   font-family: var(--font-display);
   font-size: 12px;
   line-height: 1.35;
+  text-align: left;
   white-space: nowrap;
 }
 
 .chibi-calendar-weekday {
+  width: 100%;
   color: var(--ink-mute);
   font-size: 9px;
   line-height: 1;
+  text-align: left;
 }
 
 .chibi-window-cloud {
