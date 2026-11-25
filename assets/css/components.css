@@ -3241,7 +3241,6 @@
   color: var(--ink);
   pointer-events: none;
   text-align: left;
-  transform: rotate(-1.5deg);
 }
 
 .chibi-room-calendar::before {
@@ -3267,7 +3266,10 @@
 }
 
 .chibi-calendar-label {
+  display: block;
   width: 100%;
+  margin: 0;
+  padding: 0;
   color: var(--pink-deep);
   font-size: 8px;
   font-weight: 800;
@@ -3277,7 +3279,10 @@
 }
 
 .chibi-calendar-date {
+  display: block;
   width: 100%;
+  margin: 0;
+  padding: 0;
   font-family: var(--font-display);
   font-size: 12px;
   line-height: 1.35;
@@ -3286,7 +3291,10 @@
 }
 
 .chibi-calendar-weekday {
+  display: block;
   width: 100%;
+  margin: 0;
+  padding: 0;
   color: var(--ink-mute);
   font-size: 9px;
   line-height: 1;

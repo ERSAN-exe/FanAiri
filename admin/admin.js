@@ -15,6 +15,7 @@
     userQuery: '',
     timer: null,
     aiTimer: null,
+    refreshing: false,
   };
 
   function el(tag, className, text) {
@@ -202,9 +203,38 @@
   function startAutoRefresh() {
     if (state.timer) clearInterval(state.timer);
     state.timer = window.setInterval(() => {
-      if (!state.user) return;
-      if (state.tab === 'overview') refreshStats().catch(() => {});
-    }, 30000);
+      refreshCurrentView().catch(() => {});
+    }, 15000);
+  }
+
+  async function refreshCurrentView() {
+    if (!state.user || state.refreshing) return;
+    state.refreshing = true;
+    try {
+      if (state.tab === 'overview') {
+        await loadAll();
+        return;
+      }
+      if (state.tab === 'works') {
+        const data = await request('/api/admin/works');
+        state.works = Array.isArray(data.works) ? data.works : [];
+        if (state.tab === 'works') render();
+        return;
+      }
+      if (state.tab === 'chat') {
+        const data = await request('/api/admin/chat');
+        state.chat = Array.isArray(data.messages) ? data.messages : [];
+        if (state.tab === 'chat') render();
+        return;
+      }
+      if (state.tab === 'users') {
+        const data = await request('/api/admin/users');
+        state.users = Array.isArray(data.users) ? data.users : [];
+        if (state.tab === 'users') render();
+      }
+    } finally {
+      state.refreshing = false;
+    }
   }
 
   async function login(event) {
@@ -374,6 +404,30 @@
     return `${number.toFixed(1)}%`;
   }
 
+  function fmtBitrate(bytesPerSecond) {
+    const bits = Math.max(0, Number(bytesPerSecond) || 0) * 8;
+    if (bits < 1_000) return `${Math.round(bits)} bps`;
+    if (bits < 1_000_000) return `${(bits / 1_000).toFixed(1)} Kbps`;
+    if (bits < 1_000_000_000) return `${(bits / 1_000_000).toFixed(1)} Mbps`;
+    return `${(bits / 1_000_000_000).toFixed(2)} Gbps`;
+  }
+
+  function meterCard(label, percent, valueText, note, tone) {
+    const card = el('div', 'admin-meter');
+    const head = el('div', 'admin-meter-head');
+    head.appendChild(el('span', 'admin-meter-label', label));
+    head.appendChild(el('strong', 'admin-meter-value', valueText));
+    card.appendChild(head);
+    const track = el('div', 'admin-meter-track');
+    const fill = el('div', `admin-meter-fill ${tone || ''}`.trim());
+    const safe = Number(percent);
+    fill.style.width = `${Number.isFinite(safe) ? Math.max(0, Math.min(100, safe)) : 0}%`;
+    track.appendChild(fill);
+    card.appendChild(track);
+    if (note) card.appendChild(el('span', 'admin-meter-note', note));
+    return card;
+  }
+
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
   function svgNode(tag, attrs = {}) {
@@ -491,10 +545,7 @@
     root.appendChild(
       sectionHead(
         '网站概览',
-        '访问量、注册请求、内容审核与服务状态',
-        button('刷新数据', 'admin-btn ghost small', () => {
-          refreshStats().catch((error) => toast(error.message, 'error'));
-        }),
+        '访问量、注册请求、内容审核与服务状态 · 每 15 秒自动刷新',
       ),
     );
 
@@ -547,15 +598,61 @@
     const serverPanel = el('section', 'admin-panel');
     const serverHead = el('div', 'admin-panel-head');
     serverHead.appendChild(el('h3', 'admin-panel-title', '服务状态'));
-    serverHead.appendChild(el('span', 'admin-panel-note', '实时'));
+    serverHead.appendChild(el('span', 'admin-panel-note', '每 15 秒自动刷新'));
     serverPanel.appendChild(serverHead);
     const server = stats.server || {};
     const memory = server.memory || {};
     const systemMemory = server.systemMemory || {};
     const disk = server.disk || {};
+    const network = server.network || {};
+    const networkNames = [
+      ...new Set([
+        ...(Array.isArray(network.interfaceNames) ? network.interfaceNames : []),
+        ...(Array.isArray(network.interfaces) ? network.interfaces.map((item) => item.name) : []),
+      ]),
+    ].filter(Boolean);
+    const networkText = network.online
+      ? network.available
+        ? `${fmtBitrate(network.totalBytesPerSecond)}${networkNames.length ? ` · ${networkNames.slice(0, 2).join(' / ')}` : ''}`
+        : '在线 · 暂无流量统计'
+      : '离线';
     const diskText = disk.total
       ? `${fmtBytes(disk.used)} / ${fmtBytes(disk.total)} (${fmtPercent(disk.usedPercent)})`
       : '—';
+    const monitor = el('div', 'admin-monitor-grid');
+    monitor.append(
+      meterCard(
+        'CPU 使用率',
+        server.cpuUsagePercent,
+        fmtPercent(server.cpuUsagePercent),
+        `${server.cpuCount || 0} 核`,
+        'cpu',
+      ),
+      meterCard(
+        '内存使用率',
+        systemMemory.usedPercent,
+        fmtPercent(systemMemory.usedPercent),
+        `${fmtBytes(systemMemory.used)} / ${fmtBytes(systemMemory.total)}`,
+        'memory',
+      ),
+      meterCard(
+        '网络使用率',
+        network.usagePercent,
+        network.usagePercent === null || network.usagePercent === undefined
+          ? '—'
+          : fmtPercent(network.usagePercent),
+        networkText,
+        'network',
+      ),
+      meterCard(
+        '硬盘使用率',
+        disk.usedPercent,
+        fmtPercent(disk.usedPercent),
+        disk.total ? `${fmtBytes(disk.used)} / ${fmtBytes(disk.total)}` : '—',
+        'disk',
+      ),
+    );
+    serverPanel.appendChild(monitor);
     const info = el('div', 'admin-info-list');
     const infoRows = [
       ['运行时间', fmtUptime(server.uptimeSeconds)],
@@ -571,6 +668,7 @@
         )})`,
       ],
       ['磁盘', diskText],
+      ['网络', networkText],
       ['负载', Array.isArray(server.loadavg) ? server.loadavg.join(' / ') : '—'],
       ['PID', String(server.pid || '—')],
     ];

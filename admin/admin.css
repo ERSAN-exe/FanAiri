@@ -581,6 +581,84 @@ img {
   align-items: start;
 }
 
+.admin-monitor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.admin-meter {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.68);
+}
+
+.admin-meter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-meter-label {
+  overflow: hidden;
+  color: var(--ink-mute);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-meter-value {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.admin-meter-track {
+  height: 7px;
+  margin-top: 7px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: rgba(148, 128, 140, 0.13);
+}
+
+.admin-meter-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--pink), var(--pink-strong));
+  transition: width 0.45s var(--ease);
+}
+
+.admin-meter-fill.cpu {
+  background: linear-gradient(90deg, var(--sky), #5d9ed6);
+}
+
+.admin-meter-fill.memory {
+  background: linear-gradient(90deg, #c6b0ff, #8565d9);
+}
+
+.admin-meter-fill.network {
+  background: linear-gradient(90deg, var(--mint), var(--teal));
+}
+
+.admin-meter-fill.disk {
+  background: linear-gradient(90deg, var(--peach), #f08b5c);
+}
+
+.admin-meter-note {
+  display: block;
+  overflow: hidden;
+  margin-top: 5px;
+  color: var(--ink-mute);
+  font-size: 9.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .admin-panel {
   padding: 19px 20px;
   border: 1px solid rgba(255, 255, 255, 0.9);
@@ -1405,6 +1483,10 @@ img {
 
   .admin-stat {
     padding: 12px 13px;
+  }
+
+  .admin-monitor-grid {
+    grid-template-columns: 1fr;
   }
 
   .admin-stat-value {
