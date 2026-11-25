@@ -36,12 +36,12 @@
     if (list) {
       list.textContent = '';
       state.users.forEach((user) => list.appendChild(makeOnlineAvatar(user)));
-      for (let index = state.users.length; index < 5; index += 1) {
+      if (state.count > 5) {
         const placeholder = el('span', 'online-avatar-placeholder', '…');
         placeholder.setAttribute('aria-hidden', 'true');
         list.appendChild(placeholder);
       }
-      list.title = state.users.length ? `最近发言：${state.users.map((user) => user.displayName).join('、')}` : '';
+      list.title = state.users.length ? `在线用户：${state.users.map((user) => user.displayName).join('、')}` : '';
     }
 
     const empty = $('#chatOnlineEmpty');

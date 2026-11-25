@@ -89,6 +89,8 @@ import {
   createAnnouncement,
   deleteAnnouncement,
   toggleAnnouncementPin,
+  saveAnnouncementImage,
+  ANNOUNCEMENT_IMG_DIR,
 } from './lib/announcements.mjs';
 import { getAdminStats, listAdminWorks } from './lib/admin.mjs';
 import {
@@ -362,19 +364,26 @@ router.post('/api/ping', (ctx) => {
 
 router.get('/api/online', async (ctx) => {
   const users = onlineUsers();
-  let recentUsers = [];
+  const lastMessageAt = new Map();
   try {
     const messages = await listMessages({ limit: 500, viewer: null });
-    const seen = new Set();
-    for (let index = messages.length - 1; index >= 0 && recentUsers.length < 5; index -= 1) {
-      const author = messages[index].author;
-      if (!author || !author.id || seen.has(author.id)) continue;
-      seen.add(author.id);
-      recentUsers.push(author);
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      const message = messages[index];
+      const authorId = message.author?.id;
+      if (!authorId || lastMessageAt.has(authorId)) continue;
+      lastMessageAt.set(authorId, message.createdAt || '');
     }
   } catch (error) {
     console.error('[online] recent speakers failed', error);
   }
+  const recentUsers = users
+    .map((user) => ({ ...user, lastMessageAt: lastMessageAt.get(user.id) || '' }))
+    .sort((a, b) => {
+      const aMessage = Date.parse(a.lastMessageAt || '') || 0;
+      const bMessage = Date.parse(b.lastMessageAt || '') || 0;
+      if (aMessage !== bMessage) return bMessage - aMessage;
+      return (Date.parse(b.lastSeenAt || '') || 0) - (Date.parse(a.lastSeenAt || '') || 0);
+    });
   sendJson(ctx.res, 200, { count: users.length, users, recentUsers });
 });
 
@@ -571,7 +580,7 @@ router.get('/api/chat', async (ctx) => {
 
 router.post('/api/chat', async (ctx) => {
   const user = requireUser(ctx);
-  enforce(`chat:${user.id}`, 30, 60 * 1000, '发言太快了，慢一点～');
+  enforce(`chat:${user.id}`, 12, 60 * 1000, '发送太快了，请稍后再试');
   const body = await readJson(ctx.req, 8 * 1024);
   await assertTextAllowed(body.body, '讨论区聊天');
   const message = await createMessage({ actor: user, body: body.body });
@@ -682,6 +691,13 @@ router.post('/api/admin/announcements', async (ctx) => {
   sendJson(ctx.res, 201, { announcement });
 });
 
+router.post('/api/admin/announcements/image', async (ctx) => {
+  requireAdmin(ctx);
+  const body = await readJson(ctx.req, 12 * 1024 * 1024);
+  const result = await saveAnnouncementImage(body.image);
+  sendJson(ctx.res, 201, result);
+});
+
 router.delete('/api/admin/announcements/:id', async (ctx) => {
   requireAdmin(ctx);
   const result = await deleteAnnouncement(ctx.params.id);
@@ -748,6 +764,12 @@ const PAGE_ROUTES = new Map([
 const STATIC_MOUNTS = [
   { prefix: '/assets/', base: path.join(ROOT, 'assets'), allowed: ASSET_EXT, cache: 'no-cache' },
   { prefix: '/admin/', base: ADMIN_DIR, allowed: ASSET_EXT, cache: 'no-cache' },
+  {
+    prefix: '/announcement-img/',
+    base: ANNOUNCEMENT_IMG_DIR,
+    allowed: new Set([...IMAGE_EXT]),
+    cache: 'public, max-age=86400',
+  },
   {
     prefix: '/res/',
     base: RES_DIR,

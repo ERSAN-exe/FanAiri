@@ -8,6 +8,7 @@
     sending: false,
     timer: null,
     roomCardTimer: null,
+    cooldownUntil: 0,
     bound: false,
     boundTo: null,
     unsubscribeAuth: null,
@@ -17,6 +18,7 @@
   const REACTION_IDS = Array.from({ length: 13 }, (_, index) => index + 1);
   const REACTION_PATTERN = /\[\[reaction(\d{5})\]\]/g;
   const reactionUrl = (id) => `/res/items/reactions/reaction${String(id).padStart(5, '0')}.PNG`;
+  const SEND_COOLDOWN_MS = 5000;
 
   function removeMatch(text, match) {
     return `${text.slice(0, match.index)} ${text.slice(match.index + match[0].length)}`;
@@ -24,7 +26,7 @@
 
   /**
    * 房间号必须在前，其余字段允许任意顺序。
-   * 识别：5 位房间号 + 🐉/🦐 + q1~q4 + 200+ + 附加文本。
+   * 识别：5 位房间号 + 房间类型 + q1~q4 + 实效要求 + 附加文本。
    */
   function parseRoomCard(text) {
     const source = String(text || '').trim();
@@ -35,19 +37,24 @@
     const before = source.slice(0, roomMatch.index).trim();
     let rest = source.slice(roomMatch.index + roomMatch[0].length);
 
-    const vehicleMatch = /(🐉|🦐)/u.exec(rest);
+    const vehicleMatch = /(🐉|🦐|🍕)/u.exec(rest);
     if (!vehicleMatch) return null;
     const vehicle = vehicleMatch[1];
     rest = removeMatch(rest, vehicleMatch);
 
+    const requirementMatch = /(?:无要求|不卡|\d{2,3}\s*[+＋]?)/.exec(rest);
+    if (!requirementMatch) return null;
+    const requirement = requirementMatch[0].replace(/\s+/g, '').replace('＋', '+');
+
     const queueMatch = /[qQ]\s*([1-4])/.exec(rest);
     if (!queueMatch) return null;
     const queue = queueMatch[1];
-    rest = removeMatch(rest, queueMatch);
-
-    const requirementMatch = /[（(]?\s*200\s*[+＋]\s*[)）]?/.exec(rest);
-    if (!requirementMatch) return null;
-    rest = removeMatch(rest, requirementMatch);
+    [queueMatch, requirementMatch]
+      .slice()
+      .sort((a, b) => b.index - a.index)
+      .forEach((match) => {
+        rest = removeMatch(rest, match);
+      });
 
     const extra = rest
       .replace(/[（(]\s*[)）]/g, ' ')
@@ -59,7 +66,7 @@
       room,
       vehicle,
       queue: Number(queue),
-      requirement: '200+',
+      requirement,
       extra,
       before,
       after: '',
@@ -72,9 +79,10 @@
     const seconds = Math.max(0, Math.floor((Date.now() - stamp) / 1000));
     if (seconds < 60) return `${seconds}秒前`;
     const minutes = Math.floor(seconds / 60);
-    if (minutes < 60) return `${minutes}分${seconds % 60}秒前`;
+    if (seconds <= 5 * 60) return `${minutes}分${seconds % 60}秒前`;
+    if (minutes < 60) return `${minutes}分钟前`;
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours}小时${minutes % 60}分${seconds % 60}秒前`;
+    if (hours < 24) return `${hours}小时前`;
     return `${Math.floor(hours / 24)}天前`;
   }
 
@@ -238,8 +246,10 @@
       const authorName = el('strong', 'chat-author', message.author ? message.author.displayName : '—');
       if (message.author) FA.ui.bindProfileHover(authorName, () => message.author);
       meta.appendChild(authorName);
-      if (message.author && message.author.isAdmin) {
-        meta.appendChild(el('span', 'tag', '站长'));
+      if (message.author && message.author.isOwner) {
+        meta.appendChild(el('span', 'tag owner-tag', '站长'));
+      } else if (message.author && message.author.isAdmin) {
+        meta.appendChild(el('span', 'tag admin-tag', '管理员'));
       }
       if (message.author && message.author.isSponsor) {
         meta.appendChild(el('span', 'tag sponsor-tag', '赞助者'));
@@ -307,6 +317,11 @@
     const button = $('#chatSend');
     const body = input ? input.value.trim() : '';
     if (!body || state.sending) return;
+    const remaining = state.cooldownUntil - Date.now();
+    if (remaining > 0) {
+      toast(`发送太快了，请 ${Math.ceil(remaining / 1000)} 秒后再试`, 'error');
+      return;
+    }
     if (body.length > 500) {
       toast('消息不能超过 500 个字', 'error');
       return;
@@ -326,6 +341,7 @@
       const counter = $('#chatCount');
       if (counter) counter.textContent = '0 / 500';
       if (data && data.message) {
+        state.cooldownUntil = Date.now() + SEND_COOLDOWN_MS;
         state.messages.push(data.message);
         renderMessages({ forceBottom: true });
       } else {

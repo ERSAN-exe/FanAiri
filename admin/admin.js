@@ -142,9 +142,7 @@
     const logoutBtn = $('#adminLogout');
     if (name) {
       name.hidden = false;
-      name.textContent = `${state.user.displayName} · ${
-        state.user.username === '01ersan23' ? '站长' : '管理员'
-      }`;
+      name.textContent = `${state.user.displayName} · ${state.user.isOwner ? '站长' : '管理员'}`;
     }
     if (logoutBtn) logoutBtn.hidden = false;
   }
@@ -790,11 +788,11 @@
     const head = el('div', 'admin-user-head');
     head.appendChild(el('strong', 'admin-user-name', user.displayName || '未命名用户'));
     const roleLabel =
-      user.username === '01ersan23' ? '站长' : user.role === 'admin' ? '管理员' : '普通用户';
+      user.isOwner ? '站长' : user.role === 'admin' ? '管理员' : '普通用户';
     head.appendChild(
       el(
         'span',
-        `admin-badge ${user.role === 'admin' ? 'official' : ''}`,
+        `admin-badge ${user.isOwner ? 'official' : user.role === 'admin' ? 'admin' : ''}`,
         roleLabel,
       ),
     );
@@ -1124,14 +1122,57 @@
     form.appendChild(titleField);
 
     const bodyField = el('label', 'admin-field');
-    bodyField.appendChild(el('span', '', '公告内容'));
+    bodyField.appendChild(el('span', '', '公告内容（支持 Markdown）'));
     const bodyInput = el('textarea', 'admin-textarea');
-    bodyInput.maxLength = 2000;
+    bodyInput.maxLength = 20000;
     bodyInput.required = true;
-    bodyInput.rows = 5;
-    bodyInput.placeholder = '支持换行，纯文本展示';
+    bodyInput.rows = 10;
+    bodyInput.placeholder = '支持 Markdown，例如 # 标题、**加粗**、- 列表、[链接](https://...)、![图片](...)';
     bodyField.appendChild(bodyInput);
     form.appendChild(bodyField);
+
+    const imageField = el('label', 'admin-field');
+    imageField.appendChild(el('span', '', '插入图片（可选）'));
+    const imageInput = el('input', 'admin-input');
+    imageInput.type = 'file';
+    imageInput.accept = 'image/png,image/jpeg,image/webp,image/gif';
+    imageField.appendChild(imageInput);
+    imageField.appendChild(el('small', 'admin-form-note', '图片会保存到 UsrContent/announcements/img，并插入 Markdown 图片语法'));
+    form.appendChild(imageField);
+
+    imageInput.addEventListener('change', async () => {
+      const file = imageInput.files && imageInput.files[0];
+      if (!file) return;
+      if (!/^image\/(png|jpeg|webp|gif)$/i.test(file.type)) {
+        toast('仅支持 PNG / JPEG / WebP / GIF 图片', 'error');
+        imageInput.value = '';
+        return;
+      }
+      imageInput.disabled = true;
+      try {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('读取图片失败'));
+          reader.readAsDataURL(file);
+        });
+        const result = await request('/api/admin/announcements/image', {
+          method: 'POST',
+          body: { image: dataUrl },
+        });
+        const snippet = `![公告图片](${result.url})\n`;
+        const start = bodyInput.selectionStart ?? bodyInput.value.length;
+        const end = bodyInput.selectionEnd ?? start;
+        bodyInput.setRangeText(snippet, start, end, 'end');
+        bodyInput.focus();
+        toast('图片已插入公告内容', 'success');
+      } catch (error) {
+        toast(error.message || '图片上传失败', 'error');
+      } finally {
+        imageInput.disabled = false;
+        imageInput.value = '';
+      }
+    });
 
     const pinLabel = el('label', 'admin-checkbox');
     const pinInput = el('input');

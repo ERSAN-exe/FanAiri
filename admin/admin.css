@@ -962,6 +962,11 @@ img {
   color: #99600c;
 }
 
+.admin-badge.admin {
+  background: rgba(153, 204, 255, 0.34);
+  color: #356a9e;
+}
+
 .admin-badge.artist {
   background: rgba(153, 204, 255, 0.34);
   color: #356a9e;

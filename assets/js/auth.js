@@ -138,7 +138,8 @@
     if (badges) {
       badges.textContent = '';
       const entries = [];
-      if (user.isAdmin) entries.push(['tag', '站长']);
+      if (user.isOwner) entries.push(['tag owner-tag', '站长']);
+      else if (user.isAdmin) entries.push(['tag admin-tag', '管理员']);
       if (user.isSponsor) entries.push(['tag sponsor-tag', '赞助者']);
       if (user.isArtist) entries.push(['tag artist-tag', '画师']);
       entries.forEach(([className, label]) => badges.appendChild(el('span', className, label)));
