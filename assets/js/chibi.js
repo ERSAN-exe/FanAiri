@@ -292,7 +292,7 @@
       decor.appendChild(calendar);
     }
     const now = new Date();
-    const dateText = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;
+    const dateText = `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()}`;
     const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'short' }).format(now);
     const dateNode = calendar.querySelector('.chibi-calendar-date');
     const weekdayNode = calendar.querySelector('.chibi-calendar-weekday');

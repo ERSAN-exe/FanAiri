@@ -98,7 +98,7 @@
               <span>站长邮箱</span>
             </a>
             <a href="https://afdian.com/a/01ersan23" target="_blank" rel="noopener noreferrer">
-              <span class="footer-social-icon" aria-hidden="true">¥</span>
+              <span class="footer-social-icon" aria-hidden="true">爱</span>
               <span>爱发电</span>
             </a>
           </div>
