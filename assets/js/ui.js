@@ -235,9 +235,38 @@
 
   let confirmState = null;
 
+  function ensureConfirmDialog() {
+    let dialog = $('#confirmDialog');
+    if (dialog) return dialog;
+
+    dialog = el('dialog', 'dialog dialog-sm');
+    dialog.id = 'confirmDialog';
+    dialog.setAttribute('aria-labelledby', 'confirmTitle');
+
+    const body = el('div', 'dialog-body');
+    const title = el('h2', '', '确认操作');
+    title.id = 'confirmTitle';
+    const message = el('p', 'confirm-message');
+    message.id = 'confirmMessage';
+    const actions = el('div', 'dialog-actions');
+    const cancel = el('button', 'btn btn-ghost', '取消');
+    cancel.type = 'button';
+    cancel.id = 'confirmCancel';
+    const ok = el('button', 'btn btn-danger', '删除');
+    ok.type = 'button';
+    ok.id = 'confirmOk';
+    actions.append(cancel, ok);
+    body.append(title, message, actions);
+    dialog.appendChild(body);
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) closeDialog(dialog);
+    });
+    document.body.appendChild(dialog);
+    return dialog;
+  }
+
   function confirmAction(options = {}) {
-    const dialog = $('#confirmDialog');
-    if (!dialog) return Promise.resolve(window.confirm(options.message || '确认执行操作？'));
+    const dialog = ensureConfirmDialog();
     if (confirmState) confirmState(false);
 
     const title = $('#confirmTitle');

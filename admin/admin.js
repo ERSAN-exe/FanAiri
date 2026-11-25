@@ -80,6 +80,58 @@
     }, 2800);
   }
 
+  let confirmResolver = null;
+
+  function closeAdminConfirm(value) {
+    const finish = confirmResolver;
+    if (!finish) return;
+    confirmResolver = null;
+    const dialog = $('#adminConfirmDialog');
+    if (dialog && dialog.open) {
+      if (typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+    }
+    finish(value);
+  }
+
+  function confirmAction(options = {}) {
+    const dialog = $('#adminConfirmDialog');
+    if (!dialog) return Promise.resolve(false);
+    if (confirmResolver) closeAdminConfirm(false);
+
+    const title = $('#adminConfirmTitle');
+    const message = $('#adminConfirmMessage');
+    const ok = $('#adminConfirmOk');
+    const cancel = $('#adminConfirmCancel');
+    const close = $('#adminConfirmClose');
+
+    if (title) title.textContent = options.title || '确认操作';
+    if (message) message.textContent = options.message || '';
+    if (ok) {
+      ok.textContent = options.okText || '确定';
+      ok.className = `admin-btn ${options.danger === false ? 'primary' : 'danger'}`;
+      ok.onclick = () => closeAdminConfirm(true);
+    }
+    if (cancel) cancel.onclick = () => closeAdminConfirm(false);
+    if (close) close.onclick = () => closeAdminConfirm(false);
+    dialog.onclose = () => {
+      if (confirmResolver) closeAdminConfirm(false);
+    };
+    dialog.oncancel = (event) => {
+      event.preventDefault();
+      closeAdminConfirm(false);
+    };
+    dialog.onclick = (event) => {
+      if (event.target === dialog) closeAdminConfirm(false);
+    };
+
+    return new Promise((resolve) => {
+      confirmResolver = resolve;
+      if (typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();
+      else if (!dialog.open) dialog.setAttribute('open', '');
+    });
+  }
+
   async function request(path, options = {}) {
     const { method = 'GET', body, skipAuth = false } = options;
     const headers = {};
@@ -548,7 +600,12 @@
   }
 
   async function removeWork(work) {
-    if (!window.confirm(`确定删除插画「${work.title}」吗？删除后无法恢复`)) return;
+    const confirmed = await confirmAction({
+      title: '删除插画',
+      message: `确定删除插画「${work.title}」吗？删除后无法恢复`,
+      okText: '删除',
+    });
+    if (!confirmed) return;
     try {
       await request(`/api/admin/works/${encodeURIComponent(work.id)}`, { method: 'DELETE' });
       toast('插画已删除', 'success');
@@ -585,7 +642,12 @@
   }
 
   async function removeChatMessage(message) {
-    if (!window.confirm('确定删除这条聊天消息吗？')) return;
+    const confirmed = await confirmAction({
+      title: '删除聊天消息',
+      message: '确定删除这条聊天消息吗？',
+      okText: '删除',
+    });
+    if (!confirmed) return;
     try {
       await request(`/api/admin/chat/${encodeURIComponent(message.id)}`, { method: 'DELETE' });
       toast('聊天消息已删除', 'success');
@@ -699,7 +761,13 @@
   async function changeUserRole(user) {
     const role = user.role === 'admin' ? 'user' : 'admin';
     const label = role === 'admin' ? '设为管理员' : '取消管理员';
-    if (!window.confirm(`确定要${label}「${user.displayName}」吗？`)) return;
+    const confirmed = await confirmAction({
+      title: '修改用户权限',
+      message: `确定要${label}「${user.displayName}」吗？`,
+      okText: label,
+      danger: role !== 'admin',
+    });
+    if (!confirmed) return;
     try {
       const data = await request(`/api/admin/users/${encodeURIComponent(user.id)}/role`, {
         method: 'POST',
@@ -715,7 +783,13 @@
 
   async function toggleUserBan(user) {
     const banned = !user.banned;
-    if (!window.confirm(`确定要${banned ? '封禁' : '解封'}「${user.displayName}」吗？`)) return;
+    const confirmed = await confirmAction({
+      title: banned ? '封禁用户' : '解封用户',
+      message: `确定要${banned ? '封禁' : '解封'}「${user.displayName}」吗？`,
+      okText: banned ? '封禁' : '解封',
+      danger: banned,
+    });
+    if (!confirmed) return;
     try {
       const data = await request(`/api/admin/users/${encodeURIComponent(user.id)}/ban`, {
         method: 'POST',
@@ -733,7 +807,13 @@
     const labels = { sponsor: '赞助者', artist: '画师' };
     const label = labels[badge] || '标识';
     const next = !user[badge];
-    if (!window.confirm(`确定要${next ? '设为' : '取消'}${label}「${user.displayName}」吗？`)) return;
+    const confirmed = await confirmAction({
+      title: next ? `设为${label}` : `取消${label}`,
+      message: `确定要${next ? '设为' : '取消'}${label}「${user.displayName}」吗？`,
+      okText: next ? '设为' : '取消',
+      danger: false,
+    });
+    if (!confirmed) return;
     try {
       const data = await request(`/api/admin/users/${encodeURIComponent(user.id)}/badge`, {
         method: 'POST',
@@ -757,7 +837,12 @@
   }
 
   async function removeUser(user) {
-    if (!window.confirm(`确定删除用户「${user.displayName}」吗？用户文件会被永久删除`)) return;
+    const confirmed = await confirmAction({
+      title: '删除用户',
+      message: `确定删除用户「${user.displayName}」吗？用户文件会被永久删除`,
+      okText: '删除',
+    });
+    if (!confirmed) return;
     try {
       const data = await request(`/api/admin/users/${encodeURIComponent(user.id)}`, {
         method: 'DELETE',
@@ -1247,7 +1332,12 @@
         );
         actions.appendChild(
           button('删除', 'admin-btn danger small', async () => {
-            if (!window.confirm(`确定删除公告「${item.title}」吗？`)) return;
+            const confirmed = await confirmAction({
+              title: '删除公告',
+              message: `确定删除公告「${item.title}」吗？`,
+              okText: '删除',
+            });
+            if (!confirmed) return;
             try {
               await request(`/api/admin/announcements/${encodeURIComponent(item.id)}`, {
                 method: 'DELETE',

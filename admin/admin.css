@@ -509,6 +509,15 @@ img {
   margin-bottom: 26px;
 }
 
+/* 防止相邻面板/卡片组直接贴在一起 */
+.admin-content > * + * {
+  margin-top: 20px;
+}
+
+.admin-content > .admin-section-head + * {
+  margin-top: 0;
+}
+
 .admin-section-head {
   display: flex;
   align-items: flex-end;
@@ -531,7 +540,7 @@ img {
 .admin-stat-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 16px;
 }
 
 .admin-stat {
@@ -568,7 +577,7 @@ img {
 .admin-two-col {
   display: grid;
   grid-template-columns: 1.2fr 0.8fr;
-  gap: 18px;
+  gap: 20px;
   align-items: start;
 }
 
@@ -645,7 +654,7 @@ img {
 .admin-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
 }
 
 .admin-review {
@@ -753,7 +762,7 @@ img {
 .admin-ai-metrics {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
   margin-top: 14px;
 }
 
@@ -793,7 +802,7 @@ img {
 .admin-ai-logs {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   max-height: 480px;
   margin-top: 12px;
   overflow: auto;
@@ -1191,6 +1200,25 @@ img {
   color: var(--pink-deep);
   font-size: 17px;
   flex-shrink: 0;
+}
+
+.admin-confirm-dialog {
+  width: min(440px, calc(100vw - 32px));
+}
+
+.admin-confirm-message {
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.admin-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
 }
 
 .admin-detail-image {

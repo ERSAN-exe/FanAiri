@@ -79,6 +79,20 @@
     </div>
   </dialog>
 
+  <dialog class="admin-dialog admin-confirm-dialog" id="adminConfirmDialog" aria-labelledby="adminConfirmTitle">
+    <div class="admin-dialog-body">
+      <header class="admin-dialog-head">
+        <h2 id="adminConfirmTitle">确认操作</h2>
+        <button class="admin-dialog-close" id="adminConfirmClose" type="button" aria-label="关闭">×</button>
+      </header>
+      <p class="admin-confirm-message" id="adminConfirmMessage"></p>
+      <div class="admin-dialog-actions">
+        <button class="admin-btn ghost" id="adminConfirmCancel" type="button">取消</button>
+        <button class="admin-btn danger" id="adminConfirmOk" type="button">确定</button>
+      </div>
+    </div>
+  </dialog>
+
   <div class="admin-toasts" id="adminToasts" role="status" aria-live="polite"></div>
 
   <script src="/admin/admin.js"></script>
