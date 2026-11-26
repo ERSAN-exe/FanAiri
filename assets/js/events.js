@@ -15,9 +15,9 @@
   };
 
   const EVENT_GROUPS = [
-    { key: 'box', label: '爱莉箱活', note: '直接位于 events 文件夹' },
-    { key: 'wl', label: 'WorldLink 活动', note: 'events/EXevents' },
-    { key: 'mix', label: 'Ban主为爱莉的混活', note: 'events/Banevents' },
+    { key: 'box', label: '爱莉箱活', note: '爱莉的箱活整理' },
+    { key: 'wl', label: 'WorldLink 活动', note: 'wl3以后的WorldLink活动更名为World Connect' },
+    { key: 'mix', label: 'Ban主为爱莉的混活', note: '封面为爱莉的混活整理' },
   ];
   const CATEGORY_LABELS = { box: '箱活', wl: 'WL', mix: '混活' };
   const DAY_MS = 24 * 60 * 60 * 1000;
