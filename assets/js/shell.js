@@ -79,7 +79,8 @@
         <div class="footer-brand">
           <span class="brand-mark" aria-hidden="true"><img src="/assets/img/icon.svg" alt=""></span>
           <strong>桃井爱莉  FanAiri</strong>
-          <p>爱莉的非官方粉丝站</p>
+          <p>桃井爱莉的非官方粉丝站</p>
+          <p>本站的信息是站长手动整理与更新维护的，若出现纰漏请通过QQ群或者邮箱联系站长</p>
         </div>
         <div class="footer-note">
           <p>本网站为非官方粉丝作品，与 SEGA / Colorful Palette / Crypton Future Media 无关</p>
@@ -103,7 +104,8 @@
             </a>
           </div>
           <p class="footer-small">© <span id="footerYear">2026</span> 铃一贰叁 · FanAiri</p>
-          <p class="footer-credit">感谢 <a href="https://sekai.best/" target="_blank" rel="noopener noreferrer">SekaiViewer</a> 提供本站所需的角色信息以及爱莉小人模型</p>
+          <p>Powered by DeepSeek</p>
+          <p class="footer-credit">感谢 <a href="https://sekai.best/" target="_blank" rel="noopener noreferrer">SekaiViewer</a> 提供本站所需的资源</p>
         </div>
       </div>
     </footer>`;

@@ -408,17 +408,21 @@ code {
 .js #mainContent .card-tile,
 .js #mainContent .card-group,
 .js #mainContent .event-timeline-item,
+.js #mainContent .event-featured,
+.js #mainContent .event-progress,
 .js #mainContent .friend-link-card,
 .js #mainContent .announcement,
+.js #mainContent .announcement-empty-card,
 .js #mainContent .comic-group,
 .js #mainContent .comic-page,
 .js #mainContent .airi-emoji-card,
+.js #mainContent .airi-emoji-actions .btn,
 .js #mainContent .chibi-profile-panel,
 .js #mainContent .chibi-profile-room,
 .js #mainContent .sponsor-list,
 .js #mainContent .chat-online,
 .js #mainContent .work-comment {
-  animation: page-item-in 0.55s var(--ease) both;
+  animation: page-item-in 0.55s var(--ease) backwards;
 }
 
 .js #mainContent :is(.masonry, .card-grid, .friend-links-grid, .event-timeline, .airi-emoji-grid) > :nth-child(2) {

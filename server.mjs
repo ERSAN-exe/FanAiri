@@ -57,6 +57,8 @@ import {
   setUserBadge,
   deleteUser,
   listAdminUsers,
+  isOwner,
+  verifyUserPassword,
   SESSION_COOKIE,
   SESSION_TTL_MS,
 } from './lib/auth.mjs';
@@ -88,6 +90,7 @@ import {
   listAnnouncements,
   createAnnouncement,
   deleteAnnouncement,
+  setAnnouncementPinned,
   toggleAnnouncementPin,
   saveAnnouncementImage,
   ANNOUNCEMENT_IMG_DIR,
@@ -134,6 +137,27 @@ function requireAdmin(ctx) {
   const user = requireUser(ctx);
   if (!isAdmin(user)) throw new HttpError(403, '需要管理员权限', 'forbidden');
   return user;
+}
+
+function requireOwner(ctx) {
+  const user = requireUser(ctx);
+  if (!isOwner(user)) throw new HttpError(403, '只有站长可以执行此操作', 'owner_required');
+  return user;
+}
+
+async function requireOwnerPassword(ctx, password) {
+  const owner = requireOwner(ctx);
+  const ok = await verifyUserPassword(owner.id, String(password || ''));
+  if (!ok) {
+    enforce(
+      `owner-password:${owner.id}:${getClientIp(ctx.req)}`,
+      5,
+      10 * 60 * 1000,
+      '站长密码错误次数过多，请 10 分钟后再试',
+    );
+    throw new HttpError(403, '站长密码不正确', 'invalid_owner_password');
+  }
+  return owner;
 }
 
 function enforce(key, limit, windowMs, message) {
@@ -625,7 +649,7 @@ router.get('/api/admin/stats', async (ctx) => {
 router.get('/api/admin/logs', async (ctx) => {
   requireAdmin(ctx);
   const requested = Number(ctx.url.searchParams.get('limit'));
-  const limit = Number.isFinite(requested) ? requested : 200;
+  const limit = Number.isFinite(requested) ? requested : 100;
   sendJson(ctx.res, 200, { logs: listRuntimeLogs({ limit }) });
 });
 
@@ -635,7 +659,7 @@ router.get('/api/admin/users', async (ctx) => {
 });
 
 router.post('/api/admin/users/:id/role', async (ctx) => {
-  const admin = requireAdmin(ctx);
+  const admin = requireOwner(ctx);
   const body = await readJson(ctx.req, 4 * 1024);
   const users = await setUserRole(ctx.params.id, String(body.role || ''), admin);
   sendJson(ctx.res, 200, { users });
@@ -656,8 +680,9 @@ router.post('/api/admin/users/:id/badge', async (ctx) => {
 });
 
 router.delete('/api/admin/users/:id', async (ctx) => {
-  const admin = requireAdmin(ctx);
-  const users = await deleteUser(ctx.params.id, admin);
+  const body = await readJson(ctx.req, 4 * 1024);
+  const owner = await requireOwnerPassword(ctx, body.password);
+  const users = await deleteUser(ctx.params.id, owner);
   sendJson(ctx.res, 200, { users });
 });
 
@@ -668,8 +693,8 @@ router.get('/api/admin/ai-config', async (ctx) => {
 });
 
 router.post('/api/admin/ai-config', async (ctx) => {
-  requireAdmin(ctx);
   const body = await readJson(ctx.req, 8 * 1024);
+  await requireOwnerPassword(ctx, body.password);
   const config = await saveAiConfig({
     enabled: Boolean(body.enabled),
     endpoint: body.endpoint,
@@ -736,7 +761,10 @@ router.delete('/api/admin/announcements/:id', async (ctx) => {
 
 router.post('/api/admin/announcements/:id/pin', async (ctx) => {
   requireAdmin(ctx);
-  const announcement = await toggleAnnouncementPin(ctx.params.id);
+  const body = await readJson(ctx.req, 4 * 1024);
+  const announcement = Object.prototype.hasOwnProperty.call(body, 'pinned')
+    ? await setAnnouncementPinned(ctx.params.id, Boolean(body.pinned))
+    : await toggleAnnouncementPin(ctx.params.id);
   sendJson(ctx.res, 200, { announcement });
 });
 

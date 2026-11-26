@@ -172,7 +172,14 @@
     list.textContent = '';
 
     if (!state.items.length) {
-      if (empty) empty.hidden = false;
+      if (empty) empty.hidden = true;
+      const emptyNode = el('div', 'empty-state announcement-empty-card');
+      const icon = el('img', 'empty-icon-img');
+      icon.src = '/assets/img/icon.svg';
+      icon.alt = '';
+      icon.loading = 'lazy';
+      emptyNode.append(icon, el('p', '', '暂时没有公告，先去看看爱莉吧'));
+      list.appendChild(emptyNode);
       renderSponsors();
       return;
     }

@@ -643,6 +643,10 @@
   font-size: 15px;
 }
 
+#profileBioForm textarea {
+  resize: none;
+}
+
 @media (max-width: 780px) {
   .profile-settings {
     grid-template-columns: 1fr;
@@ -1310,6 +1314,18 @@
 .announcement-list {
   display: grid;
   gap: 14px;
+}
+
+.announcement-list .announcement-empty-card {
+  min-height: 190px;
+  padding: 38px 24px;
+  border: 1px dashed rgba(180, 65, 111, 0.34);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.52);
+}
+
+.announcement-list .announcement-empty-card .empty-icon-img {
+  margin-bottom: 2px;
 }
 
 .announcement {
@@ -4569,6 +4585,39 @@ a.friend-link-card:hover {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.airi-emoji-actions .btn {
+  transition: transform 0.22s var(--ease), box-shadow 0.22s var(--ease), background 0.22s var(--ease), border-color 0.22s var(--ease), opacity 0.25s var(--ease);
+  will-change: transform;
+}
+
+.js #mainContent .airi-emoji-actions .btn:not(.is-cooling):hover {
+  animation: airi-emoji-btn-pop 0.3s var(--ease);
+  transform: translateY(-2px) scale(1.02);
+}
+
+.airi-emoji-actions .btn:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.airi-emoji-actions .btn.is-cooling {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+@keyframes airi-emoji-btn-pop {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+
+  55% {
+    transform: translateY(-3px) scale(1.04);
+  }
+
+  100% {
+    transform: translateY(-2px) scale(1.02);
+  }
 }
 
 .airi-emoji-grid {

@@ -142,6 +142,7 @@
     if (pageName === 'friends' && FA.friends) FA.friends.mount();
 
     FA.ui.initReveal();
+    FA.ui.replayPageEntrance?.();
   }
 
   function isPersistent(node) {

@@ -136,7 +136,7 @@ res/
 
 ### 内容扩展模板：卡面 / 箱曲 / 活动 / 小知识
 
-新增内容时建议按下面的顺序操作：**先放素材，再改数据文件，最后重启并逐项检查页面和跳转链接**。
+新增内容时建议按下面的顺序操作：**先放素材，再改数据文件，最后重启并逐项检查页面和跳转链接**
 
 通用检查：
 
@@ -145,7 +145,7 @@ npm run check
 npm start
 ```
 
-修改 `lib/*.mjs`、`trivia.html`、`res/Cards/meta.json` 或 `res/songs/meta.json` 后需要重启服务；仅修改图片、音乐文件时通常刷新页面即可，若遇到缓存或索引未更新，也建议重启。
+修改 `lib/*.mjs`、`trivia.html`、`res/Cards/meta.json` 或 `res/songs/meta.json` 后需要重启服务；仅修改图片、音乐文件时通常刷新页面即可，若遇到缓存或索引未更新，也建议重启
 
 ---
 
@@ -153,8 +153,8 @@ npm start
 
 小知识页面的内容分为两类：
 
-1. **角色基本资料、故事、关键词**：在 `assets/js/config.js` 中维护。
-2. **「你知道吗？」卡片**：直接写在 `trivia.html` 的 `#knowledgeGrid` 中。
+1. **角色基本资料、故事、关键词**：在 `assets/js/config.js` 中维护
+2. **「你知道吗？」卡片**：直接写在 `trivia.html` 的 `#knowledgeGrid` 中
 
 ##### A-1. 修改角色资料
 
@@ -175,10 +175,10 @@ intro: [
 keywords: ['自信满满', '偶像热爱', '很会照顾大家'],
 ```
 
-- `profile` 渲染为基本资料表格。
-- `intro` 渲染为「关于爱莉」正文。
-- `keywords` 渲染为性格关键词标签。
-- 修改后刷新 `/trivia`。
+- `profile` 渲染为基本资料表格
+- `intro` 渲染为「关于爱莉」正文
+- `keywords` 渲染为性格关键词标签
+- 修改后刷新 `/trivia`
 
 ##### A-2. 新增小知识卡片
 
@@ -193,7 +193,7 @@ keywords: ['自信满满', '偶像热爱', '很会照顾大家'],
 ```html
 <article class="knowledge-card" data-reveal>
   <h3>小知识标题</h3>
-  <p>这里填写关于爱莉、MORE MORE JUMP! 或 Project SEKAI 的小知识内容。</p>
+  <p>这里填写关于爱莉、MORE MORE JUMP! 或 Project SEKAI 的小知识内容</p>
   <span class="knowledge-tag">爱莉小知识</span>
 </article>
 ```
@@ -203,7 +203,7 @@ keywords: ['自信满满', '偶像热爱', '很会照顾大家'],
 ```html
 <article class="knowledge-card" data-reveal>
   <h3>爱莉的卡面</h3>
-  <p>可以在卡面一览中看到爱莉的历代卡面。</p>
+  <p>可以在卡面一览中看到爱莉的历代卡面</p>
   <p><a href="/cards">前往卡面一览 →</a></p>
 </article>
 ```
@@ -216,12 +216,12 @@ keywords: ['自信满满', '偶像热爱', '很会照顾大家'],
 
 注意事项：
 
-- 卡片必须放在 `.knowledge-grid` 内，否则会失去两列布局和 `gap` 间距，移动端也可能挤压。
-- `data-reveal` 控制滚动出现动画，不要删除。
-- `knowledge-tag` 是可选标签；不需要标签时直接省略。
-- 卡片内容是 HTML 文本，不要放入未转义的 `<script>`。
-- 站内链接使用 `/cards`、`/music`、`/activities` 这类根路径，不要写成 `cards.html` 相对路径。
-- 新增后刷新 `/trivia`，检查桌面两列、移动端单列，以及卡片内链接是否可点击。
+- 卡片必须放在 `.knowledge-grid` 内，否则会失去两列布局和 `gap` 间距，移动端也可能挤压
+- `data-reveal` 控制滚动出现动画，不要删除
+- `knowledge-tag` 是可选标签；不需要标签时直接省略
+- 卡片内容是 HTML 文本，不要放入未转义的 `<script>`
+- 站内链接使用 `/cards`、`/music`、`/activities` 这类根路径，不要写成 `cards.html` 相对路径
+- 新增后刷新 `/trivia`，检查桌面两列、移动端单列，以及卡片内链接是否可点击
 
 #### B. 新卡面
 
@@ -262,7 +262,7 @@ res/Cards/4star/新卡名/花后.png
 - `lib/sekai-card-cn.mjs`：卡牌 ID → 国服官方中文卡名、技能名、满级技能描述、活动中文名；国服未上线的卡牌回退到现有日文资料
 - `lib/sekai-card-meta.mjs`：卡牌 ID → 卡牌类型、是否带发型
 
-新增卡牌时，优先让 `res/Cards/.../卡名` 或图片基名与 `SEKAI_CARD_IDS` 中的日文卡名完全一致。若新卡尚未收录，需要补：
+新增卡牌时，优先让 `res/Cards/.../卡名` 或图片基名与 `SEKAI_CARD_IDS` 中的日文卡名完全一致若新卡尚未收录，需要补：
 
 ```js
 // lib/sekai-data.mjs
@@ -295,14 +295,14 @@ res/Cards/4star/新卡名/花后.png
 - 卡面详情链接：`https://sekai.best/card/{卡牌 ID}`
 - 所属活动链接：`https://sekai.best/event/{活动 ID}`
 
-如果 `SEKAI_CARD_IDS` 没有命中，卡面和标题仍会显示，但详情属性、技能、Sekai Viewer 链接会缺失。
-如果 `sekai-card-details.mjs` 没有 `eventId`，「所属活动」链接也不会出现。
+如果 `SEKAI_CARD_IDS` 没有命中，卡面和标题仍会显示，但详情属性、技能、Sekai Viewer 链接会缺失
+如果 `sekai-card-details.mjs` 没有 `eventId`，「所属活动」链接也不会出现
 
 ##### B-4. 验证卡面
 
-1. 重启服务。
-2. 打开 `/cards`。
-3. 检查卡面是否出现在正确星级分组。
+1. 重启服务
+2. 打开 `/cards`
+3. 检查卡面是否出现在正确星级分组
 4. 点击卡面，检查：
    - 花前 / 花后切换
    - 属性
@@ -311,7 +311,7 @@ res/Cards/4star/新卡名/花后.png
    - 技能
    - 「所属活动」链接
    - 「在 Sekai Viewer 查看此卡面」链接
-5. 如果链接不对，检查 `SEKAI_CARD_IDS` 或 `sekai-card-details.mjs` 的 ID 是否填错。
+5. 如果链接不对，检查 `SEKAI_CARD_IDS` 或 `sekai-card-details.mjs` 的 ID 是否填错
 
 #### C. 新活动
 
@@ -338,7 +338,7 @@ res/events/<活动文件夹>/
 └─ logo.png / event_<eventId>_logo.png  # 可选，活动标志
 ```
 
-缩略图会优先使用 `banner_event_story.png`，其次使用 `event_<id>_event_story_banner.png` 等候选文件；详情背景会优先使用 `bg.png`，没有时自动使用活动大图。
+缩略图会优先使用 `banner_event_story.png`，其次使用 `event_<id>_event_story_banner.png` 等候选文件；详情背景会优先使用 `bg.png`，没有时自动使用活动大图
 
 ##### C-2. 添加活动数据
 
@@ -378,13 +378,13 @@ res/events/<活动文件夹>/
 | `songTitle` | 找不到音频时用于提示的标题 |
 | `summary` | 活动详情简介 |
 
-活动列表会按分组展示，并在组内按 `eventId` 从大到小排列。若国服尚未公布活动时间，可把 `startAt` / `endAt` 留空，并把 `period` 写成 `国服时间待定`；该活动不会参与置顶和进度计算。
+活动列表会按分组展示，并在组内按 `eventId` 从大到小排列若国服尚未公布活动时间，可把 `startAt` / `endAt` 留空，并把 `period` 写成 `国服时间待定`；该活动不会参与置顶和进度计算
 
 ##### C-3. 验证活动
 
-1. 重启服务。
-2. 打开 `/activities`。
-3. 检查活动是否出现、排序是否正确。
+1. 重启服务
+2. 打开 `/activities`
+3. 检查活动是否出现、排序是否正确
 4. 点击活动卡片，检查：
    - 缩略图 `banner_event_story.png`
    - 背景 `bg.png`
@@ -393,7 +393,7 @@ res/events/<活动文件夹>/
    - 箱曲标题
    - 「播放箱曲」是否可点击
    - 「在 Sekai Viewer 查看活动」链接是否为正确 `eventId`
-5. 若箱曲显示「箱曲准备中」，检查 `songFile` 与 `res/songs/` 中的实际文件名。
+5. 若箱曲显示「箱曲准备中」，检查 `songFile` 与 `res/songs/` 中的实际文件名
 
 #### D. 新箱曲
 
@@ -405,13 +405,13 @@ res/events/<活动文件夹>/
 MP3 / M4A / AAC / OGG / OGA / WAV / FLAC / WEBM
 ```
 
-文件名可以与 `title` 不完全相同，但为了稳定匹配，推荐文件名和 FLAC 内标题都使用正式曲名。服务端会同时用以下值匹配：
+文件名可以与 `title` 不完全相同，但为了稳定匹配，推荐文件名和 FLAC 内标题都使用正式曲名服务端会同时用以下值匹配：
 
 - 去掉扩展名后的文件名
 - `res/songs/meta.json` 中的标题
 - FLAC 内嵌标题
 
-匹配时会忽略空格、大小写、全角 / 半角、部分标点和符号。
+匹配时会忽略空格、大小写、全角 / 半角、部分标点和符号
 
 ##### D-2. 添加箱曲映射
 
@@ -428,11 +428,11 @@ MP3 / M4A / AAC / OGG / OGA / WAV / FLAC / WEBM
 },
 ```
 
-- `boxNumber` 必须递增；音乐页按箱数从新到旧排列。
-- `label` 会显示在音乐页，例如「八箱曲」。
-- `eventId` 应与 `lib/event-data.mjs` 中对应活动一致。
-- `title` 应与音频文件名或 FLAC 标题匹配。
-- `releasedAt` 用于记录上线日期。
+- `boxNumber` 必须递增；音乐页按箱数从新到旧排列
+- `label` 会显示在音乐页，例如「八箱曲」
+- `eventId` 应与 `lib/event-data.mjs` 中对应活动一致
+- `title` 应与音频文件名或 FLAC 标题匹配
+- `releasedAt` 用于记录上线日期
 
 ##### D-3. 让活动详情可以播放箱曲
 
@@ -449,31 +449,31 @@ songTitle: '新箱曲',
 /music?song=新箱曲.flac
 ```
 
-音乐播放器会按 `song.file`、`song.url` 或 `song.title` 查找歌曲；找不到时按钮不可用。
+音乐播放器会按 `song.file`、`song.url` 或 `song.title` 查找歌曲；找不到时按钮不可用
 
 ##### D-4. 验证箱曲
 
-1. 重启服务。
-2. 打开 `/music`。
-3. 检查歌曲是否出现、是否带正确的「八箱曲」标签。
-4. 打开 `/activities`，进入对应活动。
-5. 点击「播放箱曲」，确认跳转到 `/music?song=...` 并选中正确歌曲。
-6. 如果歌曲没有箱曲标签，检查 `title`、文件名、FLAC 标题和 `AIRI_BOX_SONGS` 是否一致。
-7. 如果活动详情没有箱曲，检查 `songFile` 是否与实际文件名完全一致（包括 `.flac`）。
+1. 重启服务
+2. 打开 `/music`
+3. 检查歌曲是否出现、是否带正确的「八箱曲」标签
+4. 打开 `/activities`，进入对应活动
+5. 点击「播放箱曲」，确认跳转到 `/music?song=...` 并选中正确歌曲
+6. 如果歌曲没有箱曲标签，检查 `title`、文件名、FLAC 标题和 `AIRI_BOX_SONGS` 是否一致
+7. 如果活动详情没有箱曲，检查 `songFile` 是否与实际文件名完全一致（包括 `.flac`）
 
 #### E. 一次新增一箱的推荐顺序
 
 新增一箱活动时，建议按下面顺序一次完成：
 
-1. 把箱曲文件放入 `res/songs/`。
-2. 在 `lib/airi-box-songs.mjs` 添加箱曲映射。
-3. 在 `res/events/<folder>/` 放入 `banner_event_story.png`，按需放 `bg.png` / `logo.png`。
-4. 在 `lib/event-data.mjs` 添加活动对象，填写同一个 `eventId` 和精确的 `songFile`。
-5. 放入本期新卡面到 `res/Cards/`。
-6. 如需卡面详情和跳转，补 `lib/sekai-data.mjs`、`lib/sekai-card-details.mjs`、`lib/sekai-card-meta.mjs`。
-7. 执行 `npm run check`。
-8. 重启服务。
-9. 按下方检查表逐项验证。
+1. 把箱曲文件放入 `res/songs/`
+2. 在 `lib/airi-box-songs.mjs` 添加箱曲映射
+3. 在 `res/events/<folder>/` 放入 `banner_event_story.png`，按需放 `bg.png` / `logo.png`
+4. 在 `lib/event-data.mjs` 添加活动对象，填写同一个 `eventId` 和精确的 `songFile`
+5. 放入本期新卡面到 `res/Cards/`
+6. 如需卡面详情和跳转，补 `lib/sekai-data.mjs`、`lib/sekai-card-details.mjs`、`lib/sekai-card-meta.mjs`
+7. 执行 `npm run check`
+8. 重启服务
+9. 按下方检查表逐项验证
 
 #### F. 新增内容检查表
 
@@ -558,11 +558,12 @@ curl -fsS http://localhost:3000/api/events | head -c 500
 - **站长账号**：用户名 `01ersan23`，昵称 `铃一贰叁` 密码只以 scrypt 哈希保存在 `lib/admin-seed.mjs`；如需更换密码，请生成新的 salt/hash 后替换该文件 
 - **插画审核**：待审核 / 通过 / 拒绝 / 删除 
 - **聊天管理**：查看讨论区消息，删除不当内容 
-- **用户管理**：页面顶部显示最近注册用户；搜索昵称 / 用户名 / 邮箱；查看注册用户、邮箱与最近登录；可设为管理员 / 赞助者 / 画师、取消管理员 / 赞助者 / 画师、封禁 / 解封、删除用户
+- **用户管理**：页面顶部显示最近注册用户；搜索昵称 / 用户名 / 邮箱；查看注册用户、邮箱与最近登录；可设为赞助者 / 画师、封禁 / 解封；仅站长可以修改管理员角色和删除用户，删除用户前需要再次验证站长密码
 - **公告**：发布、置顶 / 取消置顶、删除，前台「公告」展示；被设为赞助者的用户会自动出现在公告页赞助者名单；支持在公告中上传并插入图片
 - **状态监控**：今日 / 总访问量、独立访客、注册请求、注册成功 / 失败、用户数、在线人数、内容数量、近 14 日访问趋势、Node 进程与系统状态；后台每 3 秒自动刷新
-- **运行日志**：查看启动信息、接口异常、后台写操作等运行日志，最新 200 条展示，持久化到 `UsrContent/runtime.log`
-- **后台接口**：`/api/admin/stats`、`/api/admin/logs`、`/api/admin/users*`、`/api/admin/works*`、`/api/admin/chat*`、`/api/admin/announcements*`，全部需要管理员会话
+- **运行日志**：服务端完整追加保存运行日志，管理页面显示最近 100 条；持久化到 `UsrContent/runtime.log`
+- **AI 审核**：AI 审核记录在服务端完整保存，管理页面显示最近 50 条；仅站长可以调整 AI 审核配置，保存前需要再次验证站长密码
+- **后台接口**：`/api/admin/stats`、`/api/admin/logs`、`/api/admin/users*`、`/api/admin/works*`、`/api/admin/chat*`、`/api/admin/announcements*`，全部需要管理员会话；敏感操作需要站长权限
 - **生产安全**：`TRUST_PROXY=1` 时只信任本机 Nginx 的 `X-Real-IP`；`COOKIE_SECURE=1` 时 Session Cookie 带 `Secure`，部署说明见 `DEPLOYMENT.md`
 
 ## 主题色

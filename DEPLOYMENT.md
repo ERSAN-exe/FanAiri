@@ -19,15 +19,15 @@
 
 `lib/http.mjs` 已支持以下两项生产环境配置，部署时在 systemd 环境变量中启用即可：
 
-- `TRUST_PROXY=1`：只有来自本机回环地址（Nginx）的请求才会读取 `X-Real-IP`，它用于恢复访客真实 IP，避免注册、登录、验证码、应援等限流被所有用户共享，也保证独立访客统计准确；非回环来源不会信任该请求头。
-- `COOKIE_SECURE=1`：Session Cookie 和清除 Cookie 都会带上 `Secure`，只允许通过 HTTPS 传输。
+- `TRUST_PROXY=1`：只有来自本机回环地址（Nginx）的请求才会读取 `X-Real-IP`，它用于恢复访客真实 IP，避免注册、登录、验证码、应援等限流被所有用户共享，也保证独立访客统计准确；非回环来源不会信任该请求头
+- `COOKIE_SECURE=1`：Session Cookie 和清除 Cookie 都会带上 `Secure`，只允许通过 HTTPS 传输
 
 ```text
 TRUST_PROXY=1
 COOKIE_SECURE=1
 ```
 
-Nginx 必须使用 `proxy_set_header X-Real-IP $remote_addr;` 覆盖该请求头。**只能在 HTTPS 已经可用后启用 `COOKIE_SECURE=1`，否则登录会失效。**
+Nginx 必须使用 `proxy_set_header X-Real-IP $remote_addr;` 覆盖该请求头**只能在 HTTPS 已经可用后启用 `COOKIE_SECURE=1`，否则登录会失效**
 
 ### 0.2 当前项目只能运行一个 Node 实例
 
@@ -171,7 +171,7 @@ npm start
 
 ## 3. 部署前的代码安全加固
 
-这一节的两项配置已经在当前代码中实现。部署时只需要正确设置环境变量，并确认 Nginx 会覆盖客户端伪造的请求头。
+这一节的两项配置已经在当前代码中实现部署时只需要正确设置环境变量，并确认 Nginx 会覆盖客户端伪造的请求头
 
 ### 3.1 TRUST_PROXY（已实现）
 
@@ -179,7 +179,7 @@ npm start
 
 - 默认只读取 `req.socket.remoteAddress`；
 - 当 `TRUST_PROXY=1` 且直连来源是本机回环地址时，读取 `X-Real-IP`；
-- 使用 `node:net` 的 `isIP()` 校验，非法值回退到直连地址。
+- 使用 `node:net` 的 `isIP()` 校验，非法值回退到直连地址
 
 实现逻辑如下：
 
@@ -257,11 +257,11 @@ COOKIE_SECURE=1
 `assets/js/auth.js` 会根据当前域名自动选择后台入口：
 
 - `fanairi.top` / `www.fanairi.top` → `https://admin.fanairi.top/`；
-- 本地开发或其他域名 → 同源 `/admin/`。
+- 本地开发或其他域名 → 同源 `/admin/`
 
-后台页面里的“打开前台”也会在 `*.fanairi.top` 下自动指向 `https://fanairi.top/`，避免在后台域名下回到后台自身。
+后台页面里的“打开前台”也会在 `*.fanairi.top` 下自动指向 `https://fanairi.top/`，避免在后台域名下回到后台自身
 
-如果后台入口固定在 `admin.fanairi.top/admin/`，建议把后台根路径 `/` 重定向到 `/admin/`。
+如果后台入口固定在 `admin.fanairi.top/admin/`，建议把后台根路径 `/` 重定向到 `/admin/`
 
 ### 3.4 确认上传限制
 
@@ -1073,7 +1073,7 @@ sudo journalctl -u fanairi -f
 sudo journalctl -u fanairi --since "1 hour ago"
 ```
 
-`runtime.log` 由程序自动创建，最多保留最近 600 条，文件超过 2 MB 会自动压缩；它不需要纳入备份，删除后下次启动会自动重建。
+`runtime.log` 由程序自动创建并持续追加，服务端不会自动压缩或截断；后台页面只显示最近 100 条它不需要纳入备份，删除后下次启动会自动重建
 
 Nginx：
 
