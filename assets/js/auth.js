@@ -72,7 +72,11 @@
       admin.type = 'button';
       admin.addEventListener('click', () => {
         menu.classList.remove('is-open');
-        window.location.href = '/admin/';
+        // 线上主站的后台已拆分到独立子域名；本地开发仍使用同源 /admin/
+        const adminTarget = /(^|\.)fanairi\.top$/i.test(window.location.hostname)
+          ? 'https://admin.fanairi.top/'
+          : '/admin/';
+        window.location.href = adminTarget;
       });
     }
 

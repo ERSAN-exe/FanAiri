@@ -14,6 +14,9 @@
 /res/songs/
 /res/Cards/
 /res/cards/
+/res/events/
+/res/comic/
+/res/comics/
 /res/items/reactions/
 /res/items/airimojis/
 /res/items/*.zip

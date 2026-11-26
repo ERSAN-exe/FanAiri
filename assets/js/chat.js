@@ -1,6 +1,6 @@
 (function () {
   const FA = (window.FA = window.FA || {});
-  const { $, el, avatar, toast, timeAgo, confirmAction } = FA.ui;
+  const { $, el, avatar, toast, timeAgo, confirmAction, closeDialog } = FA.ui;
 
   const state = {
     messages: [],
@@ -9,6 +9,8 @@
     timer: null,
     roomCardTimer: null,
     cooldownUntil: 0,
+    contentFilter: 'all',
+    searchBusy: false,
     bound: false,
     boundTo: null,
     unsubscribeAuth: null,
@@ -19,6 +21,8 @@
   const REACTION_PATTERN = /\[\[reaction(\d{5})\]\]/g;
   const reactionUrl = (id) => `/res/items/reactions/reaction${String(id).padStart(5, '0')}.PNG`;
   const SEND_COOLDOWN_MS = 5000;
+  const DELETE_WINDOW_MS = 2 * 60 * 1000;
+  const CONTENT_FILTERS = new Set(['all', 'room', 'chat']);
 
   function removeMatch(text, match) {
     return `${text.slice(0, match.index)} ${text.slice(match.index + match[0].length)}`;
@@ -73,6 +77,34 @@
     };
   }
 
+  function isRoomCardMessage(message) {
+    return Boolean(message && parseRoomCard(message.body));
+  }
+
+  function filterMessages(messages) {
+    if (state.contentFilter === 'room') return messages.filter(isRoomCardMessage);
+    if (state.contentFilter === 'chat') return messages.filter((message) => !isRoomCardMessage(message));
+    return messages;
+  }
+
+  function canDeleteMessage(message) {
+    if (!message || !message.mine) return false;
+    const stamp = Date.parse(message.createdAt);
+    if (!Number.isFinite(stamp)) return false;
+    const age = Date.now() - stamp;
+    return age >= -1000 && age <= DELETE_WINDOW_MS;
+  }
+
+  function fmtDateTime(iso) {
+    const stamp = Date.parse(iso);
+    if (!Number.isFinite(stamp)) return '—';
+    const date = new Date(stamp);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+      date.getDate(),
+    ).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(
+      date.getMinutes(),
+    ).padStart(2, '0')}`;
+  }
   function roomCardAge(createdAt) {
     const stamp = Date.parse(createdAt);
     if (!Number.isFinite(stamp)) return '';
@@ -227,13 +259,24 @@
     const previousScroll = list.scrollTop;
     list.textContent = '';
 
-    if (!state.messages.length) {
-      if (empty) empty.hidden = false;
+    const visibleMessages = filterMessages(state.messages);
+    if (!visibleMessages.length) {
+      if (empty) {
+        empty.hidden = false;
+        const text = empty.querySelector('p');
+        if (text) {
+          text.textContent = state.messages.length
+            ? state.contentFilter === 'room'
+              ? '当前筛选下没有房间号卡片'
+              : '当前筛选下没有普通聊天'
+            : '还没有人发言，来开启第一句吧';
+        }
+      }
       return;
     }
     if (empty) empty.hidden = true;
 
-    state.messages.forEach((message) => {
+    visibleMessages.forEach((message) => {
       const card = el('article', `chat-message${message.mine ? ' is-mine' : ''}`);
       card.dataset.id = message.id;
 
@@ -260,11 +303,11 @@
       const time = el('time', '', messageTime(message));
       time.title = timeAgo(message.createdAt);
       meta.appendChild(time);
-      if (message.mine) {
+      if (canDeleteMessage(message)) {
         const remove = el('button', 'chat-delete', '×');
         remove.type = 'button';
-        remove.title = '删除这条消息';
-        remove.setAttribute('aria-label', '删除这条消息');
+        remove.title = '撤回这条消息（发送后 2 分钟内）';
+        remove.setAttribute('aria-label', '撤回这条消息');
         remove.addEventListener('click', () => removeMessage(message));
         meta.appendChild(remove);
       }
@@ -359,6 +402,129 @@
     }
   }
 
+  function setToolsMenu(open) {
+    const menu = $('#chatToolsMenu');
+    const button = $('#chatToolsBtn');
+    if (!menu || !button) return;
+    menu.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+    button.setAttribute('aria-label', open ? '关闭聊天工具菜单' : '打开聊天工具菜单');
+  }
+
+  function setReactionPicker(open) {
+    const picker = $('#chatReactionPicker');
+    const button = $('#chatReactionBtn');
+    if (!picker || !button) return;
+    picker.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+  }
+
+  function closeChatMenus() {
+    setToolsMenu(false);
+    setReactionPicker(false);
+  }
+
+  function renderSearchResults(messages) {
+    const results = $('#chatSearchResults');
+    if (!results) return;
+    results.textContent = '';
+    messages.forEach((message) => {
+      const card = el('article', 'chat-search-result');
+      const head = el('div', 'chat-search-result-head');
+      const author = el('strong', '', message.author ? message.author.displayName : '—');
+      if (message.author) FA.ui.bindProfileHover(author, () => message.author);
+      head.appendChild(author);
+      if (message.author?.username) head.appendChild(el('span', '', `@${message.author.username}`));
+      head.appendChild(el('time', '', fmtDateTime(message.createdAt)));
+      card.appendChild(head);
+      const body = el('div', 'chat-search-result-body');
+      if (renderMessageBody(body, message.body, message)) body.classList.add('is-room-card');
+      card.appendChild(body);
+      results.appendChild(card);
+    });
+    updateRoomCardAges();
+  }
+
+  function openChatSearch() {
+    setToolsMenu(false);
+    const dialog = $('#chatSearchDialog');
+    if (!dialog) return;
+    FA.ui.openDialog(dialog);
+    window.setTimeout(() => $('#chatSearchQuery')?.focus(), 50);
+  }
+
+  function resetChatSearch() {
+    const form = $('#chatSearchForm');
+    form?.reset();
+    const results = $('#chatSearchResults');
+    if (results) results.textContent = '';
+    const status = $('#chatSearchStatus');
+    if (status) status.textContent = '请输入至少一个搜索条件';
+    $('#chatSearchQuery')?.focus();
+  }
+
+  async function searchChat(event) {
+    event.preventDefault();
+    if (state.searchBusy) return;
+    const query = String($('#chatSearchQuery')?.value || '').trim();
+    const user = String($('#chatSearchUser')?.value || '').trim();
+    const room = String($('#chatSearchRoom')?.value || '').trim();
+    const fromDate = String($('#chatSearchFrom')?.value || '');
+    const toDate = String($('#chatSearchTo')?.value || '');
+    const status = $('#chatSearchStatus');
+    const results = $('#chatSearchResults');
+    if (!query && !user && !room && !fromDate && !toDate) {
+      if (status) status.textContent = '请至少填写一个搜索条件';
+      return;
+    }
+    if (room && !/^\d{5}$/.test(room)) {
+      if (status) status.textContent = '房间号需要填写 5 位数字';
+      return;
+    }
+    if (fromDate && toDate && fromDate > toDate) {
+      if (status) status.textContent = '开始日期不能晚于结束日期';
+      return;
+    }
+    const toIso = (value, endOfDay = false) => {
+      if (!value) return '';
+      const date = new Date(`${value}T${endOfDay ? '23:59:59.999' : '00:00:00'}`);
+      return Number.isFinite(date.getTime()) ? date.toISOString() : '';
+    };
+    const params = new URLSearchParams({
+      q: query,
+      user,
+      room,
+      from: toIso(fromDate),
+      to: toIso(toDate, true),
+    });
+    state.searchBusy = true;
+    const submit = $('#chatSearchSubmit');
+    if (submit) {
+      submit.disabled = true;
+      submit.textContent = '搜索中…';
+    }
+    if (status) status.textContent = '正在搜索聊天记录…';
+    if (results) results.textContent = '';
+    try {
+      const data = await FA.api.get(`/api/chat/search?${params.toString()}`);
+      const messages = data && Array.isArray(data.messages) ? data.messages : [];
+      renderSearchResults(messages);
+      if (status) {
+        status.textContent = messages.length
+          ? `找到 ${messages.length} 条记录（最多显示最近 100 条）`
+          : '没有找到匹配的聊天记录';
+      }
+    } catch (error) {
+      if (status) status.textContent = error.message || '搜索失败，请稍后再试';
+    } finally {
+      state.searchBusy = false;
+      if (submit) {
+        submit.disabled = false;
+        submit.textContent = '搜索';
+      }
+    }
+  }
+
   function bind() {
     const form = $('#chatForm');
     const input = $('#chatInput');
@@ -384,28 +550,61 @@
     buildReactionPicker();
     const reactionBtn = $('#chatReactionBtn');
     const reactionPicker = $('#chatReactionPicker');
+    const toolsBtn = $('#chatToolsBtn');
+    const toolsMenu = $('#chatToolsMenu');
     reactionBtn?.addEventListener('click', () => {
       if (!reactionPicker) return;
       const open = reactionPicker.hidden;
-      reactionPicker.hidden = !open;
-      reactionBtn.setAttribute('aria-expanded', String(open));
+      setReactionPicker(open);
+      if (open) setToolsMenu(false);
     });
-    document.addEventListener(
+    toolsBtn?.addEventListener('click', () => {
+      if (!toolsMenu) return;
+      const open = toolsMenu.hidden;
+      setToolsMenu(open);
+      if (open) setReactionPicker(false);
+    });
+    $('#chatFilterOptions')?.addEventListener('click', (event) => {
+      const target = event.target.closest('[data-chat-filter]');
+      if (!target || !CONTENT_FILTERS.has(target.dataset.chatFilter)) return;
+      state.contentFilter = target.dataset.chatFilter;
+      document.querySelectorAll('[data-chat-filter]').forEach((button) => {
+        const active = button.dataset.chatFilter === state.contentFilter;
+        button.classList.toggle('is-active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+      renderMessages();
+    });
+    $('#chatSearchOpen')?.addEventListener('click', openChatSearch);
+    $('#chatSearchForm')?.addEventListener('submit', searchChat);
+    $('#chatSearchReset')?.addEventListener('click', resetChatSearch);
+    const searchDialog = $('#chatSearchDialog');
+    searchDialog?.addEventListener(
       'click',
       (event) => {
-        if (!reactionPicker || reactionPicker.hidden) return;
-        if (event.target.closest('#chatReactionPicker') || event.target.closest('#chatReactionBtn')) return;
-        reactionPicker.hidden = true;
-        reactionBtn?.setAttribute('aria-expanded', 'false');
+        if (event.target === searchDialog || event.target.closest('[data-close]')) {
+          closeDialog(searchDialog);
+        }
       },
       { signal },
     );
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && reactionPicker && !reactionPicker.hidden) {
-        reactionPicker.hidden = true;
-        reactionBtn?.setAttribute('aria-expanded', 'false');
-      }
-    }, { signal });
+    document.addEventListener(
+      'click',
+      (event) => {
+        const inTools = event.target.closest('#chatToolsMenu, #chatToolsBtn');
+        const inReaction = event.target.closest('#chatReactionPicker, #chatReactionBtn');
+        if (!inTools && toolsMenu && !toolsMenu.hidden) setToolsMenu(false);
+        if (!inReaction && reactionPicker && !reactionPicker.hidden) setReactionPicker(false);
+      },
+      { signal },
+    );
+    document.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.key === 'Escape') closeChatMenus();
+      },
+      { signal },
+    );
 
     $('#chatLoginBtn')?.addEventListener('click', () => FA.auth.openAuth('login'));
 
@@ -425,6 +624,8 @@
   }
 
   function unmount() {
+    closeChatMenus();
+    closeDialog($('#chatSearchDialog'));
     if (state.timer) clearInterval(state.timer);
     state.timer = null;
     if (state.roomCardTimer) clearInterval(state.roomCardTimer);

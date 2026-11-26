@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>活动列表 ｜ 桃井爱莉  FanAiri</title>
-  <meta name="description" content="桃井爱莉箱活整理">
+  <meta name="description" content="桃井爱莉参与的活动整理">
   <meta name="theme-color" content="#FFAACC">
   <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
   <script src="/assets/js/boot.js"></script>
@@ -21,16 +21,25 @@
           <div>
             <span class="eyebrow">ACTIVITIES</span>
             <h2 class="section-title">活动列表</h2>
-            <p class="section-sub">MORE MORE JUMP! 的爱莉箱活整理</p>
+            <p class="section-sub">爱莉箱活、WorldLink 与 Ban主为爱莉的混活</p>
           </div>
         </header>
 
-        <div class="event-timeline" id="eventGrid" aria-live="polite"></div>
+        <div class="event-featured-mount" id="eventFeatured" hidden></div>
+        <div class="event-groups" id="eventGrid" aria-live="polite"></div>
         <div class="empty-state" id="eventEmpty" hidden>
           <span class="empty-icon" aria-hidden="true">✧</span>
           <h3>暂时还没有活动资料</h3>
           <p>活动素材正在准备中，请稍后再来看看</p>
         </div>
+
+        <aside class="event-more-card" data-reveal>
+          <p>
+            若要查看爱莉登场的其他活动，前往
+            <a href="/cards">卡面一览</a>
+            后点击卡面详细信息跳转到 SekaiViewer 查看
+          </p>
+        </aside>
       </div>
     </section>
   </main>

@@ -15,11 +15,17 @@
   const EVENT_LABELS = {
     5: '此时此地再次启程！',
     31: 'Happy lovely everyday!',
+    48: '秘密♡情人节大作战！',
     67: '在蓝天下追逐光芒',
     92: 'Re-tie Friendship',
+    102: '手忙脚乱cafe ●REC!!',
+    130: '总有一日，登上鲜花盛放的舞台',
     138: 'Chase my IDEAL IDOL！',
     168: 'Cheer with my Heart!',
+    176: 'All ways Jump! with you',
     198: 'Open up new horizons！',
+    214: 'Again And Again Ambition！',
+    219: 'Side by Side, Our Ways！',
   };
 
   const CARD_GROUPS = [
@@ -366,14 +372,6 @@
     }
   }
 
-  function step(delta) {
-    const list = groupedCards();
-    if (!list.length) return;
-    state.activeIndex = (state.activeIndex + delta + list.length) % list.length;
-    state.dialogSide = starSideFor(list[state.activeIndex]);
-    renderDialog();
-  }
-
   function openDialogAt(index) {
     const list = groupedCards();
     const card = list[index];
@@ -403,11 +401,8 @@
       item.setAttribute('aria-selected', String(active));
     });
 
-    $('#cardDialogPrev')?.addEventListener('click', () => step(-1));
-    $('#cardDialogNext')?.addEventListener('click', () => step(1));
     $('#cardDialog')?.addEventListener('keydown', (event) => {
-      if (event.key === 'ArrowLeft') step(-1);
-      if (event.key === 'ArrowRight') step(1);
+      if (event.key === 'Escape') FA.ui.closeDialog($('#cardDialog'));
     });
   }
 

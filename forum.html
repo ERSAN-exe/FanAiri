@@ -55,6 +55,21 @@
                   <path d="M9 9.7h.01M15 9.7h.01"></path>
                 </svg>
               </button>
+              <button class="chat-tools-btn" id="chatToolsBtn" type="button" aria-label="打开聊天工具菜单" aria-expanded="false" aria-controls="chatToolsMenu" title="聊天工具">
+                <svg class="chat-tools-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m5 15 7-7 7 7"></path>
+                </svg>
+              </button>
+              <div class="chat-tools-menu" id="chatToolsMenu" hidden>
+                <button class="chat-tools-action" id="chatSearchOpen" type="button">查找聊天记录</button>
+                <div class="chat-tools-separator" aria-hidden="true"></div>
+                <span class="chat-tools-label">聊天内容筛选</span>
+                <div class="chat-filter-options" id="chatFilterOptions" role="group" aria-label="聊天内容筛选">
+                  <button class="chat-filter-btn is-active" type="button" data-chat-filter="all" aria-pressed="true">显示所有</button>
+                  <button class="chat-filter-btn" type="button" data-chat-filter="room" aria-pressed="false">仅查看房间号</button>
+                  <button class="chat-filter-btn" type="button" data-chat-filter="chat" aria-pressed="false">仅查看聊天</button>
+                </div>
+              </div>
               <div class="chat-reaction-picker" id="chatReactionPicker" hidden aria-label="表情包"></div>
               <span class="chat-count" id="chatCount">0 / 500</span>
             </div>
@@ -65,6 +80,45 @@
     </section>
   </main>
   <div id="siteFooterMount"></div>
+
+  <dialog class="dialog chat-search-dialog" id="chatSearchDialog" aria-labelledby="chatSearchTitle">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="chatSearchTitle">查找聊天记录</h2>
+        <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+      <form class="chat-search-form" id="chatSearchForm">
+        <label class="field">
+          <span>搜索文本</span>
+          <input id="chatSearchQuery" type="search" maxlength="100" placeholder="输入聊天内容中的关键词">
+        </label>
+        <div class="chat-search-grid">
+          <label class="field">
+            <span>开始日期</span>
+            <input id="chatSearchFrom" type="date">
+          </label>
+          <label class="field">
+            <span>结束日期</span>
+            <input id="chatSearchTo" type="date">
+          </label>
+          <label class="field">
+            <span>按用户查找</span>
+            <input id="chatSearchUser" type="search" maxlength="50" placeholder="昵称 / 用户名">
+          </label>
+          <label class="field">
+            <span>房间号卡片</span>
+            <input id="chatSearchRoom" type="search" inputmode="numeric" maxlength="5" placeholder="5 位房间号">
+          </label>
+        </div>
+        <div class="chat-search-actions">
+          <button class="btn btn-ghost" id="chatSearchReset" type="button">清空条件</button>
+          <button class="btn btn-primary" id="chatSearchSubmit" type="submit">搜索</button>
+        </div>
+      </form>
+      <p class="chat-search-status" id="chatSearchStatus" aria-live="polite"></p>
+      <div class="chat-search-results" id="chatSearchResults"></div>
+    </div>
+  </dialog>
 
   <script src="/assets/js/shell.js"></script>
   <script src="/assets/js/config.js"></script>

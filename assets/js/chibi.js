@@ -577,6 +577,9 @@
     label.dataset.userId = pet.id;
     const shadow = el('span', 'chibi-shadow');
     const name = el('span', 'chibi-name', pet.entry.user.displayName || '匿名');
+    if (FA.ui && typeof FA.ui.bindProfileHover === 'function') {
+      FA.ui.bindProfileHover(name, () => pet.entry?.user);
+    }
     label.append(shadow, name);
     room.labelsEl.appendChild(label);
     pet.label = label;
@@ -702,31 +705,6 @@
   function setupPetInteraction(room, pet) {
     const spine = pet.spine;
     if (!spine) return;
-    const clientPoint = (event) => {
-      const native = event?.nativeEvent;
-      if (native && Number.isFinite(native.clientX) && Number.isFinite(native.clientY)) {
-        return { x: native.clientX, y: native.clientY };
-      }
-      const rect = room.app?.view?.getBoundingClientRect?.();
-      const global = event?.global || { x: 0, y: 0 };
-      return {
-        x: (rect?.left || 0) + Number(global.x || 0),
-        y: (rect?.top || 0) + Number(global.y || 0),
-      };
-    };
-    spine.on('pointerover', (event) => {
-      if (isOwnPet(pet) || pet.exiting) return;
-      const point = clientPoint(event);
-      FA.ui.showProfileCard(pet.entry?.user, point.x, point.y);
-    });
-    spine.on('pointermove', (event) => {
-      if (isOwnPet(pet)) return;
-      const point = clientPoint(event);
-      FA.ui.showProfileCard(pet.entry?.user, point.x, point.y);
-    });
-    spine.on('pointerout', () => {
-      if (!isOwnPet(pet)) FA.ui.hideProfileCard();
-    });
     let drag = null;
     spine.on('pointerdown', (event) => {
       if (!isOwnPet(pet) || pet.exiting) return;

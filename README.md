@@ -11,9 +11,9 @@
 - **友情链接**：SekaiViewer、MoeSekai、Haruki工具箱、FanAiri QQ 群与春也Haruya绘制的爱莉动图下载墙；默认只显示动图首帧缩略图，不自动下载 GIF，支持单张下载和整包下载；所有站外链接跳转前会弹出提示 
 - **页脚与联系**：页脚提供 GitHub、Bilibili、邮箱与爱发电按钮，站长邮箱 `zero23_feedback@outlook.com` 
 - **插画**：用户投稿作品墙（原创 / 转载、待审核 / 已通过 / 未通过、点赞、删除）与转载作品收录；悬停作者可查看个人资料卡 
-- **讨论区**：聊天室形式，登录后即时发言，支持删除自己的消息、插入与显示表情包；在线人数只在讨论区显示；悬停作者可查看头像、昵称、@用户名与简介 
+- **讨论区**：聊天室形式，登录后即时发言，支持删除自己发送后 2 分钟内的消息、插入与显示表情包；可展开聊天工具菜单按文本 / 时间 / 用户 / 房间号搜索聊天记录，并按全部 / 房间号卡片 / 普通聊天筛选；在线人数只在讨论区显示；悬停作者可查看头像、昵称、@用户名与简介
 - **公告**：独立公告页展示站长发布的公告，支持 Markdown（标题、列表、链接、图片等）、图片上传与置顶 
-- **活动列表**：按活动时间线从上到下、由新到旧排列，左侧显示虚线时间线；读取 `res/events` 的爱莉箱活卡片，展示活动背景、标志、资料、箱曲播放和 Sekai Viewer 链接 
+- **活动列表**：按「爱莉箱活 / WorldLink 活动 / Ban主为爱莉的混活」分组，读取 `res/events`、`res/events/EXevents`、`res/events/Banevents`；卡片显示箱活 / WL / 混活徽章，距离最近的活动置顶展示并显示即将开始 / 进行中 / 已结束进度；详情展示活动背景、标志、资料、箱曲播放和 Sekai Viewer 链接
 - **四格漫画**：读取 `res/comic` 中的四格漫画 PNG / PDF，按文件名顺序展示 
 - **控制后台**：独立 `admin/` 页面，审核插画、管理聊天、管理用户、发布公告、查看访问量 / 注册请求 / 服务状态 
 - **账号系统**：注册 / 登录、邮箱验证码、忘记密码、个人设置（修改昵称 / 简介 / 邮箱 / 密码、上传头像）、二次确认密码、昵称 2–10 字、用户名仅英文数字、scrypt 加盐密码、HttpOnly 会话 Cookie、限流；修改邮箱需先验证当前邮箱，再验证新邮箱 
@@ -316,16 +316,28 @@ res/Cards/4star/新卡名/花后.png
 
 ##### C-1. 准备活动素材
 
-在 `res/events/<活动文件夹>/` 放：
+活动素材按类型放在三个目录：
 
 ```text
-res/events/新活动文件夹/
-├─ banner_event_story.png   # 必需，活动列表缩略图
-├─ bg.png                   # 可选，活动详情背景
-└─ logo.png                 # 可选，活动标题标志
+res/events/<活动文件夹>/                  # 爱莉箱活，category: box
+res/events/EXevents/<活动文件夹>/         # WorldLink 活动，category: wl
+res/events/Banevents/<活动文件夹>/        # Ban主为爱莉的混活，category: mix
 ```
 
-`banner_event_story.png` 是活动是否显示的必要条件；没有它，即使 `event-data.mjs` 中有记录，活动也不会出现在 `/activities`。
+每个活动目录至少放一张缩略图；支持以下文件名自动识别：
+
+```text
+res/events/<活动文件夹>/
+├─ banner_event_story.png             # 传统箱活缩略图
+├─ event_<eventId>_event_story_banner.png  # 新版活动缩略图
+├─ event_<eventId>_banner.png         # 新版活动大图
+├─ WLbanner.png                       # WorldLink 大图
+├─ banner.png                         # 通用大图
+├─ bg.png                             # 可选，详情背景
+└─ logo.png / event_<eventId>_logo.png  # 可选，活动标志
+```
+
+缩略图会优先使用 `banner_event_story.png`，其次使用 `event_<id>_event_story_banner.png` 等候选文件；详情背景会优先使用 `bg.png`，没有时自动使用活动大图。
 
 ##### C-2. 添加活动数据
 
@@ -333,13 +345,16 @@ res/events/新活动文件夹/
 
 ```js
 {
-  folder: '新活动文件夹',
+  folder: 'EXevents/新活动文件夹',
   eventId: 999,
-  nameZh: '中文活动名',
+  nameZh: '官方中文活动名（没有则保留日文）',
   nameEn: 'Event Name',
   nameJp: 'イベント名',
   attribute: 'Cute',
-  period: '2027/01/01 - 2027/01/08',
+  category: 'wl',
+  period: '2027/01/01 15:00 - 2027/01/08 20:59',
+  startAt: '2027-01-01T15:00:00+08:00',
+  endAt: '2027-01-08T20:59:59+08:00',
   songFile: '新箱曲.flac',
   songTitle: '新箱曲',
   summary: '活动简介',
@@ -350,17 +365,19 @@ res/events/新活动文件夹/
 
 | 字段 | 要求 |
 |---|---|
-| `folder` | 必须与 `res/events/` 下的真实目录名完全一致 |
+| `folder` | 必须与 `res/events/` 下的真实相对目录一致，例如 `EXevents/...` |
 | `eventId` | 官方活动 ID；用于倒序排列、`EVENT ID` 和 Sekai Viewer 链接 |
-| `nameZh` | 活动列表和详情显示的中文名 |
-| `nameEn` / `nameJp` | 详情中的英文 / 日文名 |
+| `nameZh` | 活动列表和详情显示名；优先官方中文名，没有官方中文名时保留日文 |
+| `nameEn` / `nameJp` | 原始英文 / 日文名，仅作为数据备份，不再直接展示日文 |
 | `attribute` | 活动属性，如 `Cute` / `Cool` / `Pure` / `Happy` / `Mysterious` |
-| `period` | 页面显示的活动日期 |
-| `songFile` | 必须与 `res/songs/` 中的文件名完全一致，包括扩展名 |
+| `category` | `box` = 爱莉箱活、`wl` = WorldLink、`mix` = Ban主为爱莉的混活 |
+| `period` | 页面显示的活动日期与时间 |
+| `startAt` / `endAt` | 国服精确开始 / 结束时间，使用带 `+08:00` 的 ISO 时间；用于置顶、徽章和进度条 |
+| `songFile` | 必须与 `res/songs/` 中的文件名完全一致；没有箱曲可省略 |
 | `songTitle` | 找不到音频时用于提示的标题 |
 | `summary` | 活动详情简介 |
 
-活动列表会按 `eventId` 从大到小排列。新增活动后，`https://sekai.best/event/{eventId}` 必须能对应正确的活动。
+活动列表会按分组展示，并在组内按 `eventId` 从大到小排列。若国服尚未公布活动时间，可把 `startAt` / `endAt` 留空，并把 `period` 写成 `国服时间待定`；该活动不会参与置顶和进度计算。
 
 ##### C-3. 验证活动
 
@@ -540,10 +557,12 @@ curl -fsS http://localhost:3000/api/events | head -c 500
 - **站长账号**：用户名 `01ersan23`，昵称 `铃一贰叁` 密码只以 scrypt 哈希保存在 `lib/admin-seed.mjs`；如需更换密码，请生成新的 salt/hash 后替换该文件 
 - **插画审核**：待审核 / 通过 / 拒绝 / 删除 
 - **聊天管理**：查看讨论区消息，删除不当内容 
-- **用户管理**：搜索昵称 / 用户名 / 邮箱；查看注册用户、邮箱与最近登录；可设为管理员 / 赞助者 / 画师、取消管理员 / 赞助者 / 画师、封禁 / 解封、删除用户 
-- **公告**：发布、置顶 / 取消置顶、删除，前台「公告」展示；被设为赞助者的用户会自动出现在公告页赞助者名单 
-- **状态监控**：今日 / 总访问量、独立访客、注册请求、注册成功 / 失败、用户数、在线人数、内容数量、近 14 日访问趋势、Node 进程与系统状态 
-- **后台接口**：`/api/admin/stats`、`/api/admin/users*`、`/api/admin/works*`、`/api/admin/chat*`、`/api/admin/announcements*`，全部需要管理员会话 
+- **用户管理**：页面顶部显示最近注册用户；搜索昵称 / 用户名 / 邮箱；查看注册用户、邮箱与最近登录；可设为管理员 / 赞助者 / 画师、取消管理员 / 赞助者 / 画师、封禁 / 解封、删除用户
+- **公告**：发布、置顶 / 取消置顶、删除，前台「公告」展示；被设为赞助者的用户会自动出现在公告页赞助者名单；支持在公告中上传并插入图片
+- **状态监控**：今日 / 总访问量、独立访客、注册请求、注册成功 / 失败、用户数、在线人数、内容数量、近 14 日访问趋势、Node 进程与系统状态；后台每 3 秒自动刷新
+- **运行日志**：查看启动信息、接口异常、后台写操作等运行日志，最新 200 条展示，持久化到 `UsrContent/runtime.log`
+- **后台接口**：`/api/admin/stats`、`/api/admin/logs`、`/api/admin/users*`、`/api/admin/works*`、`/api/admin/chat*`、`/api/admin/announcements*`，全部需要管理员会话
+- **生产安全**：`TRUST_PROXY=1` 时只信任本机 Nginx 的 `X-Real-IP`；`COOKIE_SECURE=1` 时 Session Cookie 带 `Secure`，部署说明见 `DEPLOYMENT.md`
 
 ## 主题色
 
@@ -581,7 +600,7 @@ FanAiri/
 │  ├─ js/                 boot · shell · config · api · ui · auth · cards · player · works · chat · announcements · online · support · comics · events · friends · chibi · app
 │  ├─ chibi/              爱莉 SD 模型、图集、Spine 与 CSP 兼容运行时
 │  └─ img/                icon.svg
-├─ lib/                   router · http · store · auth · email · ai · admin-seed · admin · library · airi-box-songs · flac · works · chat · announcements · metrics · support · comics · events · event-data · sekai-data · sekai-card-details · sekai-card-meta · chibi
+├─ lib/                   router · http · store · auth · email · ai · admin-seed · admin · runtime-log · library · airi-box-songs · flac · works · chat · announcements · metrics · support · comics · events · event-data · sekai-data · sekai-card-details · sekai-card-meta · chibi
 ├─ scripts/               生成爱莉动图首帧缩略图等维护脚本
 ├─ res/                   用户素材（见上方指南）
 └─ UsrContent/            运行时数据（自动生成：用户、聊天、爱莉领养、历史评论、作品、封面、会话、统计、公告）

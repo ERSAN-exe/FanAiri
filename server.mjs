@@ -94,6 +94,13 @@ import {
 } from './lib/announcements.mjs';
 import { getAdminStats, listAdminWorks } from './lib/admin.mjs';
 import {
+  flushRuntimeLogs,
+  initRuntimeLogs,
+  installConsoleCapture,
+  listRuntimeLogs,
+  recordLog,
+} from './lib/runtime-log.mjs';
+import {
   CHIBI_COSTUMES,
   adoptChibi,
   getChibi,
@@ -102,7 +109,7 @@ import {
   addChibiAffection,
   listChibisForUsers,
 } from './lib/chibi.mjs';
-import { listMessages, createMessage, deleteMessage } from './lib/chat.mjs';
+import { listMessages, createMessage, deleteMessage, searchMessages } from './lib/chat.mjs';
 import {
   listWorkComments,
   createWorkComment,
@@ -578,6 +585,22 @@ router.get('/api/chat', async (ctx) => {
   sendJson(ctx.res, 200, { messages });
 });
 
+router.get('/api/chat/search', async (ctx) => {
+  const ip = getClientIp(ctx.req);
+  enforce(`chat-search:${ip}`, 60, 60 * 1000, '搜索太频繁了，请稍后再试');
+  const params = ctx.url.searchParams;
+  const messages = await searchMessages({
+    query: params.get('q') || '',
+    user: params.get('user') || '',
+    room: params.get('room') || '',
+    from: params.get('from') || '',
+    to: params.get('to') || '',
+    viewer: ctx.user,
+    limit: 100,
+  });
+  sendJson(ctx.res, 200, { messages });
+});
+
 router.post('/api/chat', async (ctx) => {
   const user = requireUser(ctx);
   enforce(`chat:${user.id}`, 12, 60 * 1000, '发送太快了，请稍后再试');
@@ -597,6 +620,13 @@ router.delete('/api/chat/:id', async (ctx) => {
 router.get('/api/admin/stats', async (ctx) => {
   requireAdmin(ctx);
   sendJson(ctx.res, 200, await getAdminStats());
+});
+
+router.get('/api/admin/logs', async (ctx) => {
+  requireAdmin(ctx);
+  const requested = Number(ctx.url.searchParams.get('limit'));
+  const limit = Number.isFinite(requested) ? requested : 200;
+  sendJson(ctx.res, 200, { logs: listRuntimeLogs({ limit }) });
 });
 
 router.get('/api/admin/users', async (ctx) => {
@@ -841,8 +871,36 @@ async function handleRequest(req, res) {
   await matched.handler({ req, res, url, params: matched.params, token, user });
 }
 
+function shouldSkipRequestLog(pathname) {
+  return pathname === '/api/admin/logs';
+}
+
+function logRequest(req, res, startedAt) {
+  let pathname = '';
+  try {
+    pathname = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`).pathname;
+  } catch {
+    return;
+  }
+  if (!pathname.startsWith('/api/') || shouldSkipRequestLog(pathname)) return;
+  const status = Number(res.statusCode) || 500;
+  const isRead = req.method === 'GET' || req.method === 'HEAD';
+  if (isRead && status < 400) return;
+  const level = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info';
+  recordLog(
+    level,
+    `${req.method || 'GET'} ${pathname} → ${status} · ${Math.max(0, Date.now() - startedAt)}ms`,
+  );
+}
+
 const server = http.createServer((req, res) => {
-  handleRequest(req, res).catch((error) => sendError(res, error));
+  const startedAt = Date.now();
+  handleRequest(req, res)
+    .then(() => logRequest(req, res, startedAt))
+    .catch((error) => {
+      sendError(res, error);
+      logRequest(req, res, startedAt);
+    });
 });
 
 server.on('clientError', (error, socket) => {
@@ -861,7 +919,7 @@ async function shutdown(signal) {
   console.log(`\n收到 ${signal}，正在保存会话与统计数据…`);
   server.close();
   try {
-    await Promise.all([flushAuth(), flushMetrics()]);
+    await Promise.all([flushAuth(), flushMetrics(), flushRuntimeLogs()]);
   } catch (error) {
     console.error('[shutdown]', error);
   }
@@ -874,6 +932,8 @@ process.on('unhandledRejection', (reason) => console.error('[unhandled]', reason
 
 async function main() {
   await ensureDirs();
+  await initRuntimeLogs();
+  installConsoleCapture();
   await initAuth();
   await initMetrics();
   await getLibrary();

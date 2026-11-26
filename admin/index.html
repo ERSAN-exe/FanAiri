@@ -17,11 +17,24 @@
   </div>
 
   <header class="admin-header">
-    <div class="admin-brand">
-      <span class="admin-brand-mark" aria-hidden="true"><img src="/assets/img/icon.svg" alt=""></span>
-      <div class="admin-brand-text">
-        <strong>控制后台</strong>
-        <small>ADMIN CONSOLE</small>
+    <div class="admin-header-main">
+      <button
+        class="admin-nav-toggle"
+        id="adminNavToggle"
+        type="button"
+        aria-label="打开后台导航"
+        aria-controls="adminSidebar"
+        aria-expanded="false"
+        hidden
+      >
+        <span aria-hidden="true">☰</span>
+      </button>
+      <div class="admin-brand">
+        <span class="admin-brand-mark" aria-hidden="true"><img src="/assets/img/icon.svg" alt=""></span>
+        <div class="admin-brand-text">
+          <strong>控制后台</strong>
+          <small>ADMIN CONSOLE</small>
+        </div>
       </div>
     </div>
     <div class="admin-header-actions">
@@ -55,17 +68,26 @@
     </section>
 
     <section class="admin-app" id="adminApp" hidden>
-      <div class="admin-tabs-wrap">
-        <nav class="admin-tabs" id="adminTabs" aria-label="后台导航">
-          <button class="admin-tab is-active" type="button" data-view="overview">概览</button>
-          <button class="admin-tab" type="button" data-view="works">插画审核</button>
-          <button class="admin-tab" type="button" data-view="chat">聊天管理</button>
-          <button class="admin-tab" type="button" data-view="users">用户管理</button>
-          <button class="admin-tab" type="button" data-view="announcements">公告发布</button>
-          <button class="admin-tab" type="button" data-view="ai">AI 聊天审核</button>
-        </nav>
+      <div class="admin-shell" id="adminShell">
+        <aside class="admin-sidebar" id="adminSidebar" aria-label="后台导航">
+          <div class="admin-sidebar-head">
+            <span class="admin-sidebar-eyebrow">NAVIGATION</span>
+            <strong>管理导航</strong>
+          </div>
+          <nav class="admin-tabs" id="adminTabs" aria-label="后台页面">
+            <button class="admin-tab is-active" type="button" data-view="overview" aria-current="page">概览</button>
+            <button class="admin-tab" type="button" data-view="works">插画审核</button>
+            <button class="admin-tab" type="button" data-view="chat">聊天管理</button>
+            <button class="admin-tab" type="button" data-view="users">用户管理</button>
+            <button class="admin-tab" type="button" data-view="announcements">公告发布</button>
+            <button class="admin-tab" type="button" data-view="ai">AI 聊天审核</button>
+            <button class="admin-tab" type="button" data-view="logs">运行日志</button>
+          </nav>
+          <p class="admin-sidebar-foot">每 3 秒自动同步后台数据</p>
+        </aside>
+        <div class="admin-content" id="adminContent" aria-live="polite"></div>
       </div>
-      <div class="admin-content" id="adminContent" aria-live="polite"></div>
+      <div class="admin-nav-backdrop" id="adminNavBackdrop" hidden></div>
     </section>
   </main>
 

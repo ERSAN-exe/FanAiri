@@ -11,8 +11,11 @@
     chat: [],
     users: [],
     announcements: [],
+    logs: [],
+    logsLoading: false,
     worksFilter: 'pending',
     userQuery: '',
+    chatQuery: '',
     timer: null,
     aiTimer: null,
     refreshing: false,
@@ -51,6 +54,19 @@
     if (diff < 60 * 60 * 1000) return `${Math.floor(diff / 60000)} 分钟前`;
     if (diff < 24 * 60 * 60 * 1000) return `${Math.floor(diff / 3600000)} 小时前`;
     return `${Math.floor(diff / 86400000)} 天前`;
+  }
+
+  function fmtLogTime(iso) {
+    const stamp = Date.parse(iso);
+    if (!Number.isFinite(stamp)) return '—';
+    const date = new Date(stamp);
+    return `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(
+      2,
+      '0',
+    )} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(
+      2,
+      '0',
+    )}:${String(date.getSeconds()).padStart(2, '0')}`;
   }
 
   function fmtBytes(value) {
@@ -161,20 +177,48 @@
     return data;
   }
 
+  function closeAdminNav() {
+    const shell = $('#adminShell');
+    const toggle = $('#adminNavToggle');
+    const backdrop = $('#adminNavBackdrop');
+    if (shell) shell.classList.remove('is-nav-open');
+    if (toggle) {
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.setAttribute('aria-label', '打开后台导航');
+    }
+    if (backdrop) backdrop.hidden = true;
+    document.body.classList.remove('admin-nav-open');
+  }
+
+  function setAdminNavOpen(open) {
+    const shell = $('#adminShell');
+    const toggle = $('#adminNavToggle');
+    const backdrop = $('#adminNavBackdrop');
+    if (!shell || !toggle) return;
+    shell.classList.toggle('is-nav-open', open);
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    toggle.setAttribute('aria-label', open ? '关闭后台导航' : '打开后台导航');
+    if (backdrop) backdrop.hidden = !open;
+    document.body.classList.toggle('admin-nav-open', open);
+  }
+
   function showLogin(message = '') {
     state.user = null;
     if (state.aiTimer) {
       clearInterval(state.aiTimer);
       state.aiTimer = null;
     }
+    closeAdminNav();
     const loginView = $('#loginView');
     const app = $('#adminApp');
     if (loginView) loginView.hidden = false;
     if (app) app.hidden = true;
     const name = $('#adminUserName');
     const logoutBtn = $('#adminLogout');
+    const navToggle = $('#adminNavToggle');
     if (name) name.hidden = true;
     if (logoutBtn) logoutBtn.hidden = true;
+    if (navToggle) navToggle.hidden = true;
     const error = $('#loginError');
     if (error) {
       error.textContent = message;
@@ -187,24 +231,50 @@
   }
 
   function showApp() {
+    closeAdminNav();
     const loginView = $('#loginView');
     const app = $('#adminApp');
     if (loginView) loginView.hidden = true;
     if (app) app.hidden = false;
     const name = $('#adminUserName');
     const logoutBtn = $('#adminLogout');
+    const navToggle = $('#adminNavToggle');
     if (name) {
       name.hidden = false;
       name.textContent = `${state.user.displayName} · ${state.user.isOwner ? '站长' : '管理员'}`;
     }
     if (logoutBtn) logoutBtn.hidden = false;
+    if (navToggle) navToggle.hidden = false;
   }
 
   function startAutoRefresh() {
     if (state.timer) clearInterval(state.timer);
     state.timer = window.setInterval(() => {
       refreshCurrentView().catch(() => {});
-    }, 15000);
+    }, 3000);
+  }
+
+  function isEditingAdminView() {
+    const active = document.activeElement;
+    const content = $('#adminContent');
+    if (!active || !content || !content.contains(active)) return false;
+    return ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName);
+  }
+
+  async function fetchRuntimeLogs() {
+    const data = await request('/api/admin/logs?limit=200');
+    state.logs = Array.isArray(data.logs) ? data.logs : [];
+  }
+
+  async function loadLogs() {
+    state.logsLoading = true;
+    if (state.tab === 'logs') render();
+    try {
+      await fetchRuntimeLogs();
+    } finally {
+      state.logsLoading = false;
+    }
+    if (state.tab === 'logs') render();
   }
 
   async function refreshCurrentView() {
@@ -224,13 +294,22 @@
       if (state.tab === 'chat') {
         const data = await request('/api/admin/chat');
         state.chat = Array.isArray(data.messages) ? data.messages : [];
-        if (state.tab === 'chat') render();
+        if (state.tab === 'chat' && !isEditingAdminView()) render();
         return;
       }
       if (state.tab === 'users') {
-        const data = await request('/api/admin/users');
-        state.users = Array.isArray(data.users) ? data.users : [];
-        if (state.tab === 'users') render();
+        const [usersData, stats] = await Promise.all([
+          request('/api/admin/users'),
+          request('/api/admin/stats'),
+        ]);
+        state.users = Array.isArray(usersData.users) ? usersData.users : [];
+        state.stats = stats;
+        if (state.tab === 'users' && !isEditingAdminView()) render();
+        return;
+      }
+      if (state.tab === 'logs') {
+        await fetchRuntimeLogs();
+        if (state.tab === 'logs' && !isEditingAdminView()) render();
       }
     } finally {
       state.refreshing = false;
@@ -268,8 +347,8 @@
       state.user = result.user;
       form.reset();
       showApp();
-      startAutoRefresh();
       await loadAll();
+      startAutoRefresh();
       toast(`欢迎回来，${state.user.displayName}`, 'success');
     } catch (error) {
       const passwordInput = form.elements.password;
@@ -290,8 +369,11 @@
     state.stats = null;
     state.works = [];
     state.chat = [];
+    state.chatQuery = '';
     state.users = [];
     state.announcements = [];
+    state.logs = [];
+    state.logsLoading = false;
     const content = $('#adminContent');
     if (content) content.textContent = '';
     showLogin();
@@ -323,17 +405,25 @@
   }
 
   function setTab(tab) {
+    if (!tab) return;
+    closeAdminNav();
     state.tab = tab;
     $$('#adminTabs [data-view]').forEach((node) => {
-      node.classList.toggle('is-active', node.dataset.view === tab);
+      const active = node.dataset.view === tab;
+      node.classList.toggle('is-active', active);
+      if (active) node.setAttribute('aria-current', 'page');
+      else node.removeAttribute('aria-current');
     });
     render();
     if (tab === 'overview') refreshStats().catch((error) => toast(error.message, 'error'));
+    if (tab === 'logs') loadLogs().catch((error) => toast(error.message, 'error'));
   }
 
   function render() {
     const content = $('#adminContent');
     if (!content) return;
+    const previousLogScroll =
+      state.tab === 'logs' ? Number($('#adminLogList')?.scrollTop || 0) : null;
     content.textContent = '';
     if (!state.user) return;
     if (state.tab === 'overview') renderOverview(content);
@@ -342,6 +432,11 @@
     else if (state.tab === 'users') renderUsers(content);
     else if (state.tab === 'announcements') renderAnnouncements(content);
     else if (state.tab === 'ai') renderAiSettings(content);
+    else if (state.tab === 'logs') renderLogs(content);
+    if (previousLogScroll !== null) {
+      const list = $('#adminLogList');
+      if (list) list.scrollTop = previousLogScroll;
+    }
   }
 
   async function boot() {
@@ -350,8 +445,8 @@
       if (me && me.user && me.user.isAdmin) {
         state.user = me.user;
         showApp();
-        startAutoRefresh();
         await loadAll();
+        startAutoRefresh();
       } else {
         showLogin(me && me.user ? '当前账号没有管理员权限，请使用管理员账号登录' : '');
       }
@@ -448,15 +543,14 @@
     const drawWidth = width - paddingX * 2;
     const drawHeight = height - paddingTop - paddingBottom;
     const baseline = height - paddingBottom;
-    const step = days.length > 1 ? drawWidth / (days.length - 1) : 0;
+    const cellWidth = drawWidth / Math.max(1, days.length);
     const points = values.map((value, index) => [
-      days.length === 1 ? paddingX + drawWidth / 2 : paddingX + step * index,
+      paddingX + cellWidth * (index + 0.5),
       paddingTop + drawHeight * (1 - value / max),
     ]);
 
     const svg = svgNode('svg', {
       viewBox: `0 0 ${width} ${height}`,
-      preserveAspectRatio: 'none',
       role: 'img',
       'aria-label': `近 ${days.length} 日访问量折线图，最高 ${max} 次`,
     });
@@ -545,7 +639,7 @@
     root.appendChild(
       sectionHead(
         '网站概览',
-        '访问量、注册请求、内容审核与服务状态 · 每 15 秒自动刷新',
+        '访问量、注册请求、内容审核与服务状态 · 每 3 秒自动刷新',
       ),
     );
 
@@ -574,31 +668,10 @@
     }
     root.appendChild(chartPanel);
 
-    const twoCol = el('div', 'admin-two-col');
-    const usersPanel = el('section', 'admin-panel');
-    const usersHead = el('div', 'admin-panel-head');
-    usersHead.appendChild(el('h3', 'admin-panel-title', '最近注册'));
-    usersHead.appendChild(el('span', 'admin-panel-note', '按注册时间倒序'));
-    usersPanel.appendChild(usersHead);
-    const recentUsers = (stats.recent && stats.recent.users) || [];
-    if (!recentUsers.length) {
-      usersPanel.appendChild(empty('暂无注册用户'));
-    } else {
-      const list = el('div', 'admin-info-list');
-      recentUsers.forEach((user) => {
-        const row = el('div', 'admin-info-row');
-        row.appendChild(el('span', 'admin-info-label', user.displayName));
-        row.appendChild(el('span', 'admin-info-value', `${user.username} · ${fmtAgo(user.createdAt)}`));
-        list.appendChild(row);
-      });
-      usersPanel.appendChild(list);
-    }
-    twoCol.appendChild(usersPanel);
-
     const serverPanel = el('section', 'admin-panel');
     const serverHead = el('div', 'admin-panel-head');
     serverHead.appendChild(el('h3', 'admin-panel-title', '服务状态'));
-    serverHead.appendChild(el('span', 'admin-panel-note', '每 15 秒自动刷新'));
+    serverHead.appendChild(el('span', 'admin-panel-note', '每 3 秒自动刷新'));
     serverPanel.appendChild(serverHead);
     const server = stats.server || {};
     const memory = server.memory || {};
@@ -679,51 +752,7 @@
       info.appendChild(row);
     });
     serverPanel.appendChild(info);
-    twoCol.appendChild(serverPanel);
-    root.appendChild(twoCol);
-
-    const quick = el('section', 'admin-section');
-    quick.appendChild(sectionHead('待办审核', '新投稿默认进入审核队列'));
-    const pendingWorks = state.works.filter((work) => work.status === 'pending').slice(0, 3);
-    if (!pendingWorks.length) {
-      quick.appendChild(empty('当前没有待审核内容'));
-    } else {
-      const quickList = el('div', 'admin-list');
-      pendingWorks.forEach((work) => {
-        const row = el('div', 'admin-review');
-        const media = el('div', 'admin-review-media');
-        const img = el('img');
-        img.src = work.url;
-        img.alt = work.title;
-        media.appendChild(img);
-        row.appendChild(media);
-        const body = el('div', 'admin-review-body');
-        const head = el('div', 'admin-review-head');
-        head.appendChild(statusBadge(work.status));
-        head.appendChild(el('strong', 'admin-review-title', work.title));
-        body.appendChild(head);
-        body.appendChild(
-          el(
-            'div',
-            'admin-review-meta',
-            `插画 · ${work.author ? work.author.displayName : '—'} · ${fmtAgo(work.createdAt)}`,
-          ),
-        );
-        const actions = el('div', 'admin-review-actions');
-        actions.appendChild(
-          button('通过', 'admin-btn approve small', () => changeWorkStatus(work.id, 'approved')),
-        );
-        actions.appendChild(
-          button('拒绝', 'admin-btn danger small', () => changeWorkStatus(work.id, 'rejected')),
-        );
-        actions.appendChild(button('查看', 'admin-btn ghost small', () => openWorkDetail(work)));
-        body.appendChild(actions);
-        row.appendChild(body);
-        quickList.appendChild(row);
-      });
-      quick.appendChild(quickList);
-    }
-    root.appendChild(quick);
+    root.appendChild(serverPanel);
   }
 
   function makeFilterBar(current, onChange) {
@@ -862,43 +891,79 @@
     }
   }
 
+  function chatMatchesQuery(message, query) {
+    if (!query) return true;
+    const author = message.author || {};
+    return [message.body, author.displayName, author.username, author.id, message.id]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(query);
+  }
+
   function renderChat(root) {
     root.appendChild(
       sectionHead('聊天管理', '讨论区消息会即时公开；发现不当内容可以在这里删除'),
     );
-    const list = state.chat.slice().reverse();
+    const allMessages = state.chat.slice().reverse();
     const toolbar = el('div', 'admin-toolbar');
-    toolbar.appendChild(el('span', 'admin-count', `${list.length} 条消息`));
+    const search = el('label', 'admin-search');
+    const searchInput = el('input', 'admin-input');
+    searchInput.type = 'search';
+    searchInput.placeholder = '搜索消息内容 / 用户';
+    searchInput.setAttribute('aria-label', '搜索聊天消息');
+    searchInput.value = state.chatQuery;
+    search.appendChild(searchInput);
+    toolbar.appendChild(search);
+    const count = el('span', 'admin-count', `${allMessages.length} 条消息`);
+    toolbar.appendChild(count);
     root.appendChild(toolbar);
 
-    if (!list.length) {
+    if (!allMessages.length) {
       root.appendChild(empty('讨论区还没有聊天消息'));
       return;
     }
 
     const wrapper = el('div', 'admin-list');
-    list.forEach((message) => {
-      const row = el('div', 'admin-review');
-      const body = el('div', 'admin-review-body');
-      const head = el('div', 'admin-review-head');
-      head.appendChild(el('span', 'admin-badge', '聊天'));
-      head.appendChild(
-        el('strong', 'admin-review-title', message.author ? message.author.displayName : '—'),
-      );
-      body.appendChild(head);
-      body.appendChild(
-        el('div', 'admin-review-meta', `${fmtAgo(message.createdAt)} · ${fmtDate(message.createdAt)}`),
-      );
-      body.appendChild(el('p', 'admin-chat-text', message.body));
-      const actions = el('div', 'admin-review-actions');
-      actions.appendChild(
-        button('删除', 'admin-btn danger small', () => removeChatMessage(message)),
-      );
-      body.appendChild(actions);
-      row.appendChild(body);
-      wrapper.appendChild(row);
+    const filterEmpty = empty('没有找到匹配的聊天消息');
+    filterEmpty.hidden = true;
+    root.append(wrapper, filterEmpty);
+
+    const applyFilter = () => {
+      const query = state.chatQuery.trim().toLowerCase();
+      const list = allMessages.filter((message) => chatMatchesQuery(message, query));
+      wrapper.textContent = '';
+      list.forEach((message) => {
+        const row = el('div', 'admin-review');
+        const body = el('div', 'admin-review-body');
+        const head = el('div', 'admin-review-head');
+        head.appendChild(el('span', 'admin-badge', '聊天'));
+        head.appendChild(
+          el('strong', 'admin-review-title', message.author ? message.author.displayName : '—'),
+        );
+        body.appendChild(head);
+        body.appendChild(
+          el('div', 'admin-review-meta', `${fmtAgo(message.createdAt)} · ${fmtDate(message.createdAt)}`),
+        );
+        body.appendChild(el('p', 'admin-chat-text', message.body));
+        const actions = el('div', 'admin-review-actions');
+        actions.appendChild(
+          button('删除', 'admin-btn danger small', () => removeChatMessage(message)),
+        );
+        body.appendChild(actions);
+        row.appendChild(body);
+        wrapper.appendChild(row);
+      });
+      filterEmpty.hidden = list.length > 0;
+      count.textContent = query
+        ? `${list.length} / ${allMessages.length} 条消息`
+        : `${allMessages.length} 条消息`;
+    };
+    searchInput.addEventListener('input', () => {
+      state.chatQuery = searchInput.value;
+      applyFilter();
     });
-    root.appendChild(wrapper);
+    applyFilter();
   }
 
   function openDetail(title, content) {
@@ -1149,7 +1214,7 @@
     const head = el('div', 'admin-ai-audit-head');
     const title = el('div');
     title.appendChild(el('h3', 'admin-panel-title', 'AI 工作状态'));
-    title.appendChild(el('p', 'admin-hint', '这里会记录最近审核的是哪类内容、文本摘要、通过 / 拦截结果和接口异常，便于确认 AI 是否正常工作；页面每 10 秒自动刷新状态'));
+    title.appendChild(el('p', 'admin-hint', '这里会记录最近审核的是哪类内容、文本摘要、通过 / 拦截结果和接口异常，便于确认 AI 是否正常工作；页面每 3 秒自动刷新状态'));
     head.appendChild(title);
     const actions = el('div', 'admin-ai-actions');
     actions.appendChild(button('刷新状态', 'admin-btn small', () => render()));
@@ -1283,12 +1348,15 @@
       model.placeholder = 'deepseek-flash';
       modelField.appendChild(model);
 
-      const enabledLabel = el('label', 'admin-field admin-checkbox-field');
+      const enabledLabel = el('label', 'admin-switch-field');
       const enabled = el('input');
       enabled.type = 'checkbox';
       enabled.name = 'enabled';
       enabled.checked = Boolean(config.enabled);
-      enabledLabel.append(enabled, el('span', '', '启用 AI 内容审核'));
+      const switchCopy = el('span', 'admin-switch-copy');
+      switchCopy.appendChild(el('strong', '', '启用 AI 内容审核'));
+      switchCopy.appendChild(el('small', '', '关闭后所有文本会直接发布，不再调用 AI 接口'));
+      enabledLabel.append(enabled, el('span', 'admin-switch-track'), switchCopy);
 
       const hint = el(
         'p',
@@ -1341,7 +1409,7 @@
         } catch {
 
         }
-      }, 10000);
+      }, 3000);
     } catch (error) {
       if (state.tab === 'ai') {
         loading.textContent = error.message || '读取 AI 配置失败';
@@ -1349,10 +1417,46 @@
     }
   }
 
+  function renderRecentUsersPanel() {
+    const statsRecent =
+      state.stats && state.stats.recent && Array.isArray(state.stats.recent.users)
+        ? state.stats.recent.users
+        : [];
+    const recent = (statsRecent.length ? statsRecent : state.users).slice(0, 5);
+    if (!recent.length) return null;
+
+    const panel = el('section', 'admin-panel admin-recent-users');
+    const head = el('div', 'admin-panel-head');
+    head.appendChild(el('h3', 'admin-panel-title', '最近注册'));
+    head.appendChild(el('span', 'admin-panel-note', '按注册时间倒序 · 每 3 秒同步'));
+    panel.appendChild(head);
+
+    const list = el('div', 'admin-info-list');
+    recent.forEach((user) => {
+      const row = el('div', 'admin-info-row');
+      const label = el('span', 'admin-info-label');
+      label.appendChild(el('strong', '', user.displayName || '未命名用户'));
+      if (user.isOwner) {
+        label.appendChild(el('span', 'admin-badge official', '站长'));
+      } else if (user.role === 'admin') {
+        label.appendChild(el('span', 'admin-badge admin', '管理员'));
+      }
+      row.appendChild(label);
+      row.appendChild(
+        el('span', 'admin-info-value', `@${user.username || '—'} · ${fmtAgo(user.createdAt)}`),
+      );
+      list.appendChild(row);
+    });
+    panel.appendChild(list);
+    return panel;
+  }
+
   function renderUsers(root) {
     root.appendChild(
       sectionHead('用户管理', '管理注册用户：可设为管理员、赞助者、画师、封禁 / 解封或删除账号'),
     );
+    const recentPanel = renderRecentUsersPanel();
+    if (recentPanel) root.appendChild(recentPanel);
     const toolbar = el('div', 'admin-toolbar');
     const search = el('label', 'admin-search');
     const searchInput = el('input', 'admin-input');
@@ -1393,6 +1497,54 @@
     applyFilter();
   }
 
+  const LOG_LEVEL_LABELS = {
+    info: '信息',
+    warn: '警告',
+    error: '错误',
+    debug: '调试',
+  };
+
+  function renderLogs(root) {
+    const actions = el('div', 'admin-btn-row');
+    actions.appendChild(
+      button('刷新日志', 'admin-btn ghost small', () => {
+        loadLogs().catch((error) => toast(error.message || '读取日志失败', 'error'));
+      }),
+    );
+    root.appendChild(
+      sectionHead('运行日志', '查看网站运行、接口异常和后台操作日志 · 每 3 秒自动刷新', actions),
+    );
+
+    const logs = Array.isArray(state.logs) ? state.logs : [];
+    if (!logs.length) {
+      root.appendChild(empty(state.logsLoading ? '正在读取运行日志…' : '暂无运行日志'));
+      return;
+    }
+
+    const panel = el('section', 'admin-panel admin-log-panel');
+    const toolbar = el('div', 'admin-log-toolbar');
+    toolbar.appendChild(
+      el('span', 'admin-log-count', `最近 ${logs.length} 条 · 最新在前${state.logsLoading ? ' · 同步中…' : ''}`),
+    );
+    toolbar.appendChild(el('span', 'admin-log-count', '记录保存在 UsrContent/runtime.log'));
+    panel.appendChild(toolbar);
+
+    const list = el('div', 'admin-log-list');
+    list.id = 'adminLogList';
+    logs.forEach((log) => {
+      const level = Object.prototype.hasOwnProperty.call(LOG_LEVEL_LABELS, log.level)
+        ? log.level
+        : 'info';
+      const row = el('div', 'admin-log-row');
+      row.appendChild(el('time', 'admin-log-time', fmtLogTime(log.at)));
+      row.appendChild(el('span', `admin-log-level ${level}`, LOG_LEVEL_LABELS[level]));
+      row.appendChild(el('span', 'admin-log-message', String(log.message || '（空）')));
+      list.appendChild(row);
+    });
+    panel.appendChild(list);
+    root.appendChild(panel);
+  }
+
   function renderAnnouncements(root) {
     root.appendChild(sectionHead('公告管理', '公告会显示在前台「公告」区域，可置顶'));
     const layout = el('div', 'admin-two-col');
@@ -1421,12 +1573,19 @@
     bodyField.appendChild(bodyInput);
     form.appendChild(bodyField);
 
-    const imageField = el('label', 'admin-field');
+    const imageField = el('div', 'admin-field');
     imageField.appendChild(el('span', '', '插入图片（可选）'));
-    const imageInput = el('input', 'admin-input');
+    const imageInput = el('input');
     imageInput.type = 'file';
     imageInput.accept = 'image/png,image/jpeg,image/webp,image/gif';
-    imageField.appendChild(imageInput);
+    imageInput.hidden = true;
+    const uploadRow = el('div', 'admin-upload-row');
+    const imagePick = button('＋ 上传图片', 'admin-btn soft small', () => {
+      if (!imageInput.disabled) imageInput.click();
+    });
+    const imageName = el('span', 'admin-file-name', 'PNG / JPEG / WebP / GIF，最大 8 MB');
+    uploadRow.append(imagePick, imageName, imageInput);
+    imageField.appendChild(uploadRow);
     imageField.appendChild(el('small', 'admin-form-note', '图片会保存到 UsrContent/announcements/img，并插入 Markdown 图片语法'));
     form.appendChild(imageField);
 
@@ -1436,9 +1595,20 @@
       if (!/^image\/(png|jpeg|webp|gif)$/i.test(file.type)) {
         toast('仅支持 PNG / JPEG / WebP / GIF 图片', 'error');
         imageInput.value = '';
+        imageName.textContent = 'PNG / JPEG / WebP / GIF，最大 8 MB';
+        return;
+      }
+      if (file.size > 8 * 1024 * 1024) {
+        toast('图片不能超过 8 MB', 'error');
+        imageInput.value = '';
+        imageName.textContent = '图片超过 8 MB，请压缩后再上传';
         return;
       }
       imageInput.disabled = true;
+      imagePick.disabled = true;
+      imagePick.textContent = '上传中…';
+      imageName.textContent = `${file.name} · 上传中…`;
+      imageName.title = file.name;
       try {
         const dataUrl = await new Promise((resolve, reject) => {
           const reader = new FileReader();
@@ -1455,11 +1625,15 @@
         const end = bodyInput.selectionEnd ?? start;
         bodyInput.setRangeText(snippet, start, end, 'end');
         bodyInput.focus();
+        imageName.textContent = `已插入：${file.name}`;
         toast('图片已插入公告内容', 'success');
       } catch (error) {
+        imageName.textContent = '上传失败，请重试';
         toast(error.message || '图片上传失败', 'error');
       } finally {
         imageInput.disabled = false;
+        imagePick.disabled = false;
+        imagePick.textContent = '＋ 上传图片';
         imageInput.value = '';
       }
     });
@@ -1572,6 +1746,21 @@
     if (dialog && event.target === dialog) dialog.close();
   });
 
+  const navToggle = $('#adminNavToggle');
+  if (navToggle) {
+    navToggle.addEventListener('click', () => {
+      setAdminNavOpen(navToggle.getAttribute('aria-expanded') !== 'true');
+    });
+  }
+  const navBackdrop = $('#adminNavBackdrop');
+  if (navBackdrop) navBackdrop.addEventListener('click', closeAdminNav);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeAdminNav();
+  });
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 760) closeAdminNav();
+  });
+
   const loginForm = $('#loginForm');
   if (loginForm) loginForm.addEventListener('submit', login);
   const logoutBtn = $('#adminLogout');
@@ -1582,6 +1771,11 @@
       const target = event.target.closest('[data-view]');
       if (target) setTab(target.dataset.view);
     });
+  }
+
+  const siteLink = $('.admin-site-link');
+  if (siteLink && /(^|\.)fanairi\.top$/i.test(window.location.hostname)) {
+    siteLink.href = 'https://fanairi.top/';
   }
 
   boot();
