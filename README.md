@@ -259,6 +259,7 @@ res/Cards/4star/新卡名/花后.png
 
 - `lib/sekai-data.mjs` 的 `SEKAI_CARD_IDS`：日文卡名 → 官方卡牌 ID
 - `lib/sekai-card-details.mjs`：卡牌 ID → 属性、上线时间、活动 ID、活动名、技能
+- `lib/sekai-card-cn.mjs`：卡牌 ID → 国服官方中文卡名、技能名、满级技能描述、活动中文名；国服未上线的卡牌回退到现有日文资料
 - `lib/sekai-card-meta.mjs`：卡牌 ID → 卡牌类型、是否带发型
 
 新增卡牌时，优先让 `res/Cards/.../卡名` 或图片基名与 `SEKAI_CARD_IDS` 中的日文卡名完全一致。若新卡尚未收录，需要补：
@@ -600,7 +601,7 @@ FanAiri/
 │  ├─ js/                 boot · shell · config · api · ui · auth · cards · player · works · chat · announcements · online · support · comics · events · friends · chibi · app
 │  ├─ chibi/              爱莉 SD 模型、图集、Spine 与 CSP 兼容运行时
 │  └─ img/                icon.svg
-├─ lib/                   router · http · store · auth · email · ai · admin-seed · admin · runtime-log · library · airi-box-songs · flac · works · chat · announcements · metrics · support · comics · events · event-data · sekai-data · sekai-card-details · sekai-card-meta · chibi
+├─ lib/                   router · http · store · auth · email · ai · admin-seed · admin · runtime-log · library · airi-box-songs · flac · works · chat · announcements · metrics · support · comics · events · event-data · sekai-data · sekai-card-details · sekai-card-cn · sekai-card-meta · chibi
 ├─ scripts/               生成爱莉动图首帧缩略图等维护脚本
 ├─ res/                   用户素材（见上方指南）
 └─ UsrContent/            运行时数据（自动生成：用户、聊天、爱莉领养、历史评论、作品、封面、会话、统计、公告）

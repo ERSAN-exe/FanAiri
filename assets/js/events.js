@@ -26,6 +26,13 @@
     const title = $('#eventSongTitle');
     const artist = $('#eventSongArtist');
     const play = $('#eventPlay');
+    const songCard = $('#eventSongCard');
+    const hasBoxSong = event.category === 'box';
+    if (songCard) songCard.hidden = !hasBoxSong;
+    if (!hasBoxSong) {
+      if (play) play.disabled = true;
+      return;
+    }
     if (title) title.textContent = event.song ? event.song.title : '暂无箱曲音频';
     if (artist) {
       artist.textContent = event.song
@@ -144,13 +151,16 @@
     const meta = $('#eventMeta');
     if (!meta) return;
     meta.textContent = '';
-    [
+    const rows = [
       ['活动日期', event.period],
       ['活动类别', CATEGORY_LABELS[event.category] || '活动'],
       ['活动属性', event.attribute],
-      ['箱曲', event.song ? event.song.title : '暂无'],
-      ['Sekai Viewer', `Event ${event.id}`],
-    ].forEach(([label, value]) => {
+    ];
+    if (event.category === 'box') {
+      rows.push(['箱曲', event.song ? event.song.title : '暂无']);
+    }
+    rows.push(['Sekai Viewer', `Event ${event.id}`]);
+    rows.forEach(([label, value]) => {
       const row = el('div', 'event-meta-row');
       row.appendChild(el('dt', '', label));
       row.appendChild(el('dd', '', String(value)));
@@ -211,7 +221,11 @@
     copy.appendChild(makeBadges(event));
     copy.appendChild(el('strong', '', event.name));
     copy.appendChild(el('small', '', event.period));
-    copy.appendChild(el('span', 'event-card-song', event.song ? `箱曲：${event.song.title}` : '箱曲准备中'));
+    if (event.category === 'box') {
+      copy.appendChild(
+        el('span', 'event-card-song', event.song ? `箱曲：${event.song.title}` : '箱曲准备中'),
+      );
+    }
     card.append(image, copy);
     card.addEventListener('click', () => openEvent(event));
     item.appendChild(card);

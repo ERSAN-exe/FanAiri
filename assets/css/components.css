@@ -1438,6 +1438,9 @@
   max-height: min(58vh, 620px);
   padding: 24px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   background:
     radial-gradient(520px 220px at 10% 0%, rgba(255, 170, 204, 0.12), transparent 70%),
     rgba(255, 255, 255, 0.45);
@@ -2658,6 +2661,7 @@
 }
 
 .event-featured-item .event-card {
+  width: 100%;
   border-color: rgba(255, 111, 168, 0.35);
   box-shadow: var(--shadow-sm);
 }

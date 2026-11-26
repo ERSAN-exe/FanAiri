@@ -534,6 +534,26 @@
     const { signal } = state.abortController;
     form?.addEventListener('submit', submitMessage);
 
+    const chatShell = document.querySelector('.chat-shell');
+    chatShell?.addEventListener(
+      'wheel',
+      (event) => {
+        const list = $('#chatMessages');
+        if (!list || event.target.closest('.chat-messages')) return;
+        if (list.scrollHeight <= list.clientHeight) return;
+        const step =
+          event.deltaMode === 1
+            ? 16
+            : event.deltaMode === 2
+              ? list.clientHeight
+              : event.deltaY;
+        const before = list.scrollTop;
+        list.scrollTop += step;
+        if (list.scrollTop !== before) event.preventDefault();
+      },
+      { signal, passive: false },
+    );
+
     input?.addEventListener('input', () => {
       if (counter) counter.textContent = `${input.value.length} / 500`;
       input.style.height = '';

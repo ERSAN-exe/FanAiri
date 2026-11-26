@@ -327,9 +327,7 @@
     if (title) title.textContent = card.title;
     const subtitle = $('#cardDialogSubtitle');
     if (subtitle) {
-      subtitle.textContent = hasBothSides(card)
-        ? `${card.title} · ${side === 'trained' ? '特训后' : '特训前'}`
-        : card.title;
+      subtitle.textContent = card.title;
     }
 
     const dialogStarsSide = Number(card.rarity) < 3 ? 'untrained' : side;
