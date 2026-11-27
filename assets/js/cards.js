@@ -104,6 +104,16 @@
     return image;
   }
 
+  /** 列表只加载缩略图；缩略图缺失或加载失败时才回退原图 */
+  function setCardThumb(image, thumb, full, alt) {
+    const fallback = full || placeholder('card', alt);
+    image.alt = alt;
+    image.addEventListener('error', () => {
+      if (image.getAttribute('src') !== fallback) image.src = fallback;
+    });
+    image.src = thumb || fallback;
+  }
+
   function fillStars(container, card, side, className) {
     if (!container) return;
     container.textContent = '';
@@ -201,18 +211,27 @@
     media.type = 'button';
     media.setAttribute('aria-label', `查看卡面：${card.title}`);
 
-    const primarySrc = both ? card.untrained : card.untrained || card.trained;
+    const primaryFull = card.untrained || card.trained;
+    const primaryThumb = both ? card.untrainedThumb : card.untrainedThumb || card.trainedThumb;
     const imagePrimary = el('img', both ? 'side-untrained' : '');
-    imagePrimary.src = primarySrc || placeholder('card', card.title);
-    imagePrimary.alt = both ? `${card.title} 特训前` : card.title;
+    setCardThumb(
+      imagePrimary,
+      primaryThumb,
+      primaryFull,
+      both ? `${card.title} 特训前` : card.title,
+    );
     imagePrimary.loading = 'lazy';
     imagePrimary.decoding = 'async';
     media.appendChild(imagePrimary);
 
     if (both) {
       const imageTrained = el('img', 'side-trained');
-      imageTrained.src = card.trained;
-      imageTrained.alt = `${card.title} 特训后`;
+      setCardThumb(
+        imageTrained,
+        card.trainedThumb || card.trained,
+        card.trained,
+        `${card.title} 特训后`,
+      );
       imageTrained.loading = 'lazy';
       imageTrained.decoding = 'async';
       media.appendChild(imageTrained);

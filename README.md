@@ -67,13 +67,18 @@ EMAIL_DEV_MODE=1 npm start
 | `ADMIN_USER` | 空 | 可选：额外指定一个管理员用户名；站长账号已由种子数据内置 |
 | `SMTP_HOST` | 空 | SMTP 服务器地址；配置后发送注册 / 重置验证码 |
 | `SMTP_PORT` | `465` / `587` | SMTP 端口，配合 `SMTP_SECURE` 决定默认值 |
-| `SMTP_SECURE` | 空 | 设为 `1` 使用 SSL（常见于 465），否则尝试 STARTTLS（常见于 587） |
+| `SMTP_SECURE` | 空 | 设为 `1` 使用 SSL；587 端口默认改用 STARTTLS，如需 587 隐式 TLS 请设置 `SMTP_TLS_MODE=ssl` |
+| `SMTP_TLS_MODE` | 按端口 | `ssl` 或 `starttls`，用于覆盖端口推断 |
+| `SMTP_AUTH_METHOD` | 自动 | `login` 或 `plain`，默认根据服务器能力自动选择 |
+| `SMTP_TIMEOUT_MS` | `20000` | SMTP 连接与响应超时 |
+| `SMTP_DEBUG` | 空 | 设为 `1` 在服务端日志输出 SMTP 连接与认证过程 |
+| `SMTP_ALLOW_INSECURE` | 空 | 设为 `1` 才允许在未启用 STARTTLS 的连接上发送账号密码，不建议生产使用 |
 | `SMTP_USER` | 空 | SMTP 登录用户名 |
 | `SMTP_PASS` | 空 | SMTP 登录密码或授权码 |
 | `SMTP_FROM` | `SMTP_USER` | 发件人，例如 `FanAiri <no-reply@example.com>` |
 | `SMTP_HELO` | `localhost` | SMTP EHLO 名称 |
 | `EMAIL_CODE_SECRET` | 内置本地值 | 验证码哈希密钥，公开部署时请改为随机长字符串 |
-| `EMAIL_DEV_MODE` | 空 | 本地测试设为 `1`：不发送邮件，验证码写入服务端日志并返回前端自动填入 |
+| `EMAIL_DEV_MODE` | 空 | 本地测试设为 `1`：不发送邮件，验证码写入服务端日志并返回前端自动填入；`NODE_ENV=production` 时自动忽略 |
 
 ## 素材放置指南
 
@@ -108,6 +113,7 @@ res/
 - 也可用后缀区分，例如 `airi_001_untrained.png` 与 `airi_001_trained.png`、`airi_001_u.jpg` 与 `airi_001_t.png`，会自动去掉 `_untrained` / `_trained` / `_u` / `_t` / `特训前` / `特训后` / `未觉醒` / `觉醒` / `花前` / `花后` 等后缀 
 - 稀有度会尝试从目录名或文件名识别，例如 `4star`、`★4`、`rarity_4`、`r4`；生日卡、1★ / 2★ 等没有前后篇的图片会作为单张卡面独立展示 
 - 卡面页默认按稀有度分组；特训前使用 `res/pictures/花前星星.png`，特训后使用 `res/pictures/花后星星.png`，生日卡使用 `res/pictures/生日卡标识.png` 
+- 卡面列表只加载 `res/Cards/.thumbs/` 下预生成的 WebP 缩略图，点击卡面打开详情后才加载完整卡面；新增或替换卡面图片后运行 `python3 scripts/generate-card-thumbs.py` 生成缩略图，缺失时会自动回退原图
 - 可选 `res/Cards/meta.json` 覆盖标题与稀有度：
 
 ```json
@@ -513,7 +519,7 @@ curl -fsS http://localhost:3000/api/events | head -c 500
 ### 站点图片与视频
 
 - `res/pictures`：存放站点图标、logo、装饰图片等品牌资源 
-- `res/items/reactions`：聊天室表情包图片；文件名保持 `reaction00001.PNG` – `reaction00013.PNG` 即可自动显示
+- `res/items/reactions`：聊天室表情包图片；文件名保持 `reaction00001.png` – `reaction00013.png` 即可自动显示；Linux 服务器区分大小写，扩展名需与实际文件一致
 - `res/items/airimojis`：友情链接页可下载的爱莉动图；服务端会自动列出所有 GIF
 - `res/items/airimojis/thumbs`：动图首帧 WebP 缩略图，友情链接页默认只加载这里，不自动下载 GIF；新增 GIF 后运行 `python3 scripts/generate-airimojis-thumbs.py` 生成缩略图
 - `res/items/爱莉表情包.zip`：友情链接页「下载压缩包」按钮指向的整包文件

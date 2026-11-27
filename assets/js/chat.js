@@ -20,7 +20,7 @@
   let REACTION_IDS = [];
   const REACTION_PATTERN = /\[\[reaction(\d{5})\]\]/g;
   const REACTION_ONLY_PATTERN = /^(?:\s*\[\[reaction\d{5}\]\]\s*)+$/;
-  const reactionUrl = (id) => `/res/items/reactions/reaction${String(id).padStart(5, '0')}.PNG`;
+  const reactionUrl = (id) => `/res/items/reactions/reaction${String(id).padStart(5, '0')}.png`;
   const SEND_COOLDOWN_MS = 5000;
   const DELETE_WINDOW_MS = 2 * 60 * 1000;
   const CONTENT_FILTERS = new Set(['all', 'room', 'chat']);

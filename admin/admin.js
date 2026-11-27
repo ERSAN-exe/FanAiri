@@ -42,7 +42,7 @@
 
   let REACTION_IDS = [];
   let reactionLoadPromise = null;
-  const reactionUrl = (id) => `/res/items/reactions/reaction${String(id).padStart(5, '0')}.PNG`;
+  const reactionUrl = (id) => `/res/items/reactions/reaction${String(id).padStart(5, '0')}.png`;
   const reactionToken = (id) => `[[reaction${String(id).padStart(5, '0')}]]`;
 
   function loadReactionIds() {

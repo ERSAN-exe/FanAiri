@@ -365,7 +365,14 @@ sudo -u fanairi bash -lc 'cd /opt/fanairi && npm run check'
 
 `res/` 不在 Git 中，但包含卡面、歌曲、插画、视频、表情等素材，约 1.6GB
 
-在**本地**执行：
+同步前先在本地生成卡面列表缩略图（需要 Pillow，脚本会把 WebP 写入 `res/Cards/.thumbs/`）：
+
+```bash
+cd /Users/01ersan23/FanAiri
+python3 scripts/generate-card-thumbs.py
+```
+
+然后在**本地**同步整个 `res/`；`.thumbs` 是隐藏目录，rsync 会一并上传：
 
 ```bash
 rsync -av --partial --info=progress2 \
@@ -475,7 +482,7 @@ openssl rand -hex 32
 EMAIL_DEV_MODE=1
 ```
 
-正式环境必须移除 `EMAIL_DEV_MODE`否则验证码不会真正发送，只会出现在日志并返回给前端
+正式环境会自动忽略 `EMAIL_DEV_MODE=1`，但建议仍然从环境文件中移除，避免在其他启动方式下误用开发模式
 
 设置权限：
 
@@ -494,6 +501,32 @@ sudo chmod 600 /etc/fanairi.env
 - 不建议使用中文显示名；如遇发件人解析异常，改成纯邮箱地址
 - `SMTP_HELO` 建议使用服务器 FQDN，例如 `fanairi.top`
 - `EMAIL_CODE_SECRET` 与 SMTP 密码不同，使用独立随机值
+
+端口规则：
+
+- `465`：默认隐式 TLS（`SMTP_SECURE=1`）；
+- `587`：默认 STARTTLS，即使误写了 `SMTP_SECURE=1` 也会按 STARTTLS 连接；
+- 如果 587 服务商确实使用隐式 TLS，设置 `SMTP_TLS_MODE=ssl`；
+- 如果使用 25 / 自定义端口，可用 `SMTP_TLS_MODE=starttls` 或 `SMTP_TLS_MODE=ssl` 强制模式。
+
+排查邮件发送失败：
+
+```bash
+# 查看实际 SMTP 错误（不会输出密码）
+sudo systemctl edit fanairi
+# 临时加入：Environment=SMTP_DEBUG=1
+sudo systemctl daemon-reload
+sudo systemctl restart fanairi
+sudo journalctl -u fanairi -n 100 --no-pager
+```
+
+也可以先确认服务器能否连通 SMTP 端口：
+
+```bash
+timeout 10 openssl s_client -connect smtp.163.com:465 -servername smtp.163.com </dev/null
+```
+
+如果连接超时，通常是服务器或云厂商拦截了出站 SMTP 端口；需要放行 465/587，或改用服务商允许的邮件 API / SMTP 中继。`NODE_ENV=production` 时 `EMAIL_DEV_MODE=1` 会被忽略，避免生产环境误以为已发送邮件。
 
 ### 6.2 关于 163 个人邮箱的 DNS
 

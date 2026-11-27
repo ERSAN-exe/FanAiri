@@ -629,7 +629,7 @@
       state.miniDismissed = false;
     }
     const cover =
-      (library && library.hero) ||
+      (library && (library.heroThumb || library.hero)) ||
       (library && library.items && library.items[0] && library.items[0].url) ||
       null;
     state.defaultCover = cover;

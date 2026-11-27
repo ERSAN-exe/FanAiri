@@ -4,7 +4,7 @@
   let IDS = [];
   const PATTERN = /\[\[reaction(\d{5})\]\]/g;
   const TOKEN = (id) => `[[reaction${String(id).padStart(5, '0')}]]`;
-  const URL = (id) => `/res/items/reactions/reaction${String(id).padStart(5, '0')}.PNG`;
+  const URL = (id) => `/res/items/reactions/reaction${String(id).padStart(5, '0')}.png`;
   let loadPromise = null;
 
   function normalizeIds(value) {
@@ -127,6 +127,25 @@
     });
   }
 
+  /** 根据按钮位置把选择器限制在可视区域内，避免被弹窗裁切 */
+  function positionPicker(picker, button) {
+    if (!picker || picker.hidden) return;
+    const rect = button.getBoundingClientRect();
+    const width = picker.offsetWidth;
+    const height = picker.offsetHeight;
+    const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+    const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
+    const margin = 12;
+    const gap = 8;
+    let left = rect.left + rect.width / 2 - width / 2;
+    left = Math.min(Math.max(margin, left), viewportWidth - width - margin);
+    let top = rect.top - height - gap;
+    if (top < margin) top = rect.bottom + gap;
+    top = Math.max(margin, Math.min(top, viewportHeight - height - margin));
+    picker.style.left = `${Math.round(left)}px`;
+    picker.style.top = `${Math.round(top)}px`;
+  }
+
   /** 绑定按钮、选择器和输入框，返回用于页面重绘时清理的函数 */
   function createPicker({ button, picker, input }) {
     if (!button || !picker || !input) return () => {};
@@ -148,6 +167,7 @@
       picker.hidden = true;
       button.setAttribute('aria-expanded', 'false');
     };
+    const reposition = () => positionPicker(picker, button);
     button.setAttribute('aria-expanded', 'false');
     button.addEventListener(
       'click',
@@ -157,10 +177,16 @@
         const open = picker.hidden;
         picker.hidden = !open;
         button.setAttribute('aria-expanded', String(open));
-        if (open) input.focus();
+        if (open) {
+          input.focus();
+          reposition();
+          window.requestAnimationFrame(reposition);
+        }
       },
       { signal },
     );
+    window.addEventListener('resize', reposition, { signal });
+    window.addEventListener('scroll', reposition, { signal, capture: true, passive: true });
     picker.addEventListener(
       'wheel',
       (event) => {
