@@ -9,6 +9,7 @@ import {
   ILLUS_DIR,
   COVERS_DIR,
   AVATARS_DIR,
+  POST_IMG_DIR,
   IMAGE_EXT,
   AUDIO_EXT,
   VIDEO_EXT,
@@ -76,6 +77,9 @@ import {
   toggleWorkLike,
   setWorkStatus,
 } from './lib/works.mjs';
+import { listReactionIds } from './lib/reactions.mjs';
+import { getNotifications } from './lib/notifications.mjs';
+import { getContentUpdates } from './lib/updates.mjs';
 import {
   initMetrics,
   flushMetrics,
@@ -119,6 +123,23 @@ import {
   deleteWorkComment,
   removeWorkComments,
 } from './lib/work-comments.mjs';
+import {
+  listPosts,
+  getPost,
+  getPostView,
+  createPost,
+  deletePost,
+  togglePostLike,
+  savePostImage,
+  listAdminPostImages,
+  setPostImageStatus,
+  listAdminPosts,
+} from './lib/posts.mjs';
+import {
+  listPostComments,
+  createPostComment,
+  deletePostComment,
+} from './lib/post-comments.mjs';
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -480,6 +501,20 @@ router.get('/api/library', async (ctx) => {
   sendJson(ctx.res, 200, library);
 });
 
+router.get('/api/reactions', async (ctx) => {
+  const ids = await listReactionIds();
+  sendJson(ctx.res, 200, { ids, count: ids.length });
+});
+
+router.get('/api/updates', async (ctx) => {
+  sendJson(ctx.res, 200, { updates: await getContentUpdates() });
+});
+
+router.get('/api/notifications', async (ctx) => {
+  const user = requireUser(ctx);
+  sendJson(ctx.res, 200, await getNotifications(user));
+});
+
 router.get('/api/comics', async (ctx) => {
   sendJson(ctx.res, 200, await buildComics());
 });
@@ -531,6 +566,11 @@ async function getCommentableWork(id, user) {
   }
   return work;
 }
+
+router.get('/api/works/:id', async (ctx) => {
+  const work = await getCommentableWork(ctx.params.id, ctx.user);
+  sendJson(ctx.res, 200, { work });
+});
 
 router.get('/api/works/:id/comments', async (ctx) => {
   const work = await getCommentableWork(ctx.params.id, ctx.user);
@@ -604,6 +644,76 @@ router.get('/api/announcements', async (ctx) => {
   sendJson(ctx.res, 200, { announcements });
 });
 
+router.get('/api/posts', async (ctx) => {
+  const params = ctx.url.searchParams;
+  const sort = params.get('sort') === 'liked' ? 'liked' : 'new';
+  const posts = await listPosts({
+    sort,
+    query: params.get('q') || '',
+    viewer: ctx.user,
+    limit: 100,
+    mine: params.get('mine') === '1',
+  });
+  sendJson(ctx.res, 200, { posts });
+});
+
+router.post('/api/posts/image', async (ctx) => {
+  const user = requireUser(ctx);
+  enforce(`post-image:${user.id}`, 30, 24 * 60 * 60 * 1000, '今天上传的帖子图片有点多啦，明天再来吧');
+  const body = await readJson(ctx.req, 12 * 1024 * 1024);
+  const result = await savePostImage(body.image, user);
+  sendJson(ctx.res, 201, result);
+});
+
+router.post('/api/posts', async (ctx) => {
+  const user = requireUser(ctx);
+  enforce(`post:${user.id}`, 6, 60 * 1000, '发帖太快了，稍等一会儿再试');
+  const body = await readJson(ctx.req, 32 * 1024);
+  await assertTextAllowed([body.title, body.body].filter(Boolean).join('\n'), '帖子');
+  const post = await createPost({ actor: user, title: body.title, body: body.body });
+  sendJson(ctx.res, 201, { post });
+});
+
+router.delete('/api/posts/:id', async (ctx) => {
+  const user = requireUser(ctx);
+  const result = await deletePost(ctx.params.id, user);
+  sendJson(ctx.res, 200, result);
+});
+
+router.get('/api/posts/:id', async (ctx) => {
+  const post = await getPostView(ctx.params.id, ctx.user);
+  sendJson(ctx.res, 200, { post });
+});
+
+router.get('/api/posts/:id/comments', async (ctx) => {
+  await getPost(ctx.params.id);
+  const comments = await listPostComments(ctx.params.id, { viewer: ctx.user, limit: 100 });
+  sendJson(ctx.res, 200, { comments });
+});
+
+router.post('/api/posts/:id/comments', async (ctx) => {
+  const user = requireUser(ctx);
+  enforce(`post-comment:${user.id}`, 10, 60 * 1000, '评论太快了，慢一点～');
+  await getPost(ctx.params.id);
+  const body = await readJson(ctx.req, 4 * 1024);
+  await assertTextAllowed(body.body, '帖子评论');
+  const comment = await createPostComment({ postId: ctx.params.id, actor: user, body: body.body });
+  sendJson(ctx.res, 201, { comment });
+});
+
+router.delete('/api/post-comments/:id', async (ctx) => {
+  const user = requireUser(ctx);
+  const result = await deletePostComment(ctx.params.id, user);
+  sendJson(ctx.res, 200, result);
+});
+
+router.post('/api/posts/:id/like', async (ctx) => {
+  const user = requireUser(ctx);
+  enforce(`post-like:${user.id}`, 300, 60 * 60 * 1000, '点赞太频繁了，休息一下～');
+  const result = await togglePostLike(ctx.params.id, user);
+  sendJson(ctx.res, 200, result);
+});
+
 router.get('/api/chat', async (ctx) => {
   const messages = await listMessages({ limit: 100, viewer: ctx.user });
   sendJson(ctx.res, 200, { messages });
@@ -629,7 +739,7 @@ router.post('/api/chat', async (ctx) => {
   const user = requireUser(ctx);
   enforce(`chat:${user.id}`, 12, 60 * 1000, '发送太快了，请稍后再试');
   const body = await readJson(ctx.req, 8 * 1024);
-  await assertTextAllowed(body.body, '讨论区聊天');
+  await assertTextAllowed(body.body, '聊天室聊天');
   const message = await createMessage({ actor: user, body: body.body });
   recordContent('messages');
   sendJson(ctx.res, 201, { message });
@@ -705,7 +815,7 @@ router.post('/api/admin/ai-config', async (ctx) => {
 });
 
 router.post('/api/admin/ai-config/test', async (ctx) => {
-  requireAdmin(ctx);
+  requireOwner(ctx);
   const verdict = await moderateText(
     '这是 FanAiri 后台发送的 AI 审核连通性测试文本：今天也要开心地支持爱莉！',
     '后台 AI 连通性测试',
@@ -731,6 +841,33 @@ router.post('/api/admin/works/:id/status', async (ctx) => {
 router.delete('/api/admin/works/:id', async (ctx) => {
   const user = requireAdmin(ctx);
   const result = await deleteWork(ctx.params.id, user);
+  sendJson(ctx.res, 200, result);
+});
+
+router.get('/api/admin/post-images', async (ctx) => {
+  requireAdmin(ctx);
+  const rawStatus = ctx.url.searchParams.get('status');
+  const status = ['all', 'pending', 'approved', 'rejected'].includes(rawStatus) ? rawStatus : 'pending';
+  const images = await listAdminPostImages({ status });
+  sendJson(ctx.res, 200, { images });
+});
+
+router.post('/api/admin/post-images/:id/status', async (ctx) => {
+  const user = requireAdmin(ctx);
+  const body = await readJson(ctx.req, 4 * 1024);
+  const image = await setPostImageStatus(ctx.params.id, String(body.status || ''), user);
+  sendJson(ctx.res, 200, { image });
+});
+
+router.get('/api/admin/posts', async (ctx) => {
+  const user = requireAdmin(ctx);
+  const posts = await listAdminPosts({ query: ctx.url.searchParams.get('q') || '', viewer: user });
+  sendJson(ctx.res, 200, { posts });
+});
+
+router.delete('/api/admin/posts/:id', async (ctx) => {
+  const user = requireAdmin(ctx);
+  const result = await deletePost(ctx.params.id, user);
   sendJson(ctx.res, 200, result);
 });
 
@@ -817,6 +954,8 @@ const PAGE_ROUTES = new Map([
   ['/chibi.html', 'chibi.html'],
   ['/friends', 'friends.html'],
   ['/friends.html', 'friends.html'],
+  ['/posts', 'posts.html'],
+  ['/posts.html', 'posts.html'],
 ]);
 
 const STATIC_MOUNTS = [
@@ -825,6 +964,12 @@ const STATIC_MOUNTS = [
   {
     prefix: '/announcement-img/',
     base: ANNOUNCEMENT_IMG_DIR,
+    allowed: new Set([...IMAGE_EXT]),
+    cache: 'public, max-age=86400',
+  },
+  {
+    prefix: '/post-image/',
+    base: POST_IMG_DIR,
     allowed: new Set([...IMAGE_EXT]),
     cache: 'public, max-age=86400',
   },

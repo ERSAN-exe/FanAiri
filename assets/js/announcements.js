@@ -30,7 +30,7 @@
     html = html.replace(/__([^_]+)__/g, '<strong>$1</strong>');
     html = html.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
     html = html.replace(/(^|[^_])_([^_]+)_/g, '$1<em>$2</em>');
-    return html;
+    return FA.reactions ? FA.reactions.renderHtml(html) : html;
   }
 
   function renderInline(text) {
@@ -192,7 +192,10 @@
       head.appendChild(el('h3', '', item.title));
       card.appendChild(head);
       const body = el('div', 'announcement-body markdown-body');
-      body.innerHTML = renderMarkdown(item.markdown || item.body || '');
+      body.innerHTML =
+        FA.markdown && typeof FA.markdown.render === 'function'
+          ? FA.markdown.render(item.markdown || item.body || '')
+          : renderMarkdown(item.markdown || item.body || '');
       card.appendChild(body);
       const meta = el('div', 'announcement-meta');
       meta.appendChild(el('span', '', item.author ? item.author.displayName : '站长'));

@@ -12,6 +12,7 @@
     'profileDialog',
     'passwordDialog',
     'emailDialog',
+    'notificationDialog',
     'confirmDialog',
     'toastStack',
     'backToTop',
@@ -26,7 +27,7 @@
     '/assets/js/player.js',
     '/assets/js/app.js',
   ]);
-  const SITE_PAGES = new Set(['/', '/index.html', '/trivia', '/cards', '/music', '/illustrations', '/forum', '/news', '/activities', '/comic', '/chibi', '/friends']);
+  const SITE_PAGES = new Set(['/', '/index.html', '/trivia', '/cards', '/music', '/illustrations', '/forum', '/news', '/activities', '/comic', '/chibi', '/friends', '/posts']);
   const PATH_PAGE = {
     '/': 'home',
     '/index.html': 'home',
@@ -40,7 +41,16 @@
     '/comic': 'comic',
     '/chibi': 'chibi',
     '/friends': 'friends',
+    '/posts': 'posts',
   };
+  const UPDATE_PAGE_KEY = {
+    illustrations: 'illustrations',
+    forum: 'chat',
+    posts: 'posts',
+    news: 'announcements',
+  };
+  const UPDATE_STORAGE_KEY = 'fa:updates:seen:v1';
+  const updateState = { seen: null, latest: null, timer: null, bound: false };
 
   const router = {
     bound: false,
@@ -114,7 +124,105 @@
     await FA.auth.refresh();
   }
 
+  function readSeenUpdates() {
+    if (updateState.seen) return updateState.seen;
+    try {
+      const raw = window.localStorage.getItem(UPDATE_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      updateState.seen = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      updateState.seen = {};
+    }
+    return updateState.seen;
+  }
+
+  function writeSeenUpdates(value) {
+    updateState.seen = value;
+    try {
+      window.localStorage.setItem(UPDATE_STORAGE_KEY, JSON.stringify(value));
+    } catch {
+      /* 隐私模式下忽略存储失败 */
+    }
+  }
+
+  function updateSignature(item) {
+    if (!item || !item.id) return '';
+    return `${item.id}@${item.at || ''}`;
+  }
+
+  function setUpdateDot(key, visible) {
+    document.querySelectorAll(`[data-update-dot="${key}"]`).forEach((dot) => {
+      dot.hidden = !visible;
+    });
+  }
+
+  function markUpdateSeen(key) {
+    if (!key) return;
+    const signature = updateSignature(updateState.latest?.[key]);
+    if (signature) {
+      const seen = { ...readSeenUpdates(), [key]: signature };
+      writeSeenUpdates(seen);
+    }
+    setUpdateDot(key, false);
+  }
+
+  function markPageUpdatesSeen(pageName) {
+    markUpdateSeen(UPDATE_PAGE_KEY[pageName]);
+  }
+
+  async function refreshUpdateDots() {
+    let updates;
+    try {
+      const data = await FA.api.get('/api/updates');
+      updates = data && data.updates && typeof data.updates === 'object' ? data.updates : {};
+    } catch {
+      return;
+    }
+    const seen = { ...readSeenUpdates() };
+    const currentPage = document.body.dataset.page || pageNameFromPath(window.location.pathname);
+    const pageKey = UPDATE_PAGE_KEY[currentPage];
+    let changed = false;
+    Object.entries(updates).forEach(([key, item]) => {
+      const signature = updateSignature(item);
+      if (!Object.prototype.hasOwnProperty.call(seen, key)) {
+        seen[key] = signature;
+        changed = true;
+        setUpdateDot(key, false);
+        return;
+      }
+      if (key === pageKey) {
+        if (seen[key] !== signature) {
+          seen[key] = signature;
+          changed = true;
+        }
+        setUpdateDot(key, false);
+        return;
+      }
+      setUpdateDot(key, Boolean(signature && seen[key] !== signature));
+    });
+    if (changed) writeSeenUpdates(seen);
+    updateState.latest = updates;
+  }
+
+  function startUpdateWatcher() {
+    if (updateState.bound) return;
+    updateState.bound = true;
+    FA.ui.$$('.nav-link').forEach((link) => {
+      const dot = link.querySelector('[data-update-dot]');
+      if (!dot) return;
+      link.addEventListener('click', () => markUpdateSeen(dot.dataset.updateDot));
+    });
+    refreshUpdateDots();
+    updateState.timer = window.setInterval(() => {
+      if (!document.hidden) refreshUpdateDots();
+    }, 20000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshUpdateDots();
+    });
+  }
+
   async function startPage(pageName) {
+    markPageUpdatesSeen(pageName);
     FA.ui.initDialogs();
     if (pageName === 'home' && FA.support) FA.support.mount();
     if (pageName === 'trivia') {
@@ -140,9 +248,11 @@
     if (pageName === 'home' && FA.chibi) await FA.chibi.mountHome();
     if (pageName === 'chibi' && FA.chibi) await FA.chibi.mountPage();
     if (pageName === 'friends' && FA.friends) FA.friends.mount();
+    if (pageName === 'posts' && FA.posts) await FA.posts.mount();
 
     FA.ui.initReveal();
     FA.ui.replayPageEntrance?.();
+    refreshUpdateDots();
   }
 
   function isPersistent(node) {
@@ -259,7 +369,7 @@
   }
 
   function cleanupPageModules() {
-    [FA.chat, FA.online, FA.events, FA.works, FA.chibi, FA.friends].forEach((module) => {
+    [FA.chat, FA.online, FA.events, FA.works, FA.chibi, FA.friends, FA.posts].forEach((module) => {
       try {
         module?.unmount?.();
       } catch (error) {
@@ -385,6 +495,7 @@
     FA.ui.initNav();
     FA.ui.initFooter();
     initRouter();
+    startUpdateWatcher();
     await startPage(pageNameFromPath(window.location.pathname));
   }
 

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>帖子 ｜ 桃井爱莉  FanAiri</title>
+  <meta name="description" content="桃井爱莉 FanAiri 粉丝帖子">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <script src="/assets/js/boot.js"></script>
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body data-page="posts">
+  <div id="siteHeaderMount"></div>
+  <main id="mainContent">
+    <section class="section section-posts" id="posts">
+      <div class="container">
+        <header class="section-head" data-reveal>
+          <div>
+            <span class="eyebrow">COMMUNITY</span>
+            <h2 class="section-title">帖子</h2>
+            <p class="section-sub">查看帖子</p>
+          </div>
+          <button class="btn btn-primary" type="button" id="postPublishBtn">发布帖子</button>
+        </header>
+
+        <div class="posts-toolbar">
+          <div class="segmented" id="postsSort" role="tablist" aria-label="帖子排序">
+            <button class="seg-btn is-active" type="button" data-sort="new" role="tab" aria-selected="true">最新</button>
+            <button class="seg-btn" type="button" data-sort="liked" role="tab" aria-selected="false">点赞最多</button>
+            <button class="seg-btn" type="button" data-sort="mine" role="tab" aria-selected="false">我的帖子</button>
+          </div>
+          <div class="toolbar-right">
+            <label class="search-field posts-search">
+              <span class="sr-only">搜索帖子</span>
+              <input id="postsSearch" type="search" placeholder="搜索帖子内容或作者…" autocomplete="off" enterkeyhint="search">
+              <button class="illust-search-clear" id="postsSearchClear" type="button" aria-label="清空搜索" hidden>×</button>
+            </label>
+            <span class="toolbar-count" id="postsCount"></span>
+          </div>
+        </div>
+
+        <div class="post-grid" id="postsGrid" aria-live="polite"></div>
+        <div class="empty-state" id="postsEmpty" hidden>
+          <span class="empty-icon" aria-hidden="true">✧</span>
+          <h3>还没有帖子</h3>
+          <p>成为第一个在这里分享爱莉相关想法的人吧</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="siteFooterMount"></div>
+
+  <dialog class="dialog post-dialog" id="postDialog" aria-labelledby="postDialogTitle">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="postDialogTitle">发布帖子</h2>
+        <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+      <div id="postFormMount"></div>
+    </div>
+  </dialog>
+
+  <dialog class="dialog dialog-wide post-detail-dialog" id="postCommentsDialog" aria-labelledby="postCommentsTitle">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="postCommentsTitle">帖子详情</h2>
+        <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+      <div id="postDetailMount" class="post-detail"></div>
+      <section class="post-detail-comments">
+        <h3 class="post-detail-comments-title">评论</h3>
+        <div id="postCommentsMount"></div>
+      </section>
+    </div>
+  </dialog>
+
+  <script src="/assets/js/shell.js"></script>
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/reactions.js"></script>
+  <script src="/assets/js/markdown.js"></script>
+  <script src="/assets/js/posts.js"></script>
+  <script src="/assets/js/player.js"></script>
+  <script src="/assets/js/app.js"></script>
+</body>
+</html>

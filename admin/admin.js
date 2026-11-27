@@ -8,17 +8,22 @@
     tab: 'overview',
     stats: null,
     works: [],
+    postImages: [],
+    adminPosts: [],
     chat: [],
     users: [],
     announcements: [],
     logs: [],
     logsLoading: false,
-    worksFilter: 'pending',
+    worksFilter: 'all',
+    worksQuery: '',
+    postsQuery: '',
     userQuery: '',
     chatQuery: '',
     timer: null,
     aiTimer: null,
     refreshing: false,
+    announcementPickerCleanup: null,
   };
 
   function el(tag, className, text) {
@@ -33,6 +38,162 @@
     node.type = 'button';
     if (onClick) node.addEventListener('click', onClick);
     return node;
+  }
+
+  let REACTION_IDS = [];
+  let reactionLoadPromise = null;
+  const reactionUrl = (id) => `/res/items/reactions/reaction${String(id).padStart(5, '0')}.PNG`;
+  const reactionToken = (id) => `[[reaction${String(id).padStart(5, '0')}]]`;
+
+  function loadReactionIds() {
+    if (reactionLoadPromise) return reactionLoadPromise;
+    reactionLoadPromise = fetch('/api/reactions', {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) =>
+        Array.isArray(data?.ids)
+          ? data.ids.map(Number).filter((id) => Number.isInteger(id) && id > 0)
+          : [],
+      )
+      .catch(() => [])
+      .then((ids) => {
+        REACTION_IDS = ids.length ? [...new Set(ids)].sort((a, b) => a - b) : Array.from({ length: 34 }, (_, index) => index + 1);
+        return REACTION_IDS;
+      });
+    return reactionLoadPromise;
+  }
+
+  function insertReaction(input, id) {
+    if (!input) return;
+    const token = reactionToken(id);
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    input.value = `${input.value.slice(0, start)}${token}${input.value.slice(end)}`;
+    const next = start + token.length;
+    input.focus();
+    input.setSelectionRange(next, next);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function createReactionIcon() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'admin-reaction-icon');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.8');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    const circle = document.createElementNS(ns, 'circle');
+    circle.setAttribute('cx', '12');
+    circle.setAttribute('cy', '12');
+    circle.setAttribute('r', '8.5');
+    const mouth = document.createElementNS(ns, 'path');
+    mouth.setAttribute('d', 'M8.5 14.2c.9 1.25 2.05 1.85 3.5 1.85s2.6-.6 3.5-1.85');
+    const eyes = document.createElementNS(ns, 'path');
+    eyes.setAttribute('d', 'M9 9.7h.01M15 9.7h.01');
+    svg.append(circle, mouth, eyes);
+    return svg;
+  }
+
+  function createAdminReactionPicker({ button: trigger, picker, input }) {
+    if (!trigger || !picker || !input) return () => {};
+    const controller = new AbortController();
+    const { signal } = controller;
+    let disposed = false;
+    const buildOptions = async () => {
+      if (picker.dataset.ready === '1') return;
+      await loadReactionIds();
+      if (disposed || picker.dataset.ready === '1') return;
+      picker.dataset.ready = '1';
+      REACTION_IDS.forEach((id) => {
+        const option = el('button', 'admin-reaction-option');
+        option.type = 'button';
+        option.title = `插入表情包 ${id}`;
+        option.setAttribute('aria-label', `插入表情包 ${id}`);
+        const image = el('img');
+        image.src = reactionUrl(id);
+        image.alt = '';
+        image.loading = 'lazy';
+        option.appendChild(image);
+        option.addEventListener('click', () => {
+          insertReaction(input, id);
+          picker.hidden = true;
+          trigger.setAttribute('aria-expanded', 'false');
+        });
+        picker.appendChild(option);
+      });
+    };
+    buildOptions();
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.addEventListener(
+      'click',
+      async () => {
+        if (picker.hidden) await buildOptions();
+        if (disposed) return;
+        const open = picker.hidden;
+        picker.hidden = !open;
+        trigger.setAttribute('aria-expanded', String(open));
+      },
+      { signal },
+    );
+    picker.addEventListener(
+      'wheel',
+      (event) => {
+        if (!event.deltaY) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (picker.scrollHeight <= picker.clientHeight) return;
+        const step =
+          event.deltaMode === 1
+            ? 16
+            : event.deltaMode === 2
+              ? picker.clientHeight
+              : event.deltaY;
+        picker.scrollTop += step;
+      },
+      { signal, passive: false },
+    );
+    let pickerTouchY = 0;
+    let pickerTouchScroll = 0;
+    picker.addEventListener(
+      'touchstart',
+      (event) => {
+        if (event.touches.length !== 1) return;
+        pickerTouchY = event.touches[0].clientY;
+        pickerTouchScroll = picker.scrollTop;
+      },
+      { signal, passive: true },
+    );
+    picker.addEventListener(
+      'touchmove',
+      (event) => {
+        if (event.touches.length !== 1) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (picker.scrollHeight <= picker.clientHeight) return;
+        picker.scrollTop = pickerTouchScroll - (event.touches[0].clientY - pickerTouchY);
+      },
+      { signal, passive: false },
+    );
+    document.addEventListener(
+      'click',
+      (event) => {
+        if (picker.hidden) return;
+        if (event.target.closest('.admin-reaction-picker') || trigger.contains(event.target)) return;
+        picker.hidden = true;
+        trigger.setAttribute('aria-expanded', 'false');
+      },
+      { signal },
+    );
+    return () => {
+      disposed = true;
+      controller.abort();
+    };
   }
 
   function fmtDate(iso) {
@@ -327,10 +488,26 @@
         await loadAll();
         return;
       }
-      if (state.tab === 'works') {
+      if (state.tab === 'images') {
+        const [worksData, imageData] = await Promise.all([
+          request('/api/admin/works'),
+          request('/api/admin/post-images?status=all'),
+        ]);
+        state.works = Array.isArray(worksData.works) ? worksData.works : [];
+        state.postImages = Array.isArray(imageData.images) ? imageData.images : [];
+        if (state.tab === 'images' && !isEditingAdminView()) render();
+        return;
+      }
+      if (state.tab === 'illustrations') {
         const data = await request('/api/admin/works');
         state.works = Array.isArray(data.works) ? data.works : [];
-        if (state.tab === 'works') render();
+        if (state.tab === 'illustrations' && !isEditingAdminView()) render();
+        return;
+      }
+      if (state.tab === 'posts') {
+        const data = await request('/api/admin/posts');
+        state.adminPosts = Array.isArray(data.posts) ? data.posts : [];
+        if (state.tab === 'posts' && !isEditingAdminView()) render();
         return;
       }
       if (state.tab === 'chat') {
@@ -410,6 +587,10 @@
     }
     state.stats = null;
     state.works = [];
+    state.postImages = [];
+    state.adminPosts = [];
+    state.worksQuery = '';
+    state.postsQuery = '';
     state.chat = [];
     state.chatQuery = '';
     state.users = [];
@@ -423,15 +604,19 @@
   }
 
   async function loadAll() {
-    const [stats, works, chat, users, announcements] = await Promise.all([
+    const [stats, works, postImages, posts, chat, users, announcements] = await Promise.all([
       request('/api/admin/stats'),
       request('/api/admin/works'),
+      request('/api/admin/post-images?status=all'),
+      request('/api/admin/posts'),
       request('/api/admin/chat'),
       request('/api/admin/users'),
       request('/api/announcements'),
     ]);
     state.stats = stats;
     state.works = Array.isArray(works.works) ? works.works : [];
+    state.postImages = Array.isArray(postImages.images) ? postImages.images : [];
+    state.adminPosts = Array.isArray(posts.posts) ? posts.posts : [];
     state.chat = Array.isArray(chat.messages) ? chat.messages : [];
     state.users = Array.isArray(users.users) ? users.users : [];
     state.announcements = Array.isArray(announcements.announcements)
@@ -464,12 +649,18 @@
   function render() {
     const content = $('#adminContent');
     if (!content) return;
+    if (state.tab !== 'announcements' && state.announcementPickerCleanup) {
+      state.announcementPickerCleanup();
+      state.announcementPickerCleanup = null;
+    }
     const previousLogScroll =
       state.tab === 'logs' ? Number($('#adminLogList')?.scrollTop || 0) : null;
     content.textContent = '';
     if (!state.user) return;
     if (state.tab === 'overview') renderOverview(content);
-    else if (state.tab === 'works') renderWorks(content);
+    else if (state.tab === 'images') renderImages(content);
+    else if (state.tab === 'illustrations') renderWorks(content);
+    else if (state.tab === 'posts') renderPostsManage(content);
     else if (state.tab === 'chat') renderChat(content);
     else if (state.tab === 'users') renderUsers(content);
     else if (state.tab === 'announcements') renderAnnouncements(content);
@@ -708,8 +899,17 @@
       statCard('今日注册请求', fmtNumber(today.registrationAttempts), `成功 ${fmtNumber(today.registrations)}`),
       statCard('注册成功 / 失败', `${fmtNumber(totals.registrations)} / ${fmtNumber(totals.registrationFailures)}`, '历史累计'),
       statCard('注册用户', fmtNumber(counts.users), `当前在线 ${fmtNumber(counts.online)}`),
-      statCard('待审核插画', fmtNumber(counts.works ? counts.works.pending : 0), `共 ${fmtNumber(counts.works ? counts.works.total : 0)} 张`),
-      statCard('聊天消息', fmtNumber(counts.chat ? counts.chat.messages : 0), '讨论区消息'),
+      statCard(
+        '待审核图片',
+        fmtNumber(
+          state.works.filter((work) => work.status === 'pending').length +
+            state.postImages.filter((image) => image.status === 'pending').length,
+        ),
+        `插画 ${fmtNumber(state.works.filter((work) => work.status === 'pending').length)} · 帖子 ${fmtNumber(
+          state.postImages.filter((image) => image.status === 'pending').length,
+        )}`,
+      ),
+      statCard('聊天消息', fmtNumber(counts.chat ? counts.chat.messages : 0), '聊天室消息'),
     );
     root.appendChild(grid);
 
@@ -905,13 +1105,101 @@
     }
   }
 
+  function imageReviewCard(item) {
+    const row = el('div', 'admin-review admin-image-review');
+    const media = el('div', 'admin-review-media');
+    const img = el('img');
+    img.src = item.url;
+    img.alt = item.title || '待审核图片';
+    img.loading = 'lazy';
+    media.appendChild(img);
+    media.appendChild(el('span', `admin-image-source ${item.kind}`, item.kind === 'post' ? '帖子' : '插画'));
+    row.appendChild(media);
+
+    const body = el('div', 'admin-review-body');
+    const head = el('div', 'admin-review-head');
+    head.appendChild(statusBadge('pending'));
+    head.appendChild(el('strong', 'admin-review-title', item.title || '未命名图片'));
+    body.appendChild(head);
+    const metaParts = [
+      item.author ? item.author.displayName || item.author.username : '—',
+      fmtAgo(item.createdAt),
+      item.id,
+    ];
+    if (item.postTitle) metaParts.push(`所属帖子：${item.postTitle}`);
+    else if (item.kind === 'post') metaParts.push('尚未关联帖子');
+    body.appendChild(el('div', 'admin-review-meta', metaParts.join(' · ')));
+    const actions = el('div', 'admin-review-actions');
+    actions.appendChild(
+      button('通过', 'admin-btn approve small', () => {
+        if (item.kind === 'post') changePostImageStatus(item.id, 'approved');
+        else changeWorkStatus(item.id, 'approved');
+      }),
+    );
+    actions.appendChild(
+      button('拒绝', 'admin-btn danger small', () => {
+        if (item.kind === 'post') changePostImageStatus(item.id, 'rejected');
+        else changeWorkStatus(item.id, 'rejected');
+      }),
+    );
+    body.appendChild(actions);
+    row.appendChild(body);
+    return row;
+  }
+
+  async function changePostImageStatus(id, status) {
+    try {
+      await request(`/api/admin/post-images/${encodeURIComponent(id)}/status`, {
+        method: 'POST',
+        body: { status },
+      });
+      toast(`图片已${status === 'approved' ? '通过' : '拒绝'}`, 'success');
+      await loadAll();
+    } catch (error) {
+      toast(error.message || '操作失败', 'error');
+    }
+  }
+
+  function renderImages(root) {
+    const pendingWorks = state.works
+      .filter((work) => work.status === 'pending')
+      .map((work) => ({
+        kind: 'illustration',
+        id: work.id,
+        url: work.url,
+        title: work.title,
+        author: work.author,
+        createdAt: work.createdAt,
+      }));
+    const pendingPosts = state.postImages
+      .filter((image) => image.status === 'pending')
+      .map((image) => ({
+        kind: 'post',
+        id: image.id,
+        url: image.url,
+        title: image.postTitle || '帖子图片',
+        postTitle: image.postTitle,
+        author: image.author,
+        createdAt: image.createdAt,
+      }));
+    const items = [...pendingPosts, ...pendingWorks].sort(
+      (a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0),
+    );
+    root.appendChild(sectionHead('图片审核', '帖子图片和插画图片都会在这里等待审核'));
+    const toolbar = el('div', 'admin-toolbar');
+    toolbar.appendChild(el('span', 'admin-count', `${items.length} 张待审核图片`));
+    root.appendChild(toolbar);
+    if (!items.length) {
+      root.appendChild(empty('暂时没有待审核图片'));
+      return;
+    }
+    const list = el('div', 'admin-list');
+    items.forEach((item) => list.appendChild(imageReviewCard(item)));
+    root.appendChild(list);
+  }
+
   function renderWorks(root) {
-    root.appendChild(
-      sectionHead('插画审核', '检查和管理用户上传的插画', null),
-    );
-    const list = state.works.filter(
-      (work) => state.worksFilter === 'all' || work.status === state.worksFilter,
-    );
+    root.appendChild(sectionHead('插画管理', '查看、搜索和管理所有插画作品', null));
     const toolbar = el('div', 'admin-toolbar');
     toolbar.appendChild(
       makeFilterBar(state.worksFilter, (value) => {
@@ -919,16 +1207,130 @@
         render();
       }),
     );
-    toolbar.appendChild(el('span', 'admin-count', `${list.length} 条记录`));
+    const search = el('label', 'admin-search');
+    const searchInput = el('input', 'admin-input');
+    searchInput.type = 'search';
+    searchInput.placeholder = '搜索标题 / 作者 / 作品 ID';
+    searchInput.setAttribute('aria-label', '搜索插画');
+    searchInput.value = state.worksQuery;
+    search.appendChild(searchInput);
+    toolbar.appendChild(search);
+    const count = el('span', 'admin-count', '');
+    toolbar.appendChild(count);
     root.appendChild(toolbar);
 
-    if (!list.length) {
-      root.appendChild(empty('这个分类下还没有插画'));
-      return;
-    }
     const wrapper = el('div', 'admin-list');
-    list.forEach((work) => wrapper.appendChild(workCard(work)));
-    root.appendChild(wrapper);
+    const emptyNode = empty('没有找到匹配的插画');
+    emptyNode.hidden = true;
+    root.append(wrapper, emptyNode);
+    const applyFilter = () => {
+      const query = state.worksQuery.trim().toLowerCase();
+      const list = state.works.filter((work) => {
+        if (state.worksFilter !== 'all' && work.status !== state.worksFilter) return false;
+        if (!query) return true;
+        return [work.title, work.description, work.id, work.author?.displayName, work.author?.username]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(query);
+      });
+      wrapper.textContent = '';
+      list.forEach((work) => wrapper.appendChild(workCard(work)));
+      emptyNode.hidden = list.length > 0;
+      count.textContent = `${list.length} 条记录`;
+    };
+    searchInput.addEventListener('input', () => {
+      state.worksQuery = searchInput.value;
+      applyFilter();
+    });
+    applyFilter();
+  }
+
+  async function removeAdminPost(post) {
+    const confirmed = await confirmAction({
+      title: '删除帖子',
+      message: `确定删除帖子「${post.title || '无标题帖子'}」吗？删除后无法恢复`,
+      okText: '删除',
+    });
+    if (!confirmed) return;
+    try {
+      await request(`/api/admin/posts/${encodeURIComponent(post.id)}`, { method: 'DELETE' });
+      toast('帖子已删除', 'success');
+      await loadAll();
+    } catch (error) {
+      toast(error.message || '删除失败', 'error');
+    }
+  }
+
+  function renderPostsManage(root) {
+    root.appendChild(sectionHead('帖子管理', '查看、搜索和管理用户发布的帖子'));
+    const toolbar = el('div', 'admin-toolbar');
+    const search = el('label', 'admin-search');
+    const searchInput = el('input', 'admin-input');
+    searchInput.type = 'search';
+    searchInput.placeholder = '搜索标题 / 内容 / 作者';
+    searchInput.setAttribute('aria-label', '搜索帖子');
+    searchInput.value = state.postsQuery;
+    search.appendChild(searchInput);
+    toolbar.appendChild(search);
+    const count = el('span', 'admin-count', '');
+    toolbar.appendChild(count);
+    root.appendChild(toolbar);
+
+    const wrapper = el('div', 'admin-list');
+    const emptyNode = empty('没有找到匹配的帖子');
+    emptyNode.hidden = true;
+    root.append(wrapper, emptyNode);
+    const applyFilter = () => {
+      const query = state.postsQuery.trim().toLowerCase();
+      const posts = state.adminPosts.filter((post) => {
+        if (!query) return true;
+        return [post.title, post.body, post.id, post.author?.displayName, post.author?.username]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(query);
+      });
+      wrapper.textContent = '';
+      posts.forEach((post) => {
+        const card = el('article', 'admin-post-manage');
+        const head = el('div', 'admin-post-manage-head');
+        head.appendChild(el('strong', 'admin-review-title', post.title || '无标题帖子'));
+        head.appendChild(el('span', 'admin-badge approved', '已发布'));
+        card.appendChild(head);
+        card.appendChild(
+          el(
+            'div',
+            'admin-review-meta',
+            `${post.author ? post.author.displayName : '—'} · ${fmtDate(post.createdAt)} · ${post.id}`,
+          ),
+        );
+        card.appendChild(
+          el('p', 'admin-post-manage-body', String(post.body || '').replace(/\s+/g, ' ').slice(0, 260)),
+        );
+        const imageCount = Array.isArray(post.images) ? post.images.length : 0;
+        const pendingImages = Array.isArray(post.images)
+          ? post.images.filter((image) => image.status === 'pending').length
+          : 0;
+        const stats = el('div', 'admin-post-manage-stats');
+        stats.appendChild(el('span', '', `♥ ${post.likes || 0}`));
+        stats.appendChild(el('span', '', `评论 ${post.comments || 0}`));
+        stats.appendChild(el('span', '', `图片 ${imageCount}`));
+        if (pendingImages) stats.appendChild(el('span', 'admin-badge pending', `${pendingImages} 张待审核`));
+        card.appendChild(stats);
+        const actions = el('div', 'admin-review-actions');
+        actions.appendChild(button('删除', 'admin-btn danger small', () => removeAdminPost(post)));
+        card.appendChild(actions);
+        wrapper.appendChild(card);
+      });
+      count.textContent = `${posts.length} 条帖子`;
+      emptyNode.hidden = posts.length > 0;
+    };
+    searchInput.addEventListener('input', () => {
+      state.postsQuery = searchInput.value;
+      applyFilter();
+    });
+    applyFilter();
   }
 
   async function removeChatMessage(message) {
@@ -959,7 +1361,7 @@
 
   function renderChat(root) {
     root.appendChild(
-      sectionHead('聊天管理', '讨论区的聊天消息会显示在这里'),
+      sectionHead('聊天管理', '聊天室的聊天消息会显示在这里'),
     );
     const allMessages = state.chat.slice().reverse();
     const toolbar = el('div', 'admin-toolbar');
@@ -976,7 +1378,7 @@
     root.appendChild(toolbar);
 
     if (!allMessages.length) {
-      root.appendChild(empty('讨论区还没有聊天消息'));
+      root.appendChild(empty('聊天室还没有聊天消息'));
       return;
     }
 
@@ -1293,6 +1695,10 @@
     const actions = el('div', 'admin-ai-actions');
     actions.appendChild(button('刷新状态', 'admin-btn small', () => render()));
     const test = button('测试 AI 审核', 'admin-btn small primary', async () => {
+      if (!state.user?.isOwner) {
+        toast('只有站长可以测试 AI 审核', 'error');
+        return;
+      }
       test.disabled = true;
       test.textContent = '测试中…';
       try {
@@ -1308,6 +1714,10 @@
         test.textContent = '测试 AI 审核';
       }
     });
+    if (!state.user?.isOwner) {
+      test.disabled = true;
+      test.title = '只有站长可以测试 AI 审核';
+    }
     actions.appendChild(test);
     head.appendChild(actions);
     panel.appendChild(head);
@@ -1382,7 +1792,7 @@
     root.appendChild(
       sectionHead(
         'AI 聊天审核',
-        'AI 会审核昵称、讨论区、聊天和插画简介',
+        'AI 会审核昵称、聊天室、聊天和插画简介',
       ),
     );
     const loading = empty('正在读取 AI 配置…');
@@ -1646,6 +2056,10 @@
   }
 
   function renderAnnouncements(root) {
+    if (state.announcementPickerCleanup) {
+      state.announcementPickerCleanup();
+      state.announcementPickerCleanup = null;
+    }
     root.appendChild(sectionHead('公告管理', '公告发布页'));
     const layout = el('div', 'admin-two-col');
 
@@ -1736,6 +2150,28 @@
         imagePick.textContent = '＋ 上传图片';
         imageInput.value = '';
       }
+    });
+
+    const reactionField = el('div', 'admin-field');
+    reactionField.appendChild(el('span', '', '站内表情包'));
+    const reactionRow = el('div', 'admin-upload-row admin-reaction-row');
+    const reactionButton = button('', 'admin-btn soft small', null);
+    reactionButton.id = 'announcementReactionBtn';
+    reactionButton.setAttribute('aria-expanded', 'false');
+    reactionButton.append(createReactionIcon(), el('span', '', '插入表情包'));
+    const reactionPicker = el('div', 'admin-reaction-picker');
+    reactionPicker.hidden = true;
+    reactionRow.append(reactionButton, reactionPicker);
+    reactionField.appendChild(reactionRow);
+    reactionField.appendChild(
+      el('small', 'admin-form-note', '发布公告前请注意核对信息'),
+    );
+    form.appendChild(reactionField);
+
+    state.announcementPickerCleanup = createAdminReactionPicker({
+      button: reactionButton,
+      picker: reactionPicker,
+      input: bodyInput,
     });
 
     const pinSwitch = adminSwitch({

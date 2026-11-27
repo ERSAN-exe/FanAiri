@@ -421,7 +421,7 @@
   /** 重启晚加载内容的入场动画，确保 SPA 切页后卡片也会播放过渡 */
   function replayPageEntrance() {
     const items = $$(
-      '#mainContent .announcement, #mainContent .announcement-empty-card, #mainContent .airi-emoji-actions .btn, #mainContent .event-featured, #mainContent .event-progress',
+      '#mainContent .announcement, #mainContent .announcement-empty-card, #mainContent .airi-emoji-actions .btn, #mainContent .event-featured, #mainContent .event-progress, #mainContent .posts-toolbar, #mainContent .post-composer, #mainContent .post-card',
     );
     items.forEach((item) => {
       if (!item.style) return;
@@ -429,6 +429,46 @@
       void item.offsetWidth;
       item.style.animation = '';
     });
+  }
+
+  async function copyText(value) {
+    const text = String(value ?? '');
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      /* 继续使用兼容方案 */
+    }
+    const field = el('textarea');
+    field.value = text;
+    field.setAttribute('readonly', '');
+    field.style.position = 'fixed';
+    field.style.opacity = '0';
+    document.body.appendChild(field);
+    field.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    field.remove();
+    return ok;
+  }
+
+  async function shareLink(path) {
+    let url;
+    try {
+      url = new URL(path, window.location.origin).href;
+    } catch {
+      return false;
+    }
+    const ok = await copyText(url);
+    if (ok) toast('分享链接已复制，发给朋友就能直接打开', 'success');
+    else toast(url, 'info');
+    return ok;
   }
 
   function initFooter() {
@@ -460,6 +500,8 @@
     bindProfileHover,
     showProfileCard,
     hideProfileCard,
+    copyText,
+    shareLink,
   };
 
   initExternalLinks();

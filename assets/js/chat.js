@@ -17,8 +17,9 @@
     abortController: null,
   };
 
-  const REACTION_IDS = Array.from({ length: 13 }, (_, index) => index + 1);
+  let REACTION_IDS = [];
   const REACTION_PATTERN = /\[\[reaction(\d{5})\]\]/g;
+  const REACTION_ONLY_PATTERN = /^(?:\s*\[\[reaction\d{5}\]\]\s*)+$/;
   const reactionUrl = (id) => `/res/items/reactions/reaction${String(id).padStart(5, '0')}.PNG`;
   const SEND_COOLDOWN_MS = 5000;
   const DELETE_WINDOW_MS = 2 * 60 * 1000;
@@ -79,6 +80,10 @@
 
   function isRoomCardMessage(message) {
     return Boolean(message && parseRoomCard(message.body));
+  }
+
+  function isReactionOnlyMessage(body) {
+    return REACTION_ONLY_PATTERN.test(String(body || ''));
   }
 
   function filterMessages(messages) {
@@ -156,7 +161,7 @@
         node.appendChild(el('span', 'chat-text', text.slice(last, match.index)));
       }
       const id = Number(match[1]);
-      if (REACTION_IDS.includes(id)) {
+      if (Number.isInteger(id) && id > 0) {
         const image = el('img', 'chat-reaction');
         image.src = reactionUrl(id);
         image.alt = `表情包 ${id}`;
@@ -183,9 +188,14 @@
     return true;
   }
 
-  function buildReactionPicker() {
+  async function buildReactionPicker() {
     const picker = $('#chatReactionPicker');
     if (!picker || picker.dataset.ready === '1') return;
+    if (FA.reactions) {
+      await FA.reactions.load();
+      REACTION_IDS = FA.reactions.IDS;
+    }
+    if (picker.dataset.ready === '1') return;
     picker.dataset.ready = '1';
     REACTION_IDS.forEach((id) => {
       const button = el('button', 'chat-reaction-option');
@@ -314,6 +324,7 @@
       bubbleWrap.appendChild(meta);
       const bubble = el('div', 'chat-bubble');
       if (renderMessageBody(bubble, message.body, message)) bubble.classList.add('is-room-card');
+      else if (isReactionOnlyMessage(message.body)) bubble.classList.add('is-reaction-only');
       bubbleWrap.appendChild(bubble);
       card.appendChild(bubbleWrap);
       list.appendChild(card);
@@ -572,8 +583,48 @@
     const reactionPicker = $('#chatReactionPicker');
     const toolsBtn = $('#chatToolsBtn');
     const toolsMenu = $('#chatToolsMenu');
-    reactionBtn?.addEventListener('click', () => {
+    reactionPicker?.addEventListener(
+      'wheel',
+      (event) => {
+        if (!event.deltaY) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (reactionPicker.scrollHeight <= reactionPicker.clientHeight) return;
+        const step =
+          event.deltaMode === 1
+            ? 16
+            : event.deltaMode === 2
+              ? reactionPicker.clientHeight
+              : event.deltaY;
+        reactionPicker.scrollTop += step;
+      },
+      { signal, passive: false },
+    );
+    let pickerTouchY = 0;
+    let pickerTouchScroll = 0;
+    reactionPicker?.addEventListener(
+      'touchstart',
+      (event) => {
+        if (event.touches.length !== 1) return;
+        pickerTouchY = event.touches[0].clientY;
+        pickerTouchScroll = reactionPicker.scrollTop;
+      },
+      { signal, passive: true },
+    );
+    reactionPicker?.addEventListener(
+      'touchmove',
+      (event) => {
+        if (event.touches.length !== 1) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (reactionPicker.scrollHeight <= reactionPicker.clientHeight) return;
+        reactionPicker.scrollTop = pickerTouchScroll - (event.touches[0].clientY - pickerTouchY);
+      },
+      { signal, passive: false },
+    );
+    reactionBtn?.addEventListener('click', async () => {
       if (!reactionPicker) return;
+      await buildReactionPicker();
       const open = reactionPicker.hidden;
       setReactionPicker(open);
       if (open) setToolsMenu(false);

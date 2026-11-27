@@ -1,6 +1,6 @@
 (function () {
   const FA = (window.FA = window.FA || {});
-  const { $, el, avatar, placeholder, toast, timeAgo, openDialog, closeDialog, confirmAction } = FA.ui;
+  const { $, el, avatar, placeholder, toast, timeAgo, openDialog, closeDialog, confirmAction, shareLink } = FA.ui;
 
   const state = {
     works: [],
@@ -17,6 +17,7 @@
     commentsWorkId: null,
     commentsLoading: false,
     commentsError: '',
+    commentPickerCleanup: null,
   };
 
   const STATUS_LABELS = { pending: '审核中', approved: '已通过', rejected: '未通过' };
@@ -39,6 +40,22 @@
       return el('span', `status-badge status-reprint${extra}`, '转载');
     }
     return null;
+  }
+
+  function workSharePath(work) {
+    return `/illustrations?work=${encodeURIComponent(work.id)}`;
+  }
+
+  function makeShareButton(work, className, label = '分享') {
+    const button = el('button', className, label);
+    button.type = 'button';
+    button.title = '复制插画分享链接';
+    button.setAttribute('aria-label', '分享插画');
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      shareLink(workSharePath(work));
+    });
+    return button;
   }
 
   function searchText(work) {
@@ -121,7 +138,9 @@
       event.stopPropagation();
       toggleLike(work, like);
     });
-    media.appendChild(like);
+    const quickActions = el('div', 'work-quick-actions');
+    quickActions.append(like, makeShareButton(work, 'work-share'));
+    media.appendChild(quickActions);
 
     const body = el('div', 'work-body');
     body.appendChild(el('h3', '', work.title || '未命名作品'));
@@ -247,7 +266,10 @@
       head.appendChild(remove);
     }
     main.appendChild(head);
-    main.appendChild(el('p', 'work-comment-body', comment.body));
+    const body = el('p', 'work-comment-body');
+    if (FA.reactions) FA.reactions.renderInto(body, comment.body);
+    else body.textContent = comment.body;
+    main.appendChild(body);
     item.appendChild(main);
     return item;
   }
@@ -255,6 +277,10 @@
   function renderComments(work) {
     const mount = $('#workCommentsMount');
     if (!mount || !work) return;
+    if (state.commentPickerCleanup) {
+      state.commentPickerCleanup();
+      state.commentPickerCleanup = null;
+    }
     mount.textContent = '';
 
     const section = el('section', 'work-comments');
@@ -282,7 +308,28 @@
       const submit = el('button', 'btn btn-primary work-comment-submit', '发表评论');
       submit.type = 'submit';
       submit.id = 'workCommentSubmit';
-      actions.append(counter, submit);
+      const submitGroup = el('div', 'work-comment-submit-actions');
+      actions.append(counter);
+      if (FA.reactions) {
+        const reactionWrap = el('div', 'reaction-controls');
+        const reactionBtn = el('button', 'reaction-trigger');
+        reactionBtn.type = 'button';
+        reactionBtn.title = '插入站内表情包';
+        reactionBtn.setAttribute('aria-label', '插入站内表情包');
+        reactionBtn.appendChild(FA.reactions.icon());
+        const picker = el('div', 'reaction-picker');
+        picker.hidden = true;
+        picker.setAttribute('aria-label', '站内表情包');
+        reactionWrap.append(reactionBtn, picker);
+        state.commentPickerCleanup = FA.reactions.createPicker({
+          button: reactionBtn,
+          picker,
+          input: textarea,
+        });
+        submitGroup.appendChild(reactionWrap);
+      }
+      submitGroup.appendChild(submit);
+      actions.appendChild(submitGroup);
       form.append(textarea, actions);
       textarea.addEventListener('input', () => {
         counter.textContent = `${textarea.value.length} / 500`;
@@ -444,6 +491,7 @@
     like.setAttribute('aria-pressed', String(Boolean(work.liked)));
     like.addEventListener('click', () => toggleLike(work, like));
     actions.appendChild(like);
+    actions.appendChild(makeShareButton(work, 'btn btn-ghost work-share-btn'));
     const original = el('a', 'btn btn-ghost', '查看原图');
     original.href = work.url;
     original.target = '_blank';
@@ -473,6 +521,31 @@
     renderDetail(work);
     openDialog($('#workDialog'));
     loadComments(work.id);
+  }
+
+  async function openWorkById(id) {
+    if (!id) return false;
+    const known = state.works.find((work) => work.id === id);
+    if (known) {
+      openWork(known);
+      return true;
+    }
+    try {
+      const data = await FA.api.get(`/api/works/${encodeURIComponent(id)}`);
+      if (data?.work) {
+        openWork(data.work);
+        return true;
+      }
+    } catch (error) {
+      toast(error.message || '作品不存在或未通过审核', 'error');
+    }
+    return false;
+  }
+
+  async function openLinkedWork() {
+    const id = new URLSearchParams(window.location.search).get('work');
+    if (!id) return false;
+    return openWorkById(id);
   }
 
   async function removeWork(work) {
@@ -815,7 +888,7 @@
     }
     syncSearchControls();
     syncTabs();
-    load();
+    load().then(() => openLinkedWork());
   }
 
   function unmount() {
@@ -827,7 +900,7 @@
     state.boundTo = null;
   }
 
-  FA.works = { mount, unmount, setFilter, openUpload };
+  FA.works = { mount, unmount, setFilter, openUpload, openWorkById };
 
 
 

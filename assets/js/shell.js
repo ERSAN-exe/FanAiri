@@ -5,9 +5,10 @@
     { id: 'trivia', href: '/trivia', label: '小知识' },
     { id: 'cards', href: '/cards', label: '全卡面一览' },
     { id: 'music', href: '/music', label: '音乐' },
-    { id: 'illustrations', href: '/illustrations', label: '插画' },
-    { id: 'forum', href: '/forum', label: '讨论区' },
-    { id: 'news', href: '/news', label: '公告' },
+    { id: 'illustrations', href: '/illustrations', label: '插画', updateKey: 'illustrations' },
+    { id: 'forum', href: '/forum', label: '聊天室', updateKey: 'chat' },
+    { id: 'posts', href: '/posts', label: '帖子', updateKey: 'posts' },
+    { id: 'news', href: '/news', label: '公告', updateKey: 'announcements' },
     { id: 'activities', href: '/activities', label: '活动' },
     { id: 'comic', href: '/comic', label: '四格漫画' },
     { id: 'chibi', href: '/chibi', label: '爱莉小屋' },
@@ -19,7 +20,11 @@
       (item) =>
         `<a href="${item.href}" class="nav-link${item.id === page ? ' is-active' : ''}"${
           item.id === page ? ' aria-current="page"' : ''
-        }>${item.label}</a>`,
+        }>${item.label}${
+          item.updateKey
+            ? `<span class="nav-dot" data-update-dot="${item.updateKey}" aria-hidden="true" hidden></span>`
+            : ''
+        }</a>`,
     )
     .join('');
   const background = `
@@ -338,6 +343,24 @@
       <div class="toast-stack" id="toastStack" role="status" aria-live="polite"></div>
       <button class="back-to-top" id="backToTop" type="button" aria-label="回到顶部" title="回到顶部">↑</button>
       <noscript><div class="noscript">这个站点需要启用 JavaScript 才能正常浏览</div></noscript>
+      `,
+    );
+  }
+
+  if (!document.getElementById('notificationDialog')) {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `
+      <dialog class="dialog notification-dialog" id="notificationDialog" aria-labelledby="notificationDialogTitle">
+        <div class="dialog-body">
+          <header class="dialog-head">
+            <h2 id="notificationDialogTitle">消息通知</h2>
+            <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+          </header>
+          <p class="dialog-lead">作品审核状态，以及其他人对你帖子和插画的评论</p>
+          <div class="notification-list" id="notificationMount"></div>
+        </div>
+      </dialog>
       `,
     );
   }

@@ -1,9 +1,9 @@
 (function () {
   const FA = (window.FA = window.FA || {});
-  const { $, el, avatar, closeDialog, openDialog, toast } = FA.ui;
+  const { $, el, avatar, closeDialog, openDialog, toast, timeAgo } = FA.ui;
   const $$ = (selector) => Array.from(document.querySelectorAll(selector));
 
-  const state = { user: null, ready: false };
+  const state = { user: null, ready: false, notificationToken: 0 };
   const listeners = new Set();
 
   function notify() {
@@ -53,18 +53,12 @@
       openProfile();
     });
 
-    const myWorks = el('button', '', '我的作品');
-    myWorks.type = 'button';
-    myWorks.addEventListener('click', () => {
+    const notifications = el('button', '', '消息通知');
+    notifications.type = 'button';
+    notifications.addEventListener('click', () => {
       menu.classList.remove('is-open');
-      if (FA.works && document.body.dataset.page === 'illustrations') {
-        FA.works.setFilter('mine');
-        document.getElementById('illust')?.scrollIntoView({ behavior: 'smooth' });
-        return;
-      }
-      const target = '/illustrations?filter=mine';
-      if (FA.router && typeof FA.router.navigate === 'function') FA.router.navigate(target);
-      else window.location.href = target;
+      chip.setAttribute('aria-expanded', 'false');
+      openNotifications();
     });
 
     const admin = state.user.isAdmin ? el('button', '', '控制后台') : null;
@@ -93,12 +87,14 @@
       closeDialog($('#profileDialog'));
       closeDialog($('#passwordDialog'));
       closeDialog($('#emailDialog'));
+      closeDialog($('#notificationDialog'));
+      state.notificationToken += 1;
       render();
       notify();
       toast('已退出登录，期待再见～', 'success');
     });
 
-    menu.append(settings, myWorks);
+    menu.append(notifications, settings);
     if (admin) menu.appendChild(admin);
     menu.appendChild(logout);
     chip.addEventListener('click', (event) => {
@@ -148,6 +144,143 @@
       if (user.isArtist) entries.push(['tag artist-tag', '画师']);
       entries.forEach(([className, label]) => badges.appendChild(el('span', className, label)));
       badges.hidden = entries.length === 0;
+    }
+  }
+
+  const NOTIFICATION_STATUS = { pending: '审核中', approved: '已通过', rejected: '未通过' };
+
+  function openNotificationTarget(item) {
+    const url = item?.url;
+    if (!url) return;
+    closeDialog($('#notificationDialog'));
+    let target;
+    try {
+      target = new URL(url, window.location.origin);
+    } catch {
+      return;
+    }
+    if (target.pathname === window.location.pathname) {
+      if (item.type === 'post') {
+        const id = target.searchParams.get('post');
+        if (id && FA.posts?.openPostById) {
+          FA.posts.openPostById(id);
+          return;
+        }
+      }
+      if (item.type === 'work') {
+        const id = target.searchParams.get('work');
+        if (id && FA.works?.openWorkById) {
+          FA.works.openWorkById(id);
+          return;
+        }
+      }
+    }
+    if (FA.router?.navigate) FA.router.navigate(target.href);
+    else window.location.href = target.href;
+  }
+
+  function makeNotificationButton(item, className) {
+    const button = el('button', `notification-item ${className}`);
+    button.type = 'button';
+    button.addEventListener('click', () => openNotificationTarget(item));
+    return button;
+  }
+
+  function renderNotifications(data) {
+    const mount = $('#notificationMount');
+    if (!mount) return;
+    mount.textContent = '';
+    const works = Array.isArray(data?.works) ? data.works : [];
+    const comments = Array.isArray(data?.comments) ? data.comments : [];
+    if (!works.length && !comments.length) {
+      const empty = el('div', 'notification-empty');
+      empty.appendChild(el('strong', '', '暂时没有新消息'));
+      empty.appendChild(el('p', '', '作品审核结果和他人评论会显示在这里'));
+      mount.appendChild(empty);
+      return;
+    }
+
+    if (works.length) {
+      const section = el('section', 'notification-section');
+      section.appendChild(el('h3', 'notification-section-title', `作品审核状态`));
+      works.forEach((work) => {
+        const item = { ...work, type: 'work' };
+        const button = makeNotificationButton(item, 'notification-work');
+        const head = el('span', 'notification-item-head');
+        head.appendChild(
+          el(
+            'span',
+            `notification-status is-${work.status}`,
+            NOTIFICATION_STATUS[work.status] || work.status,
+          ),
+        );
+        head.appendChild(el('strong', 'notification-title', work.title));
+        head.appendChild(el('time', '', timeAgo(work.createdAt)));
+        button.appendChild(head);
+        const note =
+          work.status === 'approved'
+            ? '你的插画已通过审核并公开展示'
+            : work.status === 'rejected'
+              ? '你的插画未通过审核，可以删除后重新投稿'
+              : '你的插画正在等待站长审核';
+        button.appendChild(el('span', 'notification-note', note));
+        section.appendChild(button);
+      });
+      mount.appendChild(section);
+    }
+
+    if (comments.length) {
+      const section = el('section', 'notification-section');
+      section.appendChild(el('h3', 'notification-section-title', `最新评论`));
+      comments.forEach((comment) => {
+        const button = makeNotificationButton(comment, 'notification-comment');
+        const head = el('span', 'notification-item-head');
+        head.appendChild(
+          el('span', `notification-type is-${comment.type}`, comment.type === 'post' ? '帖子' : '插画'),
+        );
+        if (comment.author) {
+          const author = el('span', 'notification-author');
+          author.appendChild(avatar(comment.author, 'avatar-xs'));
+          author.appendChild(el('strong', '', comment.author.displayName || '匿名'));
+          head.appendChild(author);
+        }
+        head.appendChild(el('time', '', timeAgo(comment.createdAt)));
+        button.appendChild(head);
+        button.appendChild(
+          el('span', 'notification-note', `评论了「${comment.targetTitle || '内容'}」`),
+        );
+        const body = el('span', 'notification-body');
+        if (FA.reactions) FA.reactions.renderInto(body, comment.body);
+        else body.textContent = comment.body;
+        button.appendChild(body);
+        section.appendChild(button);
+      });
+      mount.appendChild(section);
+    }
+  }
+
+  async function openNotifications() {
+    if (!state.user) {
+      openAuth('login');
+      return;
+    }
+    const dialog = $('#notificationDialog');
+    const mount = $('#notificationMount');
+    if (!dialog || !mount) return;
+    mount.textContent = '';
+    mount.appendChild(el('p', 'notification-loading', '正在加载消息…'));
+    openDialog(dialog);
+    const token = ++state.notificationToken;
+    try {
+      const data = await FA.api.get('/api/notifications');
+      if (token !== state.notificationToken || !state.user) return;
+      renderNotifications(data);
+    } catch (error) {
+      if (token !== state.notificationToken) return;
+      mount.textContent = '';
+      const failed = el('div', 'notification-empty is-error');
+      failed.appendChild(el('strong', '', error.message || '消息加载失败'));
+      mount.appendChild(failed);
     }
   }
 
