@@ -1818,6 +1818,17 @@ img {
   pointer-events: none;
 }
 
+.admin-toasts[popover] {
+  top: auto;
+  right: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+}
+
 .admin-toast {
   padding: 10px 17px;
   border-radius: var(--radius-pill);

@@ -247,14 +247,39 @@
     return Number(value || 0).toLocaleString('zh-CN');
   }
 
+  function raiseToastStack(stack) {
+    if (typeof stack.showPopover !== 'function') return;
+    if (!stack.hasAttribute('popover')) stack.setAttribute('popover', 'manual');
+    try {
+      if (stack.matches(':popover-open')) stack.hidePopover();
+      stack.showPopover();
+    } catch {
+      // 不支持 Popover 的浏览器继续使用普通 fixed 层
+    }
+  }
+
+  function hideToastStack(stack) {
+    if (stack.children.length) return;
+    if (typeof stack.hidePopover !== 'function') return;
+    try {
+      if (stack.matches(':popover-open')) stack.hidePopover();
+    } catch {
+      // 忽略关闭失败
+    }
+  }
+
   function toast(message, type = 'info') {
     const stack = $('#adminToasts');
     if (!stack) return;
     const node = el('div', `admin-toast ${type}`, message);
     stack.appendChild(node);
+    raiseToastStack(stack);
     window.setTimeout(() => {
       node.classList.add('is-leaving');
-      window.setTimeout(() => node.remove(), 300);
+      window.setTimeout(() => {
+        node.remove();
+        hideToastStack(stack);
+      }, 300);
     }, 2800);
   }
 
@@ -2066,6 +2091,7 @@
     const formPanel = el('section', 'admin-panel');
     formPanel.appendChild(el('h3', 'admin-panel-title', '发布公告'));
     const form = el('form', 'admin-form-panel');
+    form.noValidate = true;
     form.style.marginTop = '12px';
 
     const titleField = el('label', 'admin-field');
@@ -2187,8 +2213,14 @@
       event.preventDefault();
       const title = titleInput.value.trim();
       const body = bodyInput.value.trim();
-      if (!title || !body) {
-        toast('请填写公告标题和内容', 'error');
+      if (!title) {
+        toast('请填写公告标题', 'error');
+        titleInput.focus();
+        return;
+      }
+      if (!body) {
+        toast('请填写公告内容', 'error');
+        bodyInput.focus();
         return;
       }
       submit.disabled = true;

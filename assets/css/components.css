@@ -2500,6 +2500,17 @@
   pointer-events: none;
 }
 
+.toast-stack[popover] {
+  top: auto;
+  right: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+}
+
 .toast {
   max-width: 100%;
   padding: 11px 18px;
@@ -5414,7 +5425,29 @@ a[download].is-cooling {
   gap: 7px;
 }
 
-.post-comment-btn,
+.post-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 2px;
+  color: var(--ink-mute);
+  font-size: 11px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+
+.post-stat-icon {
+  display: block;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+}
+
+.post-stat-value {
+  color: inherit;
+}
+
 .post-delete-btn,
 .post-share-btn {
   padding: 5px 10px;
@@ -5426,7 +5459,6 @@ a[download].is-cooling {
   transition: background 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.2s var(--ease);
 }
 
-.post-comment-btn:hover,
 .post-share-btn:hover {
   border-color: rgba(255, 111, 168, 0.4);
   background: var(--pink-mist);
@@ -5722,7 +5754,7 @@ a[download].is-cooling {
   font-size: 11px;
 }
 
-.post-detail-comment-count strong {
+.post-detail-comment-count .post-stat-value {
   color: var(--pink-deep);
 }
 

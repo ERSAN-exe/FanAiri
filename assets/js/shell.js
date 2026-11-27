@@ -340,7 +340,7 @@
         </div>
       </dialog>
 
-      <div class="toast-stack" id="toastStack" role="status" aria-live="polite"></div>
+      <div class="toast-stack" id="toastStack" role="status" aria-live="polite" popover="manual"></div>
       <button class="back-to-top" id="backToTop" type="button" aria-label="回到顶部" title="回到顶部">↑</button>
       <noscript><div class="noscript">这个站点需要启用 JavaScript 才能正常浏览</div></noscript>
       `,

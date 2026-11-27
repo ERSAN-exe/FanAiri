@@ -82,6 +82,38 @@
     return button;
   }
 
+  function makeCommentIcon() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'post-stat-icon');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.8');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    const bubble = document.createElementNS(ns, 'path');
+    bubble.setAttribute(
+      'd',
+      'M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7a8.5 8.5 0 0 1-.9-3.8A8.4 8.4 0 0 1 12.5 3h.5a8.5 8.5 0 0 1 8 8v.5Z',
+    );
+    svg.appendChild(bubble);
+    return svg;
+  }
+
+  function makeCommentStat(post, className = '', valueId = '') {
+    const stat = el('span', `post-stat post-comment-stat${className ? ` ${className}` : ''}`);
+    stat.appendChild(makeCommentIcon());
+    const value = el('span', 'post-stat-value', String(post.comments || 0));
+    if (valueId) value.id = valueId;
+    const label = `共 ${post.comments || 0} 条评论`;
+    stat.title = label;
+    stat.setAttribute('aria-label', label);
+    stat.appendChild(value);
+    return stat;
+  }
+
   function syncPostLikeViews(post) {
     document.querySelectorAll('.post-card').forEach((card) => {
       if (card.dataset.postId !== post.id) return;
@@ -160,15 +192,28 @@
     }
   }
 
-  function updatePostCommentButton(post) {
+  function updatePostCommentCount(post) {
+    const count = Number(post.comments) || 0;
     const card = [...document.querySelectorAll('.post-card')].find(
       (node) => node.dataset.postId === post.id,
     );
-    const button = card?.querySelector('.post-comment-btn');
-    if (button) button.textContent = `评论 ${post.comments || 0}`;
+    const cardStat = card?.querySelector('.post-comment-stat');
+    if (cardStat) {
+      const value = cardStat.querySelector('.post-stat-value');
+      if (value) value.textContent = String(count);
+      const label = `共 ${count} 条评论`;
+      cardStat.title = label;
+      cardStat.setAttribute('aria-label', label);
+    }
     const detailCount = $('#postDetailCommentCount');
     if (detailCount && state.commentsPost?.id === post.id) {
-      detailCount.textContent = String(post.comments || 0);
+      detailCount.textContent = String(count);
+      const detailStat = detailCount.closest('.post-comment-stat');
+      if (detailStat) {
+        const label = `共 ${count} 条评论`;
+        detailStat.title = label;
+        detailStat.setAttribute('aria-label', label);
+      }
     }
   }
 
@@ -261,7 +306,7 @@
           const data = await FA.api.post(`/api/posts/${encodeURIComponent(post.id)}/comments`, { body });
           if (data?.comment) state.comments.push(data.comment);
           post.comments = (post.comments || 0) + 1;
-          updatePostCommentButton(post);
+          updatePostCommentCount(post);
           renderPostComments();
           toast('评论已发布', 'success');
         } catch (error) {
@@ -317,7 +362,7 @@
               await FA.api.del(`/api/post-comments/${encodeURIComponent(comment.id)}`);
               state.comments = state.comments.filter((entry) => entry.id !== comment.id);
               post.comments = Math.max(0, (post.comments || 0) - 1);
-              updatePostCommentButton(post);
+              updatePostCommentCount(post);
               renderPostComments();
               toast('评论已删除', 'success');
             } catch (error) {
@@ -346,7 +391,7 @@
       if (state.commentsPost?.id !== post.id) return;
       state.comments = data && Array.isArray(data.comments) ? data.comments : [];
       post.comments = state.comments.length;
-      updatePostCommentButton(post);
+      updatePostCommentCount(post);
     } catch (error) {
       if (state.commentsPost?.id === post.id) state.commentsError = error.message || '评论加载失败';
     } finally {
@@ -403,13 +448,10 @@
     like.setAttribute('aria-label', post.liked ? '取消点赞' : '点赞这条帖子');
     like.addEventListener('click', () => toggleLike(post, like));
     footer.appendChild(like);
+    footer.appendChild(
+      makeCommentStat(post, 'post-detail-comment-count', 'postDetailCommentCount'),
+    );
     footer.appendChild(makeShareButton(post, 'btn btn-ghost post-share-btn'));
-    const commentCount = el('span', 'post-detail-comment-count');
-    commentCount.appendChild(document.createTextNode('评论 '));
-    const count = el('strong', '', String(post.comments || 0));
-    count.id = 'postDetailCommentCount';
-    commentCount.appendChild(count);
-    footer.appendChild(commentCount);
 
     const viewer = FA.auth.getUser();
     if (post.mine || viewer?.isAdmin) {
@@ -460,10 +502,6 @@
     return openPostById(id);
   }
 
-  function openPostComments(post) {
-    openPostDetail(post);
-  }
-
   function makePostCard(post) {
     const card = el('article', 'post-card');
     card.dataset.postId = post.id;
@@ -501,11 +539,8 @@
     like.setAttribute('aria-label', post.liked ? '取消点赞' : '点赞这条帖子');
     like.addEventListener('click', () => toggleLike(post, like));
     actions.appendChild(like);
+    actions.appendChild(makeCommentStat(post));
     actions.appendChild(makeShareButton(post, 'post-share-btn'));
-    const comments = el('button', 'post-comment-btn', `评论 ${post.comments || 0}`);
-    comments.type = 'button';
-    comments.addEventListener('click', () => openPostComments(post));
-    actions.appendChild(comments);
     const viewer = FA.auth.getUser();
     if (post.mine || viewer?.isAdmin) {
       const remove = el('button', 'post-delete-btn', '删除');
@@ -519,7 +554,7 @@
     card.classList.add('is-clickable');
     card.title = '点击查看帖子详情';
     card.addEventListener('click', (event) => {
-      if (event.target.closest('button, a, input, textarea, select')) return;
+      if (event.target.closest('button, a, input, textarea, select, .post-stat')) return;
       openPostDetail(post);
     });
     return card;
@@ -601,6 +636,7 @@
     composer.appendChild(head);
 
     const form = el('form', 'post-form');
+    form.noValidate = true;
     const titleInput = el('input', 'post-title-input');
     titleInput.id = 'postTitle';
     titleInput.name = 'title';
@@ -616,7 +652,7 @@
     textarea.name = 'body';
     textarea.rows = 5;
     textarea.maxLength = MAX_POST_LENGTH;
-    textarea.placeholder = '正文（选填），支持 Markdown…';
+    textarea.placeholder = '正文';
     textarea.setAttribute('aria-label', '帖子正文（选填）');
     form.appendChild(textarea);
 

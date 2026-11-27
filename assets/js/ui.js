@@ -209,15 +209,40 @@
     return svgPlaceholder(800, 500, label || config.card || '卡面预览', '桃井爱莉', '✧');
   }
 
+  function raiseToastStack(stack) {
+    if (typeof stack.showPopover !== 'function') return;
+    if (!stack.hasAttribute('popover')) stack.setAttribute('popover', 'manual');
+    try {
+      if (stack.matches(':popover-open')) stack.hidePopover();
+      stack.showPopover();
+    } catch {
+      // 不支持 Popover 的浏览器继续使用普通 fixed 层
+    }
+  }
+
+  function hideToastStack(stack) {
+    if (stack.children.length) return;
+    if (typeof stack.hidePopover !== 'function') return;
+    try {
+      if (stack.matches(':popover-open')) stack.hidePopover();
+    } catch {
+      // 忽略关闭失败
+    }
+  }
+
   function toast(message, type = 'info', timeout = 2800) {
     const stack = $('#toastStack');
     if (!stack) return;
     const node = el('div', 'toast', message);
     node.dataset.type = type;
     stack.appendChild(node);
+    raiseToastStack(stack);
     window.setTimeout(() => {
       node.classList.add('is-leaving');
-      window.setTimeout(() => node.remove(), 320);
+      window.setTimeout(() => {
+        node.remove();
+        hideToastStack(stack);
+      }, 320);
     }, timeout);
   }
 
