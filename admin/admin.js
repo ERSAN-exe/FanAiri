@@ -42,7 +42,25 @@
 
   let REACTION_IDS = [];
   let reactionLoadPromise = null;
-  const reactionUrl = (id) => `/res/items/reactions/reaction${String(id).padStart(5, '0')}.png`;
+  const ADMIN_ASSET_PREFIXES = [
+    '/res/',
+    '/user-avatar/',
+    '/user-art/',
+    '/post-image/',
+    '/announcement-img/',
+    '/cover-art/',
+  ];
+
+  /** 后台可能部署在独立子域名，通过 /admin/ 同源别名加载主站资源 */
+  function adminAsset(value) {
+    const url = String(value || '');
+    if (!url || /^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith('/admin/')) return url;
+    const prefix = ADMIN_ASSET_PREFIXES.find((item) => url.startsWith(item));
+    return prefix ? `/admin${url}` : url;
+  }
+
+  const reactionUrl = (id) =>
+    adminAsset(`/res/items/reactions/reaction${String(id).padStart(5, '0')}.png`);
   const reactionToken = (id) => `[[reaction${String(id).padStart(5, '0')}]]`;
 
   function loadReactionIds() {
@@ -1055,7 +1073,7 @@
     const row = el('div', 'admin-review');
     const media = el('div', 'admin-review-media');
     const img = el('img');
-    img.src = work.url;
+    img.src = adminAsset(work.url);
     img.alt = work.title;
     img.loading = 'lazy';
     img.style.cursor = 'zoom-in';
@@ -1134,7 +1152,7 @@
     const row = el('div', 'admin-review admin-image-review');
     const media = el('div', 'admin-review-media');
     const img = el('img');
-    img.src = item.url;
+    img.src = adminAsset(item.url);
     img.alt = item.title || '待审核图片';
     img.loading = 'lazy';
     media.appendChild(img);
@@ -1471,7 +1489,7 @@
     const wrapper = el('div');
     const imageWrap = el('div', 'admin-detail-image');
     const img = el('img');
-    img.src = work.url;
+    img.src = adminAsset(work.url);
     img.alt = work.title;
     imageWrap.appendChild(img);
     wrapper.appendChild(imageWrap);
@@ -1629,8 +1647,12 @@
     avatar.style.background = user.avatarColor || '#FFAACC';
     if (user.avatarUrl) {
       const img = el('img');
-      img.src = user.avatarUrl;
+      img.src = adminAsset(user.avatarUrl);
       img.alt = user.displayName || '用户头像';
+      img.addEventListener('error', () => {
+        img.remove();
+        avatar.textContent = Array.from(user.displayName || '?')[0] || '?';
+      }, { once: true });
       avatar.appendChild(img);
     } else {
       avatar.textContent = Array.from(user.displayName || '?')[0] || '?';

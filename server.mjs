@@ -960,6 +960,42 @@ const PAGE_ROUTES = new Map([
 
 const STATIC_MOUNTS = [
   { prefix: '/assets/', base: path.join(ROOT, 'assets'), allowed: ASSET_EXT, cache: 'no-cache' },
+  {
+    prefix: '/admin/res/',
+    base: RES_DIR,
+    allowed: new Set([...IMAGE_EXT, ...AUDIO_EXT, ...VIDEO_EXT, '.pdf', '.zip', '.ttf', '.otf']),
+    cache: 'public, max-age=60',
+  },
+  {
+    prefix: '/admin/user-avatar/',
+    base: AVATARS_DIR,
+    allowed: IMAGE_EXT,
+    cache: 'public, max-age=300',
+  },
+  {
+    prefix: '/admin/user-art/',
+    base: ILLUS_DIR,
+    allowed: IMAGE_EXT,
+    cache: 'public, max-age=300',
+  },
+  {
+    prefix: '/admin/post-image/',
+    base: POST_IMG_DIR,
+    allowed: new Set([...IMAGE_EXT]),
+    cache: 'public, max-age=86400',
+  },
+  {
+    prefix: '/admin/announcement-img/',
+    base: ANNOUNCEMENT_IMG_DIR,
+    allowed: new Set([...IMAGE_EXT]),
+    cache: 'public, max-age=86400',
+  },
+  {
+    prefix: '/admin/cover-art/',
+    base: COVERS_DIR,
+    allowed: IMAGE_EXT,
+    cache: 'public, max-age=86400',
+  },
   { prefix: '/admin/', base: ADMIN_DIR, allowed: ASSET_EXT, cache: 'no-cache' },
   {
     prefix: '/announcement-img/',
