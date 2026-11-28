@@ -1463,6 +1463,10 @@ img {
   word-break: break-all;
 }
 
+.admin-user-ban-reason {
+  color: #a33b66;
+}
+
 .admin-user-actions {
   display: flex;
   flex-wrap: wrap;

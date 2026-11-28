@@ -15,6 +15,7 @@ import {
   VIDEO_EXT,
   extOf,
   ensureDirs,
+  cleanText,
 } from './lib/store.mjs';
 import {
   HttpError,
@@ -69,6 +70,7 @@ import {
   normalizeEmail,
   sendReviewResultEmail,
   sendAccountChangeEmail,
+  sendAccountStatusEmail,
 } from './lib/email.mjs';
 import { getLibrary } from './lib/library.mjs';
 import { buildComics } from './lib/comics.mjs';
@@ -181,6 +183,12 @@ function sendEmailInBackground(task) {
 
 function findUserForEmail(id) {
   return listAdminUsers().find((user) => user.id === id) || null;
+}
+
+function operatorLabel(user) {
+  if (!user) return '';
+  const role = isOwner(user) ? '站长' : '管理员';
+  return user.username ? `${role} @${user.username}` : role;
 }
 
 async function requireOwnerPassword(ctx, password) {
@@ -808,6 +816,7 @@ router.post('/api/admin/users/:id/role', async (ctx) => {
         changes: [
           after.role === 'admin' ? '管理员权限已开通' : '管理员权限已取消',
         ],
+        operator: operatorLabel(admin),
       }),
     );
   }
@@ -817,7 +826,28 @@ router.post('/api/admin/users/:id/role', async (ctx) => {
 router.post('/api/admin/users/:id/ban', async (ctx) => {
   const admin = requireAdmin(ctx);
   const body = await readJson(ctx.req, 4 * 1024);
-  const users = await setUserBanned(ctx.params.id, Boolean(body.banned), admin);
+  const banned = Boolean(body.banned);
+  const reason = banned ? cleanText(body.reason, 500, '封禁原因') : '';
+  const before = findUserForEmail(ctx.params.id);
+  const users = await setUserBanned(ctx.params.id, banned, admin, reason);
+  const after = users.find((user) => user.id === ctx.params.id) || null;
+  if (before && after && Boolean(before.banned) !== Boolean(after.banned) && after.email) {
+    sendEmailInBackground(
+      sendAccountStatusEmail({
+        email: after.email,
+        displayName: after.displayName,
+        title: after.banned ? 'FanAiri 账号已被封禁' : 'FanAiri 账号封禁已解除',
+        lines: after.banned
+          ? [
+              '你的 FanAiri 账号已被管理员封禁。',
+              `封禁原因：${after.bannedReason || '未填写'}`,
+              '封禁期间你无法登录或使用账号功能。',
+            ]
+          : ['你的 FanAiri 账号封禁已解除，现在可以重新登录。'],
+        operator: operatorLabel(admin),
+      }),
+    );
+  }
   sendJson(ctx.res, 200, { users });
 });
 
@@ -836,6 +866,7 @@ router.post('/api/admin/users/:id/badge', async (ctx) => {
         email: after.email,
         displayName: after.displayName,
         changes: [`${label}标识已${value ? '开通' : '取消'}`],
+        operator: operatorLabel(admin),
       }),
     );
   }
@@ -844,8 +875,24 @@ router.post('/api/admin/users/:id/badge', async (ctx) => {
 
 router.delete('/api/admin/users/:id', async (ctx) => {
   const body = await readJson(ctx.req, 4 * 1024);
+  const reason = cleanText(body.reason, 500, '删除原因');
+  const before = findUserForEmail(ctx.params.id);
   const owner = await requireOwnerPassword(ctx, body.password);
   const users = await deleteUser(ctx.params.id, owner);
+  if (before?.email) {
+    sendEmailInBackground(
+      sendAccountStatusEmail({
+        email: before.email,
+        displayName: before.displayName,
+        title: 'FanAiri 账号已被删除',
+        lines: [
+          '你的 FanAiri 账号已被站长删除，账号数据将无法恢复。',
+          `删除原因：${reason}`,
+        ],
+        operator: operatorLabel(owner),
+      }),
+    );
+  }
   sendJson(ctx.res, 200, { users });
 });
 
@@ -900,6 +947,7 @@ router.post('/api/admin/works/:id/status', async (ctx) => {
           title: work.title,
           status: work.status,
           reason: work.rejectionReason,
+          operator: operatorLabel(user),
         }),
       );
     }
@@ -950,6 +998,7 @@ router.post('/api/admin/post-images/:id/status', async (ctx) => {
           title: postTitle || '帖子图片',
           status: image.status,
           reason: image.rejectionReason,
+          operator: operatorLabel(user),
         }),
       );
     }

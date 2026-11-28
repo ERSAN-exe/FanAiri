@@ -373,11 +373,18 @@
     if (rejectReasonResolver) closeRejectReason(null);
     const title = $('#rejectReasonTitle');
     const message = $('#rejectReasonMessage');
+    const label = $('#rejectReasonLabel');
     const input = $('#rejectReasonInput');
     const error = $('#rejectReasonError');
+    const ok = $('#rejectReasonOk');
     if (title) title.textContent = options.title || '填写拒绝原因';
     if (message) message.textContent = options.message || '';
-    if (input) input.value = '';
+    if (label) label.textContent = options.label || '拒绝原因';
+    if (ok) ok.textContent = options.okText || '确认拒绝';
+    if (input) {
+      input.value = '';
+      input.placeholder = options.placeholder || '请填写拒绝原因，用户会在通知中看到';
+    }
     if (error) {
       error.textContent = '';
       error.hidden = true;
@@ -784,6 +791,17 @@
     return el('span', 'admin-badge approved', STATUS_LABELS.approved);
   }
 
+  function reviewCooldownRemaining(item) {
+    const changedAt = Date.parse(item?.reviewChangedAt || '');
+    if (!Number.isFinite(changedAt)) return 0;
+    return Math.max(0, changedAt + 10 * 60 * 1000 - Date.now());
+  }
+
+  function formatReviewCooldown(ms) {
+    const minutes = Math.max(1, Math.ceil(ms / 60000));
+    return `${minutes} 分钟`;
+  }
+
   function sectionHead(title, sub, actions = null) {
     const head = el('div', 'admin-section-head');
     const text = el('div');
@@ -1149,20 +1167,30 @@
     }
 
     const actions = el('div', 'admin-review-actions');
-    if (work.status !== 'approved') {
+    const reviewCooldown = reviewCooldownRemaining(work);
+    const reviewLocked = reviewCooldown > 0;
+    if (reviewLocked) {
       actions.appendChild(
-        button('通过', 'admin-btn approve small', () => changeWorkStatus(work.id, 'approved')),
+        el(
+          'span',
+          'admin-muted',
+          `审核冷却中，约 ${formatReviewCooldown(reviewCooldown)} 后可再次操作`,
+        ),
       );
     }
-    if (work.status !== 'rejected') {
-      actions.appendChild(
-        button('拒绝', 'admin-btn danger small', () => rejectWork(work)),
-      );
+    const addStatusButton = (label, className, handler) => {
+      const node = button(label, className, handler);
+      node.disabled = reviewLocked;
+      actions.appendChild(node);
+    };
+    if (work.status !== 'approved') {
+      addStatusButton('通过', 'admin-btn approve small', () => changeWorkStatus(work.id, 'approved'));
+    }
+    if (work.status === 'pending') {
+      addStatusButton('拒绝', 'admin-btn danger small', () => rejectWork(work));
     }
     if (work.status !== 'pending') {
-      actions.appendChild(
-        button('转为待审', 'admin-btn soft small', () => changeWorkStatus(work.id, 'pending')),
-      );
+      addStatusButton('转为待审', 'admin-btn soft small', () => changeWorkStatus(work.id, 'pending'));
     }
     actions.appendChild(button('查看', 'admin-btn ghost small', () => openWorkDetail(work)));
     actions.appendChild(button('删除', 'admin-btn danger small', () => removeWork(work)));
@@ -1236,17 +1264,28 @@
     else if (item.kind === 'post') metaParts.push('尚未关联帖子');
     body.appendChild(el('div', 'admin-review-meta', metaParts.join(' · ')));
     const actions = el('div', 'admin-review-actions');
-    actions.appendChild(
-      button('通过', 'admin-btn approve small', () => {
-        if (item.kind === 'post') changePostImageStatus(item.id, 'approved');
-        else changeWorkStatus(item.id, 'approved');
-      }),
-    );
-    actions.appendChild(
-      button('拒绝', 'admin-btn danger small', () => {
-        rejectImageReview(item);
-      }),
-    );
+    const reviewCooldown = reviewCooldownRemaining(item);
+    const reviewLocked = reviewCooldown > 0;
+    if (reviewLocked) {
+      actions.appendChild(
+        el(
+          'span',
+          'admin-muted',
+          `审核冷却中，约 ${formatReviewCooldown(reviewCooldown)} 后可再次操作`,
+        ),
+      );
+    }
+    const approve = button('通过', 'admin-btn approve small', () => {
+      if (item.kind === 'post') changePostImageStatus(item.id, 'approved');
+      else changeWorkStatus(item.id, 'approved');
+    });
+    approve.disabled = reviewLocked;
+    actions.appendChild(approve);
+    const reject = button('拒绝', 'admin-btn danger small', () => {
+      rejectImageReview(item);
+    });
+    reject.disabled = reviewLocked;
+    actions.appendChild(reject);
     body.appendChild(actions);
     row.appendChild(body);
     return row;
@@ -1289,6 +1328,7 @@
         title: work.title,
         author: work.author,
         createdAt: work.createdAt,
+        reviewChangedAt: work.reviewChangedAt,
       }));
     const pendingPosts = state.postImages
       .filter((image) => image.status === 'pending')
@@ -1300,6 +1340,7 @@
         postTitle: image.postTitle,
         author: image.author,
         createdAt: image.createdAt,
+        reviewChangedAt: image.reviewChangedAt,
       }));
     const items = [...pendingPosts, ...pendingWorks].sort(
       (a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0),
@@ -1587,21 +1628,38 @@
 
     const actions = el('div', 'admin-btn-row');
     actions.style.marginTop = '14px';
-    if (work.status !== 'approved') {
+    const reviewCooldown = reviewCooldownRemaining(work);
+    const reviewLocked = reviewCooldown > 0;
+    if (reviewLocked) {
       actions.appendChild(
-        button('通过', 'admin-btn approve small', () => {
-          changeWorkStatus(work.id, 'approved').then(closeDetail);
-        }),
+        el(
+          'span',
+          'admin-muted',
+          `审核冷却中，约 ${formatReviewCooldown(reviewCooldown)} 后可再次操作`,
+        ),
       );
     }
-    if (work.status !== 'rejected') {
-      actions.appendChild(
-        button('拒绝', 'admin-btn danger small', () => {
-          rejectWork(work).then((ok) => {
-            if (ok) closeDetail();
-          });
-        }),
-      );
+    const addStatusButton = (label, className, handler) => {
+      const node = button(label, className, handler);
+      node.disabled = reviewLocked;
+      actions.appendChild(node);
+    };
+    if (work.status !== 'approved') {
+      addStatusButton('通过', 'admin-btn approve small', () => {
+        changeWorkStatus(work.id, 'approved').then(closeDetail);
+      });
+    }
+    if (work.status === 'pending') {
+      addStatusButton('拒绝', 'admin-btn danger small', () => {
+        rejectWork(work).then((ok) => {
+          if (ok) closeDetail();
+        });
+      });
+    }
+    if (work.status !== 'pending') {
+      addStatusButton('转为待审', 'admin-btn soft small', () => {
+        changeWorkStatus(work.id, 'pending').then(closeDetail);
+      });
     }
     actions.appendChild(
       button('删除', 'admin-btn danger small', () => {
@@ -1641,17 +1699,29 @@
 
   async function toggleUserBan(user) {
     const banned = !user.banned;
-    const confirmed = await confirmAction({
-      title: banned ? '封禁用户' : '解封用户',
-      message: `确定要${banned ? '封禁' : '解封'}「${user.displayName}」吗？`,
-      okText: banned ? '封禁' : '解封',
-      danger: banned,
-    });
-    if (!confirmed) return;
+    let reason = '';
+    if (banned) {
+      reason = await askRejectReason({
+        title: '封禁用户',
+        message: `请填写封禁「${user.displayName}」的原因，用户会收到邮件通知。`,
+        label: '封禁原因',
+        placeholder: '请填写封禁原因',
+        okText: '确认封禁',
+      });
+      if (reason === null) return;
+    } else {
+      const confirmed = await confirmAction({
+        title: '解封用户',
+        message: `确定要解封「${user.displayName}」吗？`,
+        okText: '解封',
+        danger: false,
+      });
+      if (!confirmed) return;
+    }
     try {
       const data = await request(`/api/admin/users/${encodeURIComponent(user.id)}/ban`, {
         method: 'POST',
-        body: { banned },
+        body: { banned, reason },
       });
       if (Array.isArray(data.users)) state.users = data.users;
       toast(banned ? '用户已封禁' : '用户已解封', 'success');
@@ -1699,6 +1769,14 @@
       toast('只有站长可以删除用户', 'error');
       return;
     }
+    const reason = await askRejectReason({
+      title: '删除用户',
+      message: `请填写删除「${user.displayName}」的原因，用户会收到邮件通知。删除后无法恢复。`,
+      label: '删除原因',
+      placeholder: '请填写删除原因',
+      okText: '继续删除',
+    });
+    if (reason === null) return;
     const confirmed = await confirmAction({
       title: '删除用户',
       message: `确定删除用户「${user.displayName}」吗？用户文件会被永久删除`,
@@ -1714,7 +1792,7 @@
     try {
       const data = await request(`/api/admin/users/${encodeURIComponent(user.id)}`, {
         method: 'DELETE',
-        body: { password },
+        body: { password, reason },
       });
       if (Array.isArray(data.users)) state.users = data.users;
       toast('用户已删除', 'success');
@@ -1722,6 +1800,31 @@
     } catch (error) {
       toast(error.message || '删除失败', 'error');
     }
+  }
+
+  const IDENTITY_CHANGE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+  function identityCooldownRemaining(user) {
+    const changedAt = Date.parse(user?.identityChangedAt || '');
+    if (!Number.isFinite(changedAt)) return 0;
+    return Math.max(0, changedAt + IDENTITY_CHANGE_COOLDOWN_MS - Date.now());
+  }
+
+  function formatCooldownRemaining(ms) {
+    const hours = Math.max(1, Math.ceil(ms / (60 * 60 * 1000)));
+    return `${hours} 小时`;
+  }
+
+  function maskEmail(value) {
+    const email = String(value || '').trim();
+    if (!email) return '未填写邮箱';
+    const at = email.lastIndexOf('@');
+    if (at <= 0) return email;
+    const local = email.slice(0, at);
+    const domain = email.slice(at);
+    if (local.length <= 1) return `${local}${domain}`;
+    if (local.length <= 3) return `${local[0]}${'*'.repeat(local.length - 1)}${domain}`;
+    return `${local.slice(0, 3)}${'*'.repeat(local.length - 3)}${domain}`;
   }
 
   function userCard(user) {
@@ -1761,9 +1864,12 @@
 
     const meta = el('div', 'admin-user-meta');
     meta.appendChild(el('span', '', `@${user.username}`));
-    meta.appendChild(el('span', '', user.email || '未填写邮箱'));
+    meta.appendChild(el('span', '', maskEmail(user.email)));
     meta.appendChild(el('span', '', `注册于 ${fmtDate(user.createdAt)}`));
     if (user.lastLoginAt) meta.appendChild(el('span', '', `最近登录 ${fmtAgo(user.lastLoginAt)}`));
+    if (user.banned && user.bannedReason) {
+      meta.appendChild(el('span', 'admin-user-ban-reason', `封禁原因：${user.bannedReason}`));
+    }
     body.appendChild(meta);
 
     const actions = el('div', 'admin-user-actions');
@@ -1772,23 +1878,40 @@
     } else if (user.username === '01ersan23') {
       actions.appendChild(el('span', 'admin-muted', '站长账号'));
     } else {
-      if (state.user?.isOwner) {
+      const cooldown = identityCooldownRemaining(user);
+      const identityLocked = cooldown > 0;
+      if (identityLocked) {
         actions.appendChild(
-          button(user.role === 'admin' ? '取消管理员' : '设为管理员', 'admin-btn soft small', () =>
-            changeUserRole(user),
+          el(
+            'span',
+            'admin-muted',
+            `身份修改冷却中，约 ${formatCooldownRemaining(cooldown)} 后可再次修改`,
           ),
         );
       }
-      actions.appendChild(
-        button(user.sponsor ? '取消赞助者' : '设为赞助者', 'admin-btn soft small', () =>
-          toggleUserBadge(user, 'sponsor'),
-        ),
+      if (state.user?.isOwner) {
+        const roleButton = button(
+          user.role === 'admin' ? '取消管理员' : '设为管理员',
+          'admin-btn soft small',
+          () => changeUserRole(user),
+        );
+        roleButton.disabled = identityLocked;
+        actions.appendChild(roleButton);
+      }
+      const sponsorButton = button(
+        user.sponsor ? '取消赞助者' : '设为赞助者',
+        'admin-btn soft small',
+        () => toggleUserBadge(user, 'sponsor'),
       );
-      actions.appendChild(
-        button(user.artist ? '取消画师' : '设为画师', 'admin-btn soft small', () =>
-          toggleUserBadge(user, 'artist'),
-        ),
+      sponsorButton.disabled = identityLocked;
+      actions.appendChild(sponsorButton);
+      const artistButton = button(
+        user.artist ? '取消画师' : '设为画师',
+        'admin-btn soft small',
+        () => toggleUserBadge(user, 'artist'),
       );
+      artistButton.disabled = identityLocked;
+      actions.appendChild(artistButton);
       actions.appendChild(
         button(user.banned ? '解封' : '封禁', 'admin-btn ghost small', () => toggleUserBan(user)),
       );
@@ -2451,7 +2574,8 @@
     const reason = String(input?.value || '').trim();
     if (!reason) {
       if (error) {
-        error.textContent = '请填写拒绝原因，用户会在通知中看到';
+        const label = $('#rejectReasonLabel')?.textContent || '原因';
+        error.textContent = `请填写${label}`;
         error.hidden = false;
       }
       input?.focus();
