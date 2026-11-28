@@ -359,18 +359,26 @@ sudo -u fanairi bash -lc 'cd /opt/fanairi && npm install --omit=dev'
 sudo -u fanairi bash -lc 'cd /opt/fanairi && npm run check'
 ```
 
-项目本身没有第三方运行时依赖，但保留这一步可以确保 npm 环境和脚本可用
+项目本身没有前端构建依赖；缩略图生成需要 Python 3 + Pillow：
+
+```bash
+python3 -m pip install Pillow
+```
+
+未安装 Pillow 时服务仍可运行，但列表会回退原图。
 
 ### 5.3 同步 `res/`
 
 `res/` 不在 Git 中，但包含卡面、歌曲、插画、视频、表情等素材，约 1.6GB
 
-同步前先在本地生成卡面列表缩略图（需要 Pillow，脚本会把 WebP 写入 `res/Cards/.thumbs/`）：
+同步前先生成所有列表缩略图（卡面、活动、插画、帖子图片，WebP 会写入各自的 `.thumbs/`）：
 
 ```bash
 cd /Users/01ersan23/FanAiri
-python3 scripts/generate-card-thumbs.py
+npm run thumbs
 ```
+
+也可以在部署后由服务端在首次读取时自动生成；预生成能避免首次打开页面变慢。
 
 然后在**本地**同步整个 `res/`；`.thumbs` 是隐藏目录，rsync 会一并上传：
 

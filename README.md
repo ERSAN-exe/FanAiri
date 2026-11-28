@@ -114,7 +114,8 @@ res/
 - 也可用后缀区分，例如 `airi_001_untrained.png` 与 `airi_001_trained.png`、`airi_001_u.jpg` 与 `airi_001_t.png`，会自动去掉 `_untrained` / `_trained` / `_u` / `_t` / `特训前` / `特训后` / `未觉醒` / `觉醒` / `花前` / `花后` 等后缀 
 - 稀有度会尝试从目录名或文件名识别，例如 `4star`、`★4`、`rarity_4`、`r4`；生日卡、1★ / 2★ 等没有前后篇的图片会作为单张卡面独立展示 
 - 卡面页默认按稀有度分组；特训前使用 `res/pictures/花前星星.png`，特训后使用 `res/pictures/花后星星.png`，生日卡使用 `res/pictures/生日卡标识.png` 
-- 卡面列表只加载 `res/Cards/.thumbs/` 下预生成的 WebP 缩略图，点击卡面打开详情后才加载完整卡面；新增或替换卡面图片后运行 `python3 scripts/generate-card-thumbs.py` 生成缩略图，缺失时会自动回退原图
+- 卡面列表只加载 `res/Cards/.thumbs/` 下自动生成的 WebP 缩略图，点击卡面打开详情后才加载完整卡面；活动、插画、帖子图片也会在服务端生成 `.thumbs/` 缩略图，列表和后台审核只加载缩略图，详情弹窗才下载原图
+- 缩略图由 Python 3 + Pillow 自动生成；新增大量图片后可运行 `npm run thumbs` 预生成，缺少 Pillow 或生成失败时会自动回退原图
 - 可选 `res/Cards/meta.json` 覆盖标题与稀有度：
 
 ```json
@@ -523,6 +524,7 @@ curl -fsS http://localhost:3000/api/events | head -c 500
 - `res/items/reactions`：聊天室表情包图片；文件名保持 `reaction00001.png` – `reaction00013.png` 即可自动显示；Linux 服务器区分大小写，扩展名需与实际文件一致
 - `res/items/airimojis`：友情链接页可下载的爱莉动图；服务端会自动列出所有 GIF
 - `res/items/airimojis/thumbs`：动图首帧 WebP 缩略图，友情链接页默认只加载这里，不自动下载 GIF；新增 GIF 后运行 `python3 scripts/generate-airimojis-thumbs.py` 生成缩略图
+- 卡面、活动、插画、帖子图片的 `.thumbs/` 缩略图会在首次读取或上传时自动生成；也可运行 `npm run thumbs` 批量预生成（需要 Pillow），未生成成功时页面自动回退原图
 - `res/items/爱莉表情包.zip`：友情链接页「下载压缩包」按钮指向的整包文件
 - `res/videos`：存放站点视频资源，支持 `MP4` / `WebM` / `OGV` / `MOV` / `M4V` / `MKV` 
 - 这些目录都不会出现在插画作品墙 

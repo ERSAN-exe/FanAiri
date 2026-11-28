@@ -34,14 +34,14 @@
       .replace(/'/g, '&#39;');
   }
 
-  function renderPostMarkdown(post) {
+  function renderPostMarkdown(post, { detail = false } = {}) {
     if (!FA.markdown || typeof FA.markdown.render !== 'function') {
       return `<p>${escapeHtml(post.body || '').replace(/\n/g, '<br>')}</p>`;
     }
-    const statuses = new Map(
+    const images = new Map(
       (Array.isArray(post.images) ? post.images : []).map((image) => [
         new URL(image.url, window.location.href).pathname,
-        image.status,
+        image,
       ]),
     );
     const escape = FA.markdown.escapeHtml;
@@ -54,15 +54,30 @@
           return '';
         }
         if (!pathname.startsWith('/post-image/')) return '';
-        const status = statuses.get(pathname);
-        if (status === 'approved') {
-          return `<img src="${escape(pathname)}" alt="${escape(alt)}" loading="lazy" decoding="async">`;
+        const image = images.get(pathname);
+        if (image?.status === 'approved') {
+          const src = detail
+            ? image.url
+            : image.thumbUrl || image.url || pathname;
+          const fallback = detail ? '' : ` data-full-src="${escape(image.url)}"`;
+          return `<img src="${escape(src)}" alt="${escape(alt)}" loading="${
+            detail ? 'eager' : 'lazy'
+          }" decoding="async"${fallback}>`;
         }
-        if (status === 'pending' || !status) {
+        if (image?.status === 'pending' || !image) {
           return '<span class="post-image-placeholder pending">图片审核中</span>';
         }
         return '<span class="post-image-placeholder rejected">图片未通过审核</span>';
       },
+    });
+  }
+
+  function bindPostImageFallbacks(root) {
+    root.querySelectorAll('img[data-full-src]').forEach((img) => {
+      img.addEventListener('error', () => {
+        const full = img.dataset.fullSrc;
+        if (full && img.getAttribute('src') !== full) img.src = full;
+      });
     });
   }
 
@@ -431,7 +446,8 @@
     if (post.title) article.appendChild(el('h2', 'post-detail-title', post.title));
     if (post.body) {
       const body = el('div', 'post-detail-body markdown-body');
-      body.innerHTML = renderPostMarkdown(post);
+      body.innerHTML = renderPostMarkdown(post, { detail: true });
+      bindPostImageFallbacks(body);
       article.appendChild(body);
     } else {
       article.appendChild(el('p', 'post-detail-empty', '这条帖子没有正文'));
@@ -529,6 +545,7 @@
     if (post.title) card.appendChild(el('h3', 'post-title', post.title));
     const body = el('div', 'post-body markdown-body');
     body.innerHTML = renderPostMarkdown(post);
+    bindPostImageFallbacks(body);
     card.appendChild(body);
 
     const footer = el('footer', 'post-card-foot');

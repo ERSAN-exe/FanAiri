@@ -1138,10 +1138,15 @@
     const row = el('div', 'admin-review');
     const media = el('div', 'admin-review-media');
     const img = el('img');
-    img.src = adminAsset(work.url);
+    const original = adminAsset(work.url);
+    img.src = adminAsset(work.thumbUrl || work.url);
     img.alt = work.title;
     img.loading = 'lazy';
+    img.decoding = 'async';
     img.style.cursor = 'zoom-in';
+    img.addEventListener('error', () => {
+      if (img.getAttribute('src') !== original) img.src = original;
+    });
     img.addEventListener('click', () => openWorkDetail(work));
     media.appendChild(img);
     row.appendChild(media);
@@ -1243,9 +1248,16 @@
     const row = el('div', 'admin-review admin-image-review');
     const media = el('div', 'admin-review-media');
     const img = el('img');
-    img.src = adminAsset(item.url);
+    const original = adminAsset(item.url);
+    img.src = adminAsset(item.thumbUrl || item.url);
     img.alt = item.title || '待审核图片';
     img.loading = 'lazy';
+    img.decoding = 'async';
+    img.style.cursor = 'zoom-in';
+    img.addEventListener('error', () => {
+      if (img.getAttribute('src') !== original) img.src = original;
+    });
+    img.addEventListener('click', () => openImageDetail(item));
     media.appendChild(img);
     media.appendChild(el('span', `admin-image-source ${item.kind}`, item.kind === 'post' ? '帖子' : '插画'));
     row.appendChild(media);
@@ -1318,6 +1330,24 @@
       : changeWorkStatus(item.id, 'rejected', reason);
   }
 
+  function openImageDetail(item) {
+    const wrapper = el('div');
+    const imageWrap = el('div', 'admin-detail-image');
+    const img = el('img');
+    img.src = adminAsset(item.url);
+    img.alt = item.title || '图片';
+    imageWrap.appendChild(img);
+    wrapper.appendChild(imageWrap);
+
+    const meta = el('div', 'admin-detail-meta');
+    meta.appendChild(el('span', '', `作者：${item.author ? item.author.displayName : '—'}`));
+    meta.appendChild(el('span', '', fmtDate(item.createdAt)));
+    meta.appendChild(el('span', '', item.id));
+    if (item.postTitle) meta.appendChild(el('span', '', `所属帖子：${item.postTitle}`));
+    wrapper.appendChild(meta);
+    openDetail(item.title || '图片详情', wrapper);
+  }
+
   function renderImages(root) {
     const pendingWorks = state.works
       .filter((work) => work.status === 'pending')
@@ -1325,6 +1355,7 @@
         kind: 'illustration',
         id: work.id,
         url: work.url,
+        thumbUrl: work.thumbUrl,
         title: work.title,
         author: work.author,
         createdAt: work.createdAt,
@@ -1336,6 +1367,7 @@
         kind: 'post',
         id: image.id,
         url: image.url,
+        thumbUrl: image.thumbUrl,
         title: image.postTitle || '帖子图片',
         postTitle: image.postTitle,
         author: image.author,

@@ -1,6 +1,6 @@
 (function () {
   const FA = (window.FA = window.FA || {});
-  const { $, el, avatar, placeholder, toast, timeAgo, openDialog, closeDialog, confirmAction, shareLink } = FA.ui;
+  const { $, el, avatar, placeholder, toast, timeAgo, openDialog, closeDialog, confirmAction, shareLink, setPreviewImage } = FA.ui;
 
   const state = {
     works: [],
@@ -122,10 +122,14 @@
     media.type = 'button';
     media.setAttribute('aria-label', `查看作品：${work.title}`);
     const img = el('img');
-    img.src = work.url || placeholder('card', work.title);
+    const full = work.url || placeholder('card', work.title);
+    img.src = work.thumbUrl || full;
     img.alt = work.title || '插画作品';
     img.loading = 'lazy';
     img.decoding = 'async';
+    img.addEventListener('error', () => {
+      if (img.getAttribute('src') !== full) img.src = full;
+    });
     media.appendChild(img);
     const badge = statusBadge(work);
     if (badge) media.appendChild(badge);
@@ -447,9 +451,19 @@
 
     const media = el('div', 'work-detail-media');
     const img = el('img');
-    img.src = work.url || placeholder('card', work.title);
-    img.alt = work.title || '插画作品';
+    const full = work.url || placeholder('card', work.title);
+    const status = el('p', 'preview-loading');
+    status.hidden = true;
+    setPreviewImage(
+      img,
+      work.thumbUrl || full,
+      full,
+      work.title || '插画作品',
+      status,
+    );
     media.appendChild(img);
+    const preview = el('div', 'work-detail-preview');
+    preview.append(media, status);
 
     const info = el('div', 'work-detail-info');
     info.appendChild(el('h3', '', work.title || '未命名作品'));
@@ -510,7 +524,7 @@
 
     const commentsMount = el('div', 'work-comments-mount');
     commentsMount.id = 'workCommentsMount';
-    container.append(media, info, commentsMount);
+    container.append(preview, info, commentsMount);
     renderComments(work);
   }
 

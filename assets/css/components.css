@@ -2370,7 +2370,8 @@
   align-items: start;
 }
 
-.card-detail-preview {
+.card-detail-preview,
+.work-detail-preview {
   display: flex;
   min-width: 0;
   flex-direction: column;

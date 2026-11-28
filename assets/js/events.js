@@ -191,7 +191,7 @@
       bg.hidden = !event.bgUrl;
       setPreviewImage(
         bg,
-        event.bannerUrl,
+        event.bgThumb || event.bgUrl,
         event.bgUrl,
         `${event.name} 活动背景`,
         $('#eventLoadStatus'),
@@ -217,10 +217,14 @@
     const card = el('button', 'event-card');
     card.type = 'button';
     const image = el('img', 'event-thumb');
-    image.src = event.bannerUrl;
+    const thumb = event.bannerThumb || event.bannerUrl;
+    image.src = thumb;
     image.alt = event.name;
     image.loading = 'lazy';
     image.decoding = 'async';
+    image.addEventListener('error', () => {
+      if (image.getAttribute('src') !== event.bannerUrl) image.src = event.bannerUrl;
+    });
     const copy = el('span', 'event-card-copy');
     copy.appendChild(el('span', 'event-card-kicker', `EVENT ${event.id}`));
     copy.appendChild(makeBadges(event));
