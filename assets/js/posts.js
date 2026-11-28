@@ -549,7 +549,7 @@
       actions.appendChild(remove);
     }
     footer.appendChild(actions);
-    footer.appendChild(el('span', 'post-foot-note', post.mine ? '你发布的帖子' : '喜欢就点个赞吧'));
+    footer.appendChild(el('span', 'post-foot-note', post.mine ? '你发布的帖子' : 'FanAiri'));
     card.appendChild(footer);
     card.classList.add('is-clickable');
     card.title = '点击查看帖子详情';
