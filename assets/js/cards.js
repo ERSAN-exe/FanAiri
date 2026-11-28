@@ -334,6 +334,7 @@
         ? state.dialogSide
         : currentSide(card);
     const image = $('#cardDialogImage');
+    const status = $('#cardDialogLoadStatus');
     const full = side === 'trained' ? card.trained || card.untrained : card.untrained || card.trained;
     const thumb =
       side === 'trained'
@@ -348,6 +349,7 @@
         hasBothSides(card)
           ? `${card.title} ${side === 'trained' ? '特训后' : '特训前'}`
           : card.title,
+        status,
       );
     }
 

@@ -51,8 +51,11 @@
         <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
       </header>
       <div class="card-detail">
-        <div class="card-detail-media">
-          <img id="cardDialogImage" alt="">
+        <div class="card-detail-preview">
+          <div class="card-detail-media">
+            <img id="cardDialogImage" alt="">
+          </div>
+          <p class="preview-loading" id="cardDialogLoadStatus" hidden>正在加载原图：0%</p>
         </div>
         <div class="card-detail-info">
           <div class="card-dialog-stars" id="cardDialogRarity" hidden></div>

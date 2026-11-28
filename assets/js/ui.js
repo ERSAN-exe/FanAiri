@@ -210,14 +210,68 @@
   }
 
   const loadedPreviews = new Set();
+  const previewObjectUrls = new WeakMap();
+  const previewControllers = new WeakMap();
+
+  function setPreviewStatus(status, percent) {
+    if (!status) return;
+    if (percent === null) {
+      status.hidden = true;
+      status.textContent = '';
+      return;
+    }
+    const value = Math.max(0, Math.min(100, Math.round(percent)));
+    status.hidden = false;
+    status.textContent = `正在加载原图：${value}%`;
+  }
+
+  function releasePreviewObjectUrl(image) {
+    const url = previewObjectUrls.get(image);
+    if (!url) return;
+    previewObjectUrls.delete(image);
+    URL.revokeObjectURL(url);
+  }
+
+  async function readPreviewBlob(response, report) {
+    const total = Number(response.headers.get('content-length')) || 0;
+    if (!response.body || typeof response.body.getReader !== 'function') {
+      const blob = await response.blob();
+      report(100);
+      return blob;
+    }
+    const reader = response.body.getReader();
+    const chunks = [];
+    let loaded = 0;
+    let lastPercent = -1;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      chunks.push(value);
+      loaded += value.length;
+      if (total > 0) {
+        const percent = Math.min(99, Math.floor((loaded / total) * 100));
+        if (percent !== lastPercent) {
+          lastPercent = percent;
+          report(percent);
+        }
+      }
+    }
+    report(100);
+    return new Blob(chunks, { type: response.headers.get('content-type') || '' });
+  }
 
   /** 先显示轻量预览图，再在后台加载原图；快速切换时不会被旧请求覆盖 */
-  function setPreviewImage(image, previewSrc, fullSrc, alt = '') {
+  function setPreviewImage(image, previewSrc, fullSrc, alt = '', status = null) {
     if (!image) return;
     const preview = String(previewSrc || '').trim();
     const full = String(fullSrc || '').trim();
     image.alt = alt;
     image.dataset.fullSrc = full;
+    previewControllers.get(image)?.abort();
+    previewControllers.delete(image);
+    releasePreviewObjectUrl(image);
+    setPreviewStatus(status, null);
     if (!full) {
       image.removeAttribute('src');
       return;
@@ -232,17 +286,39 @@
     }
 
     image.src = preview;
-    const loader = new Image();
-    loader.decoding = 'async';
-    loader.onload = () => {
-      loadedPreviews.add(full);
-      if (image.dataset.fullSrc !== full) return;
-      image.src = full;
+    setPreviewStatus(status, 0);
+    const controller = new AbortController();
+    previewControllers.set(image, controller);
+    const report = (percent) => {
+      if (previewControllers.get(image) === controller) setPreviewStatus(status, percent);
     };
-    loader.onerror = () => {
-      /* 保留预览图，避免切换失败时出现空白 */
-    };
-    loader.src = full;
+
+    (async () => {
+      try {
+        const response = await fetch(full, {
+          credentials: 'same-origin',
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const blob = await readPreviewBlob(response, report);
+        loadedPreviews.add(full);
+        if (previewControllers.get(image) !== controller || image.dataset.fullSrc !== full) return;
+
+        const objectUrl = URL.createObjectURL(blob);
+        previewObjectUrls.set(image, objectUrl);
+        image.addEventListener(
+          'load',
+          () => {
+            report(null);
+          },
+          { once: true },
+        );
+        image.addEventListener('error', () => report(null), { once: true });
+        image.src = objectUrl;
+      } catch (error) {
+        if (error.name !== 'AbortError') report(null);
+      }
+    })();
   }
 
   function raiseToastStack(stack) {

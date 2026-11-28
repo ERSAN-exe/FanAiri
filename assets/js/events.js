@@ -189,7 +189,13 @@
     makeMeta(event);
     if (bg) {
       bg.hidden = !event.bgUrl;
-      setPreviewImage(bg, event.bannerUrl, event.bgUrl, `${event.name} 活动背景`);
+      setPreviewImage(
+        bg,
+        event.bannerUrl,
+        event.bgUrl,
+        `${event.name} 活动背景`,
+        $('#eventLoadStatus'),
+      );
     }
     if (logo) {
       logo.hidden = !event.logoUrl;
