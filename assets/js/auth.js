@@ -223,7 +223,7 @@
             ? '你的插画已通过审核并公开展示'
             : work.status === 'rejected'
               ? '你的插画未通过审核，可以删除后重新投稿'
-              : '你的插画正在等待站长审核';
+              : '你的插画正在等待审核';
         button.appendChild(el('span', 'notification-note', note));
         if (work.status === 'rejected' && work.rejectionReason) {
           button.appendChild(
@@ -256,8 +256,8 @@
           image.status === 'approved'
             ? '你的帖子图片已通过审核'
             : image.status === 'rejected'
-              ? '你的帖子图片未通过审核，可以删除后重新上传'
-              : '你的帖子图片正在等待站长审核';
+              ? '你的帖子图片未通过审核'
+              : '你的帖子图片正在等待管理审核';
         button.appendChild(el('span', 'notification-note', note));
         if (image.status === 'rejected' && image.rejectionReason) {
           button.appendChild(

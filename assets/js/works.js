@@ -197,19 +197,19 @@
           if (button) button.textContent = '清空搜索';
         } else if (state.filter === 'reprint') {
           if (title) title.textContent = '暂时还没有转载作品';
-          if (text) text.textContent = '站长和用户投稿的转载作品会收录在这里 ';
+          if (text) text.textContent = '转载作品会收录在这里 ';
           if (button) button.textContent = '查看最新投稿';
         } else if (state.filter === 'mine') {
           if (title) title.textContent = '还没有属于你的作品';
           if (text) {
             text.textContent = FA.auth.isLoggedIn()
-              ? '上传第一张插画，提交后可在审核队列中等待站长审核 '
+              ? '上传第一张插画，提交后可在审核队列中等待管理审核 '
               : '登录后即可上传插画，并在这里管理自己的作品 ';
           }
           if (button) button.textContent = FA.auth.isLoggedIn() ? '上传插画' : '去登录';
         } else {
           if (title) title.textContent = '还没有公开作品';
-          if (text) text.textContent = '成为第一个把爱莉画下来的人吧！投稿后需要站长审核通过才会公开 ';
+          if (text) text.textContent = '成为第一个把爱莉画下来的人吧！投稿后需要审核通过才会公开 ';
           if (button) button.textContent = '上传插画';
         }
       }
@@ -473,12 +473,12 @@
     info.appendChild(authorLine);
 
     if (work.status === 'pending') {
-      info.appendChild(el('p', 'status-notice', '该作品正在等待站长审核，只有你和管理员可以看到 '));
+      info.appendChild(el('p', 'status-notice', '该作品正在等待审核，只有你和管理员可以看'));
     } else if (work.status === 'rejected') {
       const reason = work.rejectionReason ? `原因：${work.rejectionReason}` : '';
-      info.appendChild(el('p', 'status-notice', `该作品未通过审核，${reason}你可以删除后重新投稿 `));
+      info.appendChild(el('p', 'status-notice', `该作品未通过审核，原因：${reason}`));
     } else if (work.official && work.reprint) {
-      info.appendChild(el('p', 'status-notice', '这是站长搬运的作品 '));
+      info.appendChild(el('p', 'status-notice', '转载作品'));
     } else if (work.reprint) {
       info.appendChild(el('p', 'status-notice', '这是一篇转载作品，请前往来源链接支持原作者 '));
     }
@@ -553,7 +553,7 @@
   async function removeWork(work) {
     const confirmed = await confirmAction({
       title: '删除作品',
-      message: `确定要删除「${work.title || '未命名作品'}」吗？删除后无法恢复 `,
+      message: `确定要删除「${work.title || '未命名作品'}」吗？删除后无法恢复`,
       okText: '删除',
     });
     if (!confirmed) return;
@@ -793,7 +793,7 @@
         reprint,
         sourceUrl,
       });
-      toast('作品已提交，等待站长审核', 'success');
+      toast('作品已提交，等待管理审核', 'success');
       closeDialog($('#uploadDialog'));
       resetUpload();
       state.filter = 'mine';
