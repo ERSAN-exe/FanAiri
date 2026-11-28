@@ -346,6 +346,32 @@
       nav.classList.remove('is-open');
       if (toggle) toggle.setAttribute('aria-expanded', 'false');
     };
+
+    const syncLayout = () => {
+      const header = $('#siteHeader');
+      const inner = header?.querySelector('.header-inner');
+      const brand = header?.querySelector('.brand');
+      const actions = header?.querySelector('.header-actions');
+      if (!header || !inner || !brand || !actions || !nav || !toggle) return;
+
+      const mobile = window.matchMedia('(max-width: 960px)').matches;
+      const wasCompact = header.classList.contains('is-nav-compact');
+      let compact = mobile;
+      if (!compact) {
+        header.classList.remove('is-nav-compact');
+        const style = window.getComputedStyle(inner);
+        const gap = Number.parseFloat(style.columnGap || style.gap) || 0;
+        const required =
+          brand.getBoundingClientRect().width +
+          actions.getBoundingClientRect().width +
+          nav.scrollWidth +
+          gap * 2;
+        compact = required > inner.clientWidth + 1;
+      }
+      header.classList.toggle('is-nav-compact', compact);
+      if (!compact || !wasCompact) close();
+    };
+
     if (backToTop) {
       backToTop.addEventListener('click', () => {
         const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -367,6 +393,12 @@
         if (event.key === 'Escape') close();
       });
     }
+
+    syncLayout();
+    window.requestAnimationFrame(syncLayout);
+    window.addEventListener('resize', syncLayout, { passive: true });
+    if (document.fonts?.ready) document.fonts.ready.then(syncLayout);
+    FA.auth?.onChange?.(() => syncLayout());
 
     let ticking = false;
     const onScroll = () => {

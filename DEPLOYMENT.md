@@ -457,6 +457,9 @@ TZ=Asia/Shanghai
 TRUST_PROXY=1
 COOKIE_SECURE=1
 
+# 审核结果邮件中的作品链接主站地址；不填时自动从请求域名推断
+PUBLIC_SITE_URL=https://fanairi.top
+
 # 163 SMTP
 SMTP_HOST=smtp.163.com
 SMTP_PORT=465

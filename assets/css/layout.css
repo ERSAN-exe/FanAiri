@@ -73,6 +73,7 @@
   align-items: center;
   gap: 2px;
   margin-left: auto;
+  white-space: nowrap;
 }
 
 .nav-link {
@@ -81,6 +82,7 @@
   border-radius: var(--radius-pill);
   font-size: 13.5px;
   color: var(--ink-soft);
+  white-space: nowrap;
   transition: background 0.25s var(--ease), color 0.25s var(--ease), box-shadow 0.25s var(--ease);
 }
 
@@ -176,6 +178,48 @@
 
 .nav-toggle[aria-expanded="true"] span:nth-child(3) {
   transform: translateY(-7px) rotate(-45deg);
+}
+
+/* 空间不足时只显示菜单按钮，禁止导航文字换行 */
+.site-header.is-nav-compact .nav-toggle {
+  display: flex;
+}
+
+.site-header.is-nav-compact .header-inner {
+  gap: 12px;
+}
+
+.site-header.is-nav-compact .brand {
+  margin-right: auto;
+}
+
+.site-header.is-nav-compact .main-nav {
+  position: fixed;
+  top: calc(var(--header-h) + 8px);
+  left: 14px;
+  right: 14px;
+  z-index: 55;
+  display: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  background: rgba(255, 248, 251, 0.97);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.site-header.is-nav-compact .main-nav.is-open {
+  display: flex;
+}
+
+.site-header.is-nav-compact .nav-link {
+  padding: 11px 14px;
+  border-radius: 12px;
+  font-size: 14px;
 }
 
 /* ---------- 首屏 ---------- */

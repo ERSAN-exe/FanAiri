@@ -191,6 +191,23 @@ function operatorLabel(user) {
   return user.username ? `${role} @${user.username}` : role;
 }
 
+function publicBaseUrl(ctx) {
+  const configured = String(process.env.PUBLIC_SITE_URL || process.env.SITE_URL || '').trim();
+  if (configured) return configured.replace(/\/+$/, '');
+  const forwarded = String(ctx.req.headers['x-forwarded-proto'] || '')
+    .split(',')[0]
+    .trim();
+  const protocol = forwarded || (process.env.COOKIE_SECURE === '1' ? 'https' : 'http');
+  const host = String(ctx.req.headers.host || '').trim();
+  if (!host) return 'https://fanairi.top';
+  const publicHost = /^admin\./i.test(host) ? host.replace(/^admin\./i, '') : host;
+  return `${protocol}://${publicHost}`;
+}
+
+function absoluteSiteUrl(ctx, pathname) {
+  return `${publicBaseUrl(ctx)}${pathname.startsWith('/') ? pathname : `/${pathname}`}`;
+}
+
 async function requireOwnerPassword(ctx, password) {
   const owner = requireOwner(ctx);
   const ok = await verifyUserPassword(owner.id, String(password || ''));
@@ -948,6 +965,10 @@ router.post('/api/admin/works/:id/status', async (ctx) => {
           status: work.status,
           reason: work.rejectionReason,
           operator: operatorLabel(user),
+          url: absoluteSiteUrl(
+            ctx,
+            `/illustrations?work=${encodeURIComponent(work.id)}`,
+          ),
         }),
       );
     }
@@ -999,6 +1020,9 @@ router.post('/api/admin/post-images/:id/status', async (ctx) => {
           status: image.status,
           reason: image.rejectionReason,
           operator: operatorLabel(user),
+          url: image.postId
+            ? absoluteSiteUrl(ctx, `/posts?post=${encodeURIComponent(image.postId)}`)
+            : absoluteSiteUrl(ctx, '/posts'),
         }),
       );
     }

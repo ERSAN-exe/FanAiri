@@ -65,7 +65,8 @@ EMAIL_DEV_MODE=1 npm start
 | `PORT` | `3000` | 监听端口 |
 | `HOST` | `0.0.0.0` | 监听地址 |
 | `ADMIN_USER` | 空 | 可选：额外指定一个管理员用户名；站长账号已由种子数据内置 |
-| `SMTP_HOST` | 空 | SMTP 服务器地址；配置后发送注册 / 重置验证码 |
+| `PUBLIC_SITE_URL` | 自动推断 | 审核邮件中的作品链接域名，例如 `https://fanairi.top`；未设置时使用请求域名，并从 `admin.` 子域名恢复主站域名 |
+| `SMTP_HOST` | 空 | SMTP 服务器地址；配置后发送注册 / 重置验证码和通知邮件 |
 | `SMTP_PORT` | `465` / `587` | SMTP 端口，配合 `SMTP_SECURE` 决定默认值 |
 | `SMTP_SECURE` | 空 | 设为 `1` 使用 SSL；587 端口默认改用 STARTTLS，如需 587 隐式 TLS 请设置 `SMTP_TLS_MODE=ssl` |
 | `SMTP_TLS_MODE` | 按端口 | `ssl` 或 `starttls`，用于覆盖端口推断 |
