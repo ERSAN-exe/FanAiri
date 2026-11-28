@@ -425,7 +425,8 @@
         form.elements.code.value = data.devCode;
         toast('开发模式验证码已自动填入', 'info');
       } else {
-        const sentTo = purpose === 'change-email-old' ? '当前邮箱' : '新邮箱';
+        const sentTo =
+          purpose === 'change-email-old' || purpose === 'change-password' ? '当前邮箱' : '新邮箱';
         toast(
           purpose === 'reset'
             ? '如果该邮箱已注册，验证码已发送'
@@ -619,10 +620,18 @@
     $('#emailDialog')?.querySelectorAll('[data-email-code]').forEach((button) => {
       button.addEventListener('click', () => requestEmailCode(button));
     });
+    $('#passwordDialog')?.querySelectorAll('[data-email-code]').forEach((button) => {
+      button.addEventListener('click', () => requestEmailCode(button));
+    });
 
     $('#profilePasswordTrigger')?.addEventListener('click', () => {
       passwordForm?.reset();
       passwordForm?.querySelector('[data-error]')?.setAttribute('hidden', '');
+      const email = state.user?.email || '';
+      const emailField = passwordForm?.elements.email;
+      const emailText = $('#profilePasswordEmailText');
+      if (emailField) emailField.value = email;
+      if (emailText) emailText.textContent = email || '未绑定邮箱';
       openDialog($('#passwordDialog'));
     });
 
@@ -656,11 +665,15 @@
 
     passwordForm?.addEventListener('submit', async (event) => {
       event.preventDefault();
-      const currentPassword = String(passwordForm.elements.currentPassword.value || '');
+      const code = String(passwordForm.elements.code.value || '').trim();
       const password = String(passwordForm.elements.password.value || '');
       const confirmPassword = String(passwordForm.elements.confirmPassword.value || '');
-      if (!currentPassword) {
-        showError(passwordForm, '请输入当前密码');
+      if (!state.user?.email) {
+        showError(passwordForm, '当前账号还没有绑定邮箱，无法修改密码');
+        return;
+      }
+      if (!/^\d{6}$/.test(code)) {
+        showError(passwordForm, '请输入 6 位邮箱验证码');
         return;
       }
       if (password.length < 8) {
@@ -674,7 +687,7 @@
       const ok = await postProfile(
         passwordForm,
         '/api/auth/profile/password',
-        { currentPassword, password, confirmPassword },
+        { code, password, confirmPassword },
         '密码已修改',
       );
       if (ok) {

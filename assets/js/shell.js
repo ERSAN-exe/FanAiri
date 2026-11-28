@@ -195,7 +195,7 @@
               <span>确认密码</span>
               <input name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="72" placeholder="请再次输入密码">
             </label>
-            <p class="form-hint">用户名仅支持英文和数字；注册需要邮箱验证码，密码需要输入两次</p>
+            <p class="form-hint">若没有收到验证码，可能是被归类到垃圾邮件</p>
             <p class="form-error" data-error hidden></p>
             <button class="btn btn-primary btn-block" type="submit">注册并登录</button>
           </form>
@@ -220,7 +220,7 @@
               <span>确认新密码</span>
               <input name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="72" placeholder="请再次输入新密码">
             </label>
-            <p class="form-hint">验证码 10 分钟内有效；重置成功后需要重新登录</p>
+            <p class="form-hint">重置密码后需要重新登录</p>
             <p class="form-error" data-error hidden></p>
             <button class="btn btn-primary btn-block" type="submit">重置密码</button>
           </form>
@@ -233,7 +233,7 @@
             <h2 id="profileDialogTitle">个人设置</h2>
             <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
           </header>
-          <p class="dialog-lead">管理你的昵称、邮箱、密码和头像</p>
+          <p class="dialog-lead">基本信息管理</p>
 
           <div class="profile-summary">
             <div class="profile-avatar-slot" id="profileAvatar"></div>
@@ -259,14 +259,14 @@
 
             <form class="stack-form profile-form" id="profileBioForm" novalidate>
               <h3>个人简介</h3>
-              <label class="field"><span>简介（最多 200 字）</span><textarea name="bio" rows="4" maxlength="200" placeholder="介绍一下自己，其他粉丝悬停你的头像或小人时会看到"></textarea></label>
+              <label class="field"><span>简介会显示在用户的悬停卡片上</span><textarea name="bio" rows="4" maxlength="200" placeholder="输入简介内容"></textarea></label>
               <p class="form-error" data-error hidden></p>
               <button class="btn btn-ghost btn-block" type="submit">保存简介</button>
             </form>
 
             <div class="profile-action-card">
               <h3>账号安全</h3>
-              <p>修改密码需要验证当前密码；修改邮箱需要先验证当前邮箱 </p>
+              <p>修改账号或密码</p>
               <button class="btn btn-ghost btn-block" type="button" id="profilePasswordTrigger">修改密码</button>
               <button class="btn btn-ghost btn-block" type="button" id="profileEmailTrigger">修改邮箱</button>
             </div>
@@ -282,7 +282,14 @@
             <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
           </header>
           <form class="stack-form profile-form" id="profilePasswordForm" novalidate>
-            <label class="field"><span>当前密码</span><input name="currentPassword" type="password" autocomplete="current-password" required maxlength="72"></label>
+            <p class="form-hint">当前邮箱：<strong id="profilePasswordEmailText">—</strong></p>
+            <input name="email" type="hidden" id="profilePasswordEmail">
+            <label class="field"><span>邮箱验证码</span>
+              <div class="code-row">
+                <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="6" pattern="[0-9]{6}" placeholder="输入当前邮箱收到的 6 位验证码">
+                <button class="btn btn-ghost btn-code" type="button" data-email-code="change-password">获取验证码</button>
+              </div>
+            </label>
             <label class="field"><span>新密码</span><input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="72"></label>
             <label class="field"><span>确认新密码</span><input name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="72"></label>
             <p class="form-error" data-error hidden></p>
@@ -322,7 +329,7 @@
                 <button class="btn btn-ghost btn-code" type="button" data-email-code="change-email">获取验证码</button>
               </div>
             </label>
-            <p class="form-hint">验证码会发送到新邮箱；验证码 10 分钟内有效 </p>
+            <p class="form-hint">验证码会发送到新邮箱，若没有收到验证码，可能是被归类到垃圾邮件 </p>
             <p class="form-error" data-error hidden></p>
             <button class="btn btn-primary btn-block" type="submit">保存新邮箱</button>
           </form>

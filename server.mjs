@@ -243,12 +243,12 @@ router.post('/api/auth/email-code', async (ctx) => {
   const ip = getClientIp(ctx.req);
   enforce(`email-code-ip:${ip}`, 10, 60 * 60 * 1000, '验证码请求太频繁，请稍后再试');
   const body = await readJson(ctx.req, 4 * 1024);
-  const purpose = ['reset', 'register', 'change-email', 'change-email-old'].includes(body.purpose)
+  const purpose = ['reset', 'register', 'change-email', 'change-email-old', 'change-password'].includes(body.purpose)
     ? body.purpose
     : '';
   if (!purpose) throw new HttpError(400, '未知的验证码用途', 'invalid_purpose');
   let email;
-  if (purpose === 'change-email-old') {
+  if (purpose === 'change-email-old' || purpose === 'change-password') {
     const user = requireUser(ctx);
     if (!user.email) throw new HttpError(400, '当前账号还没有绑定邮箱', 'no_email');
     email = normalizeEmail(user.email);
@@ -356,7 +356,16 @@ router.post('/api/auth/profile/password', async (ctx) => {
   if (body.password !== body.confirmPassword) {
     throw new HttpError(400, '两次输入的新密码不一致', 'password_mismatch');
   }
-  const account = await changePassword(user.id, body.currentPassword, body.password);
+  if (typeof body.password !== 'string' || body.password.length < 8 || body.password.length > 72) {
+    throw new HttpError(400, '新密码需要 8–72 位', 'invalid_password');
+  }
+  if (!user.email) throw new HttpError(400, '当前账号还没有绑定邮箱', 'no_email');
+  await verifyEmailCode({
+    email: normalizeEmail(user.email),
+    purpose: 'change-password',
+    code: body.code,
+  });
+  const account = await changePassword(user.id, body.password);
   sendJson(ctx.res, 200, { user: account });
 });
 

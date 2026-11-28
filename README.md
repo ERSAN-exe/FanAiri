@@ -551,7 +551,7 @@ curl -fsS http://localhost:3000/api/events | head -c 500
 ## 数据与安全
 
 - 运行数据保存在 `UsrContent/`：`Users/`、`chat.json`、`work-comments.json`（插画评论）、`posts.json`（帖子）、`post-images.json`（帖子图片审核状态）、`post-images/`（帖子图片）、`post-comments.json`（帖子评论）、`chibi.json`（爱莉领养记录）、`comments/`（历史话题数据，仅保留）、`illustrates/`、`covers/`、`sessions.json`、`support.json`、`email-codes.json`、`metrics.json`、`announcements/index.json`（公告元数据）、`announcements/*.md`（公告 Markdown 正文）、`announcements/img/`（公告图片）
-- 注册时必须填写邮箱并验证 6 位验证码；密码需要二次确认 忘记密码通过注册邮箱验证码重置，并会清除该用户的旧会话；修改邮箱需要先验证当前邮箱，再验证新邮箱；修改密码需要当前密码 
+- 注册时必须填写邮箱并验证 6 位验证码；密码需要二次确认 忘记密码通过注册邮箱验证码重置，并会清除该用户的旧会话；修改邮箱需要先验证当前邮箱，再验证新邮箱；修改密码需要通过当前绑定邮箱验证码验证
 - 内容审核：用户新投稿默认 `pending`，前台只公开 `approved`；聊天消息即时公开，站长可在后台删除不当消息；旧话题数据保留在 `comments/`，当前前台仅提供聊天室 
 - 密码使用 `scrypt` 加盐哈希；会话令牌仅以 SHA-256 摘要形式落盘，Cookie 为 `HttpOnly` + `SameSite=Lax` 
 - 站长账号密码只以 scrypt salt/hash 形式保存在 `lib/admin-seed.mjs`，仓库与运行数据中都没有明文密码 
