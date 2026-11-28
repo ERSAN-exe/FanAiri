@@ -29,7 +29,8 @@
       if (!work.reprint) return null;
       return el('span', `status-badge status-official${extra}`, '搬运');
     }
-    if (work.status && work.status !== 'approved') {
+    const showApproved = overlay && state.filter === 'mine' && work.mine;
+    if (work.status && (work.status !== 'approved' || showApproved)) {
       return el(
         'span',
         `status-badge status-${work.status}${extra}`,
