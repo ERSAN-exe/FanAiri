@@ -507,7 +507,7 @@ sudo chmod 600 /etc/fanairi.env
 - `465`：默认隐式 TLS（`SMTP_SECURE=1`）；
 - `587`：默认 STARTTLS，即使误写了 `SMTP_SECURE=1` 也会按 STARTTLS 连接；
 - 如果 587 服务商确实使用隐式 TLS，设置 `SMTP_TLS_MODE=ssl`；
-- 如果使用 25 / 自定义端口，可用 `SMTP_TLS_MODE=starttls` 或 `SMTP_TLS_MODE=ssl` 强制模式。
+- 如果使用 25 / 自定义端口，可用 `SMTP_TLS_MODE=starttls` 或 `SMTP_TLS_MODE=ssl` 强制模式
 
 排查邮件发送失败：
 
@@ -526,7 +526,7 @@ sudo journalctl -u fanairi -n 100 --no-pager
 timeout 10 openssl s_client -connect smtp.163.com:465 -servername smtp.163.com </dev/null
 ```
 
-如果连接超时，通常是服务器或云厂商拦截了出站 SMTP 端口；需要放行 465/587，或改用服务商允许的邮件 API / SMTP 中继。`NODE_ENV=production` 时 `EMAIL_DEV_MODE=1` 会被忽略，避免生产环境误以为已发送邮件。
+如果连接超时，通常是服务器或云厂商拦截了出站 SMTP 端口；需要放行 465/587，或改用服务商允许的邮件 API / SMTP 中继`NODE_ENV=production` 时 `EMAIL_DEV_MODE=1` 会被忽略，避免生产环境误以为已发送邮件
 
 ### 6.2 关于 163 个人邮箱的 DNS
 

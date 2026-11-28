@@ -63,7 +63,13 @@ import {
   SESSION_COOKIE,
   SESSION_TTL_MS,
 } from './lib/auth.mjs';
-import { issueEmailCode, verifyEmailCode, normalizeEmail } from './lib/email.mjs';
+import {
+  issueEmailCode,
+  verifyEmailCode,
+  normalizeEmail,
+  sendReviewResultEmail,
+  sendAccountChangeEmail,
+} from './lib/email.mjs';
 import { getLibrary } from './lib/library.mjs';
 import { buildComics } from './lib/comics.mjs';
 import { buildEvents } from './lib/events.mjs';
@@ -164,6 +170,17 @@ function requireOwner(ctx) {
   const user = requireUser(ctx);
   if (!isOwner(user)) throw new HttpError(403, '只有站长可以执行此操作', 'owner_required');
   return user;
+}
+
+/** 邮件发送失败不能影响审核/权限操作本身 */
+function sendEmailInBackground(task) {
+  Promise.resolve(task).catch((error) => {
+    console.error(`[email] 通知发送失败：${error.message}`);
+  });
+}
+
+function findUserForEmail(id) {
+  return listAdminUsers().find((user) => user.id === id) || null;
 }
 
 async function requireOwnerPassword(ctx, password) {
@@ -780,7 +797,20 @@ router.get('/api/admin/users', async (ctx) => {
 router.post('/api/admin/users/:id/role', async (ctx) => {
   const admin = requireOwner(ctx);
   const body = await readJson(ctx.req, 4 * 1024);
+  const before = findUserForEmail(ctx.params.id);
   const users = await setUserRole(ctx.params.id, String(body.role || ''), admin);
+  const after = users.find((user) => user.id === ctx.params.id) || null;
+  if (before && after && before.role !== after.role && after.email) {
+    sendEmailInBackground(
+      sendAccountChangeEmail({
+        email: after.email,
+        displayName: after.displayName,
+        changes: [
+          after.role === 'admin' ? '管理员权限已开通' : '管理员权限已取消',
+        ],
+      }),
+    );
+  }
   sendJson(ctx.res, 200, { users });
 });
 
@@ -794,7 +824,21 @@ router.post('/api/admin/users/:id/ban', async (ctx) => {
 router.post('/api/admin/users/:id/badge', async (ctx) => {
   const admin = requireAdmin(ctx);
   const body = await readJson(ctx.req, 4 * 1024);
-  const users = await setUserBadge(ctx.params.id, String(body.badge || ''), Boolean(body.value), admin);
+  const badge = String(body.badge || '');
+  const value = Boolean(body.value);
+  const before = findUserForEmail(ctx.params.id);
+  const users = await setUserBadge(ctx.params.id, badge, value, admin);
+  const after = users.find((user) => user.id === ctx.params.id) || null;
+  if (before && after && Boolean(before[badge]) !== Boolean(after[badge]) && after.email) {
+    const label = badge === 'sponsor' ? '赞助者' : '画师';
+    sendEmailInBackground(
+      sendAccountChangeEmail({
+        email: after.email,
+        displayName: after.displayName,
+        changes: [`${label}标识已${value ? '开通' : '取消'}`],
+      }),
+    );
+  }
   sendJson(ctx.res, 200, { users });
 });
 
@@ -843,7 +887,23 @@ router.get('/api/admin/works', async (ctx) => {
 router.post('/api/admin/works/:id/status', async (ctx) => {
   const user = requireAdmin(ctx);
   const body = await readJson(ctx.req, 4 * 1024);
-  const work = await setWorkStatus(ctx.params.id, String(body.status || ''), user);
+  const status = String(body.status || '');
+  const work = await setWorkStatus(ctx.params.id, status, user, String(body.reason || ''));
+  if (status === 'approved' || status === 'rejected') {
+    const author = work.author ? findUserForEmail(work.author.id) : null;
+    if (author?.email) {
+      sendEmailInBackground(
+        sendReviewResultEmail({
+          email: author.email,
+          displayName: author.displayName,
+          kind: '插画',
+          title: work.title,
+          status: work.status,
+          reason: work.rejectionReason,
+        }),
+      );
+    }
+  }
   sendJson(ctx.res, 200, { work });
 });
 
@@ -864,7 +924,36 @@ router.get('/api/admin/post-images', async (ctx) => {
 router.post('/api/admin/post-images/:id/status', async (ctx) => {
   const user = requireAdmin(ctx);
   const body = await readJson(ctx.req, 4 * 1024);
-  const image = await setPostImageStatus(ctx.params.id, String(body.status || ''), user);
+  const status = String(body.status || '');
+  const image = await setPostImageStatus(
+    ctx.params.id,
+    status,
+    user,
+    String(body.reason || ''),
+  );
+  if (status === 'approved' || status === 'rejected') {
+    const author = findUserForEmail(image.authorId);
+    if (author?.email) {
+      let postTitle = '';
+      if (image.postId) {
+        try {
+          postTitle = (await getPost(image.postId)).title || '';
+        } catch {
+          postTitle = '';
+        }
+      }
+      sendEmailInBackground(
+        sendReviewResultEmail({
+          email: author.email,
+          displayName: author.displayName,
+          kind: '帖子图片',
+          title: postTitle || '帖子图片',
+          status: image.status,
+          reason: image.rejectionReason,
+        }),
+      );
+    }
+  }
   sendJson(ctx.res, 200, { image });
 });
 

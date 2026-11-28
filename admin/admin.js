@@ -353,6 +353,53 @@
     });
   }
 
+  let rejectReasonResolver = null;
+
+  function closeRejectReason(value) {
+    const finish = rejectReasonResolver;
+    if (!finish) return;
+    rejectReasonResolver = null;
+    const dialog = $('#rejectReasonDialog');
+    if (dialog && dialog.open) {
+      if (typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+    }
+    finish(value);
+  }
+
+  function askRejectReason(options = {}) {
+    const dialog = $('#rejectReasonDialog');
+    if (!dialog) return Promise.resolve(null);
+    if (rejectReasonResolver) closeRejectReason(null);
+    const title = $('#rejectReasonTitle');
+    const message = $('#rejectReasonMessage');
+    const input = $('#rejectReasonInput');
+    const error = $('#rejectReasonError');
+    if (title) title.textContent = options.title || '填写拒绝原因';
+    if (message) message.textContent = options.message || '';
+    if (input) input.value = '';
+    if (error) {
+      error.textContent = '';
+      error.hidden = true;
+    }
+    dialog.onclose = () => {
+      if (rejectReasonResolver) closeRejectReason(null);
+    };
+    dialog.oncancel = (event) => {
+      event.preventDefault();
+      closeRejectReason(null);
+    };
+    dialog.onclick = (event) => {
+      if (event.target === dialog) closeRejectReason(null);
+    };
+    return new Promise((resolve) => {
+      rejectReasonResolver = resolve;
+      if (typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();
+      else if (!dialog.open) dialog.setAttribute('open', '');
+      window.setTimeout(() => input?.focus(), 40);
+    });
+  }
+
   let ownerPasswordResolver = null;
 
   function closeOwnerPassword(value) {
@@ -1095,6 +1142,11 @@
       ),
     );
     if (work.description) body.appendChild(el('p', 'admin-review-desc', work.description));
+    if (work.status === 'rejected' && work.rejectionReason) {
+      body.appendChild(
+        el('p', 'admin-review-reason', `拒绝原因：${work.rejectionReason}`),
+      );
+    }
 
     const actions = el('div', 'admin-review-actions');
     if (work.status !== 'approved') {
@@ -1104,7 +1156,7 @@
     }
     if (work.status !== 'rejected') {
       actions.appendChild(
-        button('拒绝', 'admin-btn danger small', () => changeWorkStatus(work.id, 'rejected')),
+        button('拒绝', 'admin-btn danger small', () => rejectWork(work)),
       );
     }
     if (work.status !== 'pending') {
@@ -1119,17 +1171,28 @@
     return row;
   }
 
-  async function changeWorkStatus(id, status) {
+  async function changeWorkStatus(id, status, reason = '') {
     try {
       await request(`/api/admin/works/${encodeURIComponent(id)}/status`, {
         method: 'POST',
-        body: { status },
+        body: { status, reason },
       });
       toast(`插画已${status === 'approved' ? '通过' : status === 'rejected' ? '拒绝' : '转为待审'}`, 'success');
       await loadAll();
+      return true;
     } catch (error) {
       toast(error.message || '操作失败', 'error');
+      return false;
     }
+  }
+
+  async function rejectWork(work) {
+    const reason = await askRejectReason({
+      title: '拒绝插画',
+      message: `请填写拒绝「${work.title || '未命名作品'}」的原因，用户会在通知和邮件中看到`,
+    });
+    if (reason === null) return false;
+    return changeWorkStatus(work.id, 'rejected', reason);
   }
 
   async function removeWork(work) {
@@ -1181,8 +1244,7 @@
     );
     actions.appendChild(
       button('拒绝', 'admin-btn danger small', () => {
-        if (item.kind === 'post') changePostImageStatus(item.id, 'rejected');
-        else changeWorkStatus(item.id, 'rejected');
+        rejectImageReview(item);
       }),
     );
     body.appendChild(actions);
@@ -1190,17 +1252,31 @@
     return row;
   }
 
-  async function changePostImageStatus(id, status) {
+  async function changePostImageStatus(id, status, reason = '') {
     try {
       await request(`/api/admin/post-images/${encodeURIComponent(id)}/status`, {
         method: 'POST',
-        body: { status },
+        body: { status, reason },
       });
       toast(`图片已${status === 'approved' ? '通过' : '拒绝'}`, 'success');
       await loadAll();
+      return true;
     } catch (error) {
       toast(error.message || '操作失败', 'error');
+      return false;
     }
+  }
+
+  async function rejectImageReview(item) {
+    const kind = item.kind === 'post' ? '帖子图片' : '插画';
+    const reason = await askRejectReason({
+      title: `拒绝${kind}`,
+      message: `请填写拒绝「${item.title || kind}」的原因，用户会在通知和邮件中看到`,
+    });
+    if (reason === null) return false;
+    return item.kind === 'post'
+      ? changePostImageStatus(item.id, 'rejected', reason)
+      : changeWorkStatus(item.id, 'rejected', reason);
   }
 
   function renderImages(root) {
@@ -1503,6 +1579,11 @@
     wrapper.appendChild(meta);
 
     if (work.description) wrapper.appendChild(el('p', 'admin-detail-text', work.description));
+    if (work.status === 'rejected' && work.rejectionReason) {
+      wrapper.appendChild(
+        el('p', 'admin-review-reason', `拒绝原因：${work.rejectionReason}`),
+      );
+    }
 
     const actions = el('div', 'admin-btn-row');
     actions.style.marginTop = '14px';
@@ -1516,7 +1597,9 @@
     if (work.status !== 'rejected') {
       actions.appendChild(
         button('拒绝', 'admin-btn danger small', () => {
-          changeWorkStatus(work.id, 'rejected').then(closeDetail);
+          rejectWork(work).then((ok) => {
+            if (ok) closeDetail();
+          });
         }),
       );
     }
@@ -2359,6 +2442,29 @@
   window.addEventListener('resize', () => {
     if (window.innerWidth > 760) closeAdminNav();
   });
+
+  const rejectReasonForm = $('#rejectReasonForm');
+  rejectReasonForm?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const input = $('#rejectReasonInput');
+    const error = $('#rejectReasonError');
+    const reason = String(input?.value || '').trim();
+    if (!reason) {
+      if (error) {
+        error.textContent = '请填写拒绝原因，用户会在通知中看到';
+        error.hidden = false;
+      }
+      input?.focus();
+      return;
+    }
+    closeRejectReason(reason);
+  });
+  $('#rejectReasonInput')?.addEventListener('input', () => {
+    const error = $('#rejectReasonError');
+    if (error) error.hidden = true;
+  });
+  $('#rejectReasonCancel')?.addEventListener('click', () => closeRejectReason(null));
+  $('#rejectReasonClose')?.addEventListener('click', () => closeRejectReason(null));
 
   const ownerPasswordForm = $('#ownerPasswordForm');
   const ownerPasswordDialog = $('#ownerPasswordDialog');

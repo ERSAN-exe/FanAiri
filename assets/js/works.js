@@ -475,7 +475,8 @@
     if (work.status === 'pending') {
       info.appendChild(el('p', 'status-notice', '该作品正在等待站长审核，只有你和管理员可以看到 '));
     } else if (work.status === 'rejected') {
-      info.appendChild(el('p', 'status-notice', '该作品未通过审核，你可以删除后重新投稿 '));
+      const reason = work.rejectionReason ? `原因：${work.rejectionReason}` : '';
+      info.appendChild(el('p', 'status-notice', `该作品未通过审核，${reason}你可以删除后重新投稿 `));
     } else if (work.official && work.reprint) {
       info.appendChild(el('p', 'status-notice', '这是站长搬运的作品 '));
     } else if (work.reprint) {

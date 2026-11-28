@@ -111,6 +111,7 @@
           <p class="footer-small">© <span id="footerYear">2026</span> 铃一贰叁 · FanAiri</p>
           <p>Powered by DeepSeek</p>
           <p class="footer-credit">感谢 <a href="https://sekai.best/" target="_blank" rel="noopener noreferrer">SekaiViewer</a> 提供本站所需的资源</p>
+          <p class="footer-credit">部分人物信息来自 <a href="https://moegirl.uk/%E6%A1%83%E4%BA%95%E7%88%B1%E8%8E%89" target="_blank" rel="noopener noreferrer">萌娘百科</a> </p>
         </div>
       </div>
     </footer>`;

@@ -160,7 +160,7 @@
       return;
     }
     if (target.pathname === window.location.pathname) {
-      if (item.type === 'post') {
+      if (item.type === 'post' || item.type === 'post-image') {
         const id = target.searchParams.get('post');
         if (id && FA.posts?.openPostById) {
           FA.posts.openPostById(id);
@@ -191,11 +191,12 @@
     if (!mount) return;
     mount.textContent = '';
     const works = Array.isArray(data?.works) ? data.works : [];
+    const postImages = Array.isArray(data?.postImages) ? data.postImages : [];
     const comments = Array.isArray(data?.comments) ? data.comments : [];
-    if (!works.length && !comments.length) {
+    if (!works.length && !postImages.length && !comments.length) {
       const empty = el('div', 'notification-empty');
       empty.appendChild(el('strong', '', '暂时没有新消息'));
-      empty.appendChild(el('p', '', '作品审核结果和他人评论会显示在这里'));
+      empty.appendChild(el('p', '', '作品、帖子图片审核结果和他人评论会显示在这里'));
       mount.appendChild(empty);
       return;
     }
@@ -224,6 +225,45 @@
               ? '你的插画未通过审核，可以删除后重新投稿'
               : '你的插画正在等待站长审核';
         button.appendChild(el('span', 'notification-note', note));
+        if (work.status === 'rejected' && work.rejectionReason) {
+          button.appendChild(
+            el('span', 'notification-reason', `拒绝原因：${work.rejectionReason}`),
+          );
+        }
+        section.appendChild(button);
+      });
+      mount.appendChild(section);
+    }
+
+    if (postImages.length) {
+      const section = el('section', 'notification-section');
+      section.appendChild(el('h3', 'notification-section-title', '帖子图片审核状态'));
+      postImages.forEach((image) => {
+        const item = { ...image, type: 'post-image' };
+        const button = makeNotificationButton(item, 'notification-work');
+        const head = el('span', 'notification-item-head');
+        head.appendChild(
+          el(
+            'span',
+            `notification-status is-${image.status}`,
+            NOTIFICATION_STATUS[image.status] || image.status,
+          ),
+        );
+        head.appendChild(el('strong', 'notification-title', image.title || '帖子图片'));
+        head.appendChild(el('time', '', timeAgo(image.createdAt)));
+        button.appendChild(head);
+        const note =
+          image.status === 'approved'
+            ? '你的帖子图片已通过审核'
+            : image.status === 'rejected'
+              ? '你的帖子图片未通过审核，可以删除后重新上传'
+              : '你的帖子图片正在等待站长审核';
+        button.appendChild(el('span', 'notification-note', note));
+        if (image.status === 'rejected' && image.rejectionReason) {
+          button.appendChild(
+            el('span', 'notification-reason', `拒绝原因：${image.rejectionReason}`),
+          );
+        }
         section.appendChild(button);
       });
       mount.appendChild(section);

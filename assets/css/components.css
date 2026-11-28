@@ -664,6 +664,18 @@
   line-height: 1.6;
 }
 
+.notification-reason {
+  display: block;
+  margin-top: 4px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: rgba(198, 45, 92, 0.07);
+  color: #a33b66;
+  font-size: 11px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
 .notification-body {
   display: block;
   overflow: hidden;
