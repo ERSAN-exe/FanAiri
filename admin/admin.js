@@ -1703,7 +1703,7 @@
     if (banned) {
       reason = await askRejectReason({
         title: '封禁用户',
-        message: `请填写封禁「${user.displayName}」的原因，用户会收到邮件通知。`,
+        message: `请填写封禁「${user.displayName}」的原因，用户会收到邮件通知`,
         label: '封禁原因',
         placeholder: '请填写封禁原因',
         okText: '确认封禁',
@@ -1771,7 +1771,7 @@
     }
     const reason = await askRejectReason({
       title: '删除用户',
-      message: `请填写删除「${user.displayName}」的原因，用户会收到邮件通知。删除后无法恢复。`,
+      message: `请填写删除「${user.displayName}」的原因，用户会收到邮件通知删除后无法恢复`,
       label: '删除原因',
       placeholder: '请填写删除原因',
       okText: '继续删除',

@@ -839,11 +839,11 @@ router.post('/api/admin/users/:id/ban', async (ctx) => {
         title: after.banned ? 'FanAiri 账号已被封禁' : 'FanAiri 账号封禁已解除',
         lines: after.banned
           ? [
-              '你的 FanAiri 账号已被管理员封禁。',
+              '你的 FanAiri 账号已被管理员封禁',
               `封禁原因：${after.bannedReason || '未填写'}`,
-              '封禁期间你无法登录或使用账号功能。',
+              '封禁期间你无法登录或使用账号功能',
             ]
-          : ['你的 FanAiri 账号封禁已解除，现在可以重新登录。'],
+          : ['你的 FanAiri 账号封禁已解除，现在可以重新登录'],
         operator: operatorLabel(admin),
       }),
     );
@@ -886,7 +886,7 @@ router.delete('/api/admin/users/:id', async (ctx) => {
         displayName: before.displayName,
         title: 'FanAiri 账号已被删除',
         lines: [
-          '你的 FanAiri 账号已被站长删除，账号数据将无法恢复。',
+          '你的 FanAiri 账号已被站长删除，账号数据将无法恢复',
           `删除原因：${reason}`,
         ],
         operator: operatorLabel(owner),
