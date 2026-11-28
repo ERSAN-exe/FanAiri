@@ -209,6 +209,42 @@
     return svgPlaceholder(800, 500, label || config.card || '卡面预览', '桃井爱莉', '✧');
   }
 
+  const loadedPreviews = new Set();
+
+  /** 先显示轻量预览图，再在后台加载原图；快速切换时不会被旧请求覆盖 */
+  function setPreviewImage(image, previewSrc, fullSrc, alt = '') {
+    if (!image) return;
+    const preview = String(previewSrc || '').trim();
+    const full = String(fullSrc || '').trim();
+    image.alt = alt;
+    image.dataset.fullSrc = full;
+    if (!full) {
+      image.removeAttribute('src');
+      return;
+    }
+    if (loadedPreviews.has(full)) {
+      image.src = full;
+      return;
+    }
+    if (!preview || preview === full) {
+      image.src = full;
+      return;
+    }
+
+    image.src = preview;
+    const loader = new Image();
+    loader.decoding = 'async';
+    loader.onload = () => {
+      loadedPreviews.add(full);
+      if (image.dataset.fullSrc !== full) return;
+      image.src = full;
+    };
+    loader.onerror = () => {
+      /* 保留预览图，避免切换失败时出现空白 */
+    };
+    loader.src = full;
+  }
+
   function raiseToastStack(stack) {
     if (typeof stack.showPopover !== 'function') return;
     if (!stack.hasAttribute('popover')) stack.setAttribute('popover', 'manual');
@@ -544,6 +580,7 @@
     avatar,
     debounce,
     placeholder,
+    setPreviewImage,
     toast,
     openDialog,
     closeDialog,

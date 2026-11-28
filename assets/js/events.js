@@ -1,6 +1,6 @@
 (function () {
   const FA = (window.FA = window.FA || {});
-  const { $, el, toast } = FA.ui;
+  const { $, el, toast, setPreviewImage } = FA.ui;
 
   const state = {
     events: [],
@@ -189,8 +189,7 @@
     makeMeta(event);
     if (bg) {
       bg.hidden = !event.bgUrl;
-      bg.src = event.bgUrl || '';
-      bg.alt = `${event.name} 活动背景`;
+      setPreviewImage(bg, event.bannerUrl, event.bgUrl, `${event.name} 活动背景`);
     }
     if (logo) {
       logo.hidden = !event.logoUrl;

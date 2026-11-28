@@ -1,6 +1,6 @@
 (function () {
   const FA = (window.FA = window.FA || {});
-  const { $, el, placeholder } = FA.ui;
+  const { $, el, placeholder, setPreviewImage } = FA.ui;
 
   const UNTRAINED_STAR = '/res/pictures/花前星星.png';
   const TRAINED_STAR = '/res/pictures/花后星星.png';
@@ -334,12 +334,21 @@
         ? state.dialogSide
         : currentSide(card);
     const image = $('#cardDialogImage');
-    const source = side === 'trained' ? card.trained || card.untrained : card.untrained || card.trained;
+    const full = side === 'trained' ? card.trained || card.untrained : card.untrained || card.trained;
+    const thumb =
+      side === 'trained'
+        ? card.trainedThumb || card.trained || card.untrainedThumb || card.untrained
+        : card.untrainedThumb || card.untrained || card.trainedThumb || card.trained;
     if (image) {
-      image.src = source || placeholder('card', card.title);
-      image.alt = hasBothSides(card)
-        ? `${card.title} ${side === 'trained' ? '特训后' : '特训前'}`
-        : card.title;
+      const fallback = placeholder('card', card.title);
+      setPreviewImage(
+        image,
+        thumb || fallback,
+        full || fallback,
+        hasBothSides(card)
+          ? `${card.title} ${side === 'trained' ? '特训后' : '特训前'}`
+          : card.title,
+      );
     }
 
     const title = $('#cardDialogTitle');
