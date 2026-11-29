@@ -1,7 +1,7 @@
 .site-header {
   position: sticky;
   top: 0;
-  z-index: 60;
+  z-index: 80;
   border-bottom: 1px solid transparent;
   transition: background 0.3s var(--ease), border-color 0.3s var(--ease), box-shadow 0.3s var(--ease);
 }
@@ -136,26 +136,6 @@
   letter-spacing: 0.2em;
 }
 
-.nav-drawer-close {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  flex: 0 0 auto;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--pink-mist);
-  color: var(--pink-deep);
-  font-size: 20px;
-  line-height: 1;
-  transition: background 0.2s var(--ease), transform 0.2s var(--ease);
-}
-
-.nav-drawer-close:hover {
-  background: var(--pink-soft);
-  transform: translateY(-1px);
-}
-
 .nav-drawer .nav-link {
   display: flex;
   align-items: center;
@@ -187,11 +167,6 @@
   border-top: 1px solid var(--line-soft);
   color: var(--ink-mute);
   font-size: 10.5px;
-}
-
-.nav-drawer-foot small {
-  color: var(--ink-mute);
-  font-size: 9.5px;
 }
 
 body.nav-open {

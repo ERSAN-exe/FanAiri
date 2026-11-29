@@ -266,6 +266,28 @@
     if (!image) return;
     const preview = String(previewSrc || '').trim();
     const full = String(fullSrc || '').trim();
+    const previousFull = image.dataset.fullSrc || '';
+    const sameFull = previousFull === full;
+    const applySource = (src) => {
+      if (!src) {
+        image.style.visibility = '';
+        image.removeAttribute('src');
+        return;
+      }
+      const previousSrc = image.getAttribute('src');
+      const mustClear = !sameFull && previousSrc && previousSrc !== src;
+      if (mustClear) {
+        image.style.visibility = 'hidden';
+        const reveal = () => {
+          if (image.getAttribute('src') === src) image.style.visibility = '';
+        };
+        image.addEventListener('load', reveal, { once: true });
+        image.addEventListener('error', reveal, { once: true });
+      } else if (image.style.visibility === 'hidden') {
+        image.style.visibility = '';
+      }
+      image.src = src;
+    };
     image.alt = alt;
     image.dataset.fullSrc = full;
     previewControllers.get(image)?.abort();
@@ -277,15 +299,15 @@
       return;
     }
     if (loadedPreviews.has(full)) {
-      image.src = full;
+      applySource(full);
       return;
     }
     if (!preview || preview === full) {
-      image.src = full;
+      applySource(full);
       return;
     }
 
-    image.src = preview;
+    applySource(preview);
     setPreviewStatus(status, 0);
     const controller = new AbortController();
     previewControllers.set(image, controller);
@@ -454,7 +476,6 @@
     const nav = $('#mainNav');
     const drawer = $('#navDrawer');
     const backdrop = $('#navBackdrop');
-    const closeButton = $('#navDrawerClose');
     const backToTop = $('#backToTop');
 
     const setOpen = (open, { restoreFocus = true } = {}) => {
@@ -466,7 +487,7 @@
       toggle.setAttribute('aria-label', next ? '关闭菜单' : '打开菜单');
       if (backdrop) backdrop.hidden = !next;
       document.body.classList.toggle('nav-open', next);
-      if (next) closeButton?.focus();
+      if (next) drawer.querySelector('.nav-link')?.focus();
       else if (restoreFocus && drawer.contains(document.activeElement)) toggle.focus();
     };
     const close = (options) => setOpen(false, options);
@@ -507,7 +528,6 @@
       toggle.addEventListener('click', () => {
         setOpen(!drawer.classList.contains('is-open'));
       });
-      closeButton?.addEventListener('click', () => close());
       backdrop?.addEventListener('click', () => close());
       drawer.addEventListener('click', (event) => {
         if (event.target.closest('a')) close({ restoreFocus: false });

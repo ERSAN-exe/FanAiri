@@ -62,12 +62,10 @@
           <span class="nav-drawer-eyebrow">NAVIGATION</span>
           <strong>站点导航</strong>
         </div>
-        <button class="nav-drawer-close" id="navDrawerClose" type="button" aria-label="关闭菜单">×</button>
       </div>
       ${navLinks}
       <div class="nav-drawer-foot">
         <span>桃井爱莉 · FanAiri</span>
-        <small>选择要前往的页面</small>
       </div>
     </aside>
     <div class="nav-backdrop" id="navBackdrop" aria-hidden="true" hidden></div>`;
