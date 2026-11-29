@@ -287,6 +287,13 @@
         image.style.visibility = '';
       }
       image.src = src;
+      if (mustClear) {
+        const revealIfCurrent = () => {
+          image.style.visibility = '';
+        };
+        image.decode?.().then(revealIfCurrent).catch(revealIfCurrent);
+        window.setTimeout(revealIfCurrent, 250);
+      }
     };
     image.alt = alt;
     image.dataset.fullSrc = full;
@@ -337,6 +344,7 @@
         );
         image.addEventListener('error', () => report(null), { once: true });
         image.src = objectUrl;
+        image.style.visibility = '';
       } catch (error) {
         if (error.name !== 'AbortError') report(null);
       }
