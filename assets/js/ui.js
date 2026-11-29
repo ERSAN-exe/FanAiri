@@ -452,12 +452,24 @@
   function initNav() {
     const toggle = $('#navToggle');
     const nav = $('#mainNav');
+    const drawer = $('#navDrawer');
+    const backdrop = $('#navBackdrop');
+    const closeButton = $('#navDrawerClose');
     const backToTop = $('#backToTop');
-    const close = () => {
-      if (!nav) return;
-      nav.classList.remove('is-open');
-      if (toggle) toggle.setAttribute('aria-expanded', 'false');
+
+    const setOpen = (open, { restoreFocus = true } = {}) => {
+      if (!drawer || !toggle) return;
+      const next = Boolean(open);
+      drawer.classList.toggle('is-open', next);
+      drawer.setAttribute('aria-hidden', String(!next));
+      toggle.setAttribute('aria-expanded', String(next));
+      toggle.setAttribute('aria-label', next ? '关闭菜单' : '打开菜单');
+      if (backdrop) backdrop.hidden = !next;
+      document.body.classList.toggle('nav-open', next);
+      if (next) closeButton?.focus();
+      else if (restoreFocus && drawer.contains(document.activeElement)) toggle.focus();
     };
+    const close = (options) => setOpen(false, options);
 
     const syncLayout = () => {
       const header = $('#siteHeader');
@@ -490,22 +502,27 @@
         window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
       });
     }
-    if (toggle && nav) {
+    if (toggle && drawer && toggle.dataset.navBound !== '1') {
+      toggle.dataset.navBound = '1';
       toggle.addEventListener('click', () => {
-        const open = nav.classList.toggle('is-open');
-        toggle.setAttribute('aria-expanded', String(open));
+        setOpen(!drawer.classList.contains('is-open'));
       });
-      nav.addEventListener('click', (event) => {
-        if (event.target.closest('a')) close();
+      closeButton?.addEventListener('click', () => close());
+      backdrop?.addEventListener('click', () => close());
+      drawer.addEventListener('click', (event) => {
+        if (event.target.closest('a')) close({ restoreFocus: false });
       });
       document.addEventListener('click', (event) => {
-        if (!nav.contains(event.target) && !toggle.contains(event.target)) close();
+        if (!drawer.contains(event.target) && !toggle.contains(event.target)) {
+          close({ restoreFocus: false });
+        }
       });
       document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') close();
       });
     }
 
+    close({ restoreFocus: false });
     syncLayout();
     window.requestAnimationFrame(syncLayout);
     window.addEventListener('resize', syncLayout, { passive: true });

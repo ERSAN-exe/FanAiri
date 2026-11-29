@@ -1,9 +1,10 @@
 (function () {
   const page = document.body.dataset.page || 'home';
+  const compactAtLoad = window.matchMedia('(max-width: 960px)').matches;
   const navItems = [
     { id: 'home', href: '/', label: '主页' },
     { id: 'trivia', href: '/trivia', label: '小知识' },
-    { id: 'cards', href: '/cards', label: '全卡面一览' },
+    { id: 'cards', href: '/cards', label: '卡面一览' },
     { id: 'music', href: '/music', label: '音乐' },
     { id: 'illustrations', href: '/illustrations', label: '插画', updateKey: 'illustrations' },
     { id: 'forum', href: '/forum', label: '聊天室', updateKey: 'chat' },
@@ -37,7 +38,7 @@
 
   const header = `
     <a class="skip-link" href="#mainContent">跳到主要内容</a>
-    <header class="site-header" id="siteHeader">
+    <header class="site-header${compactAtLoad ? ' is-nav-compact' : ''}" id="siteHeader">
       <div class="container header-inner">
         <a class="brand" href="/" aria-label="回到首页">
           <span class="brand-mark" aria-hidden="true"><img src="/assets/img/icon.svg" alt=""></span>
@@ -49,12 +50,27 @@
         <nav class="main-nav" id="mainNav" aria-label="主导航">${navLinks}</nav>
         <div class="header-actions">
           <div id="authSlot" class="auth-slot"></div>
-          <button class="nav-toggle" id="navToggle" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="mainNav">
+          <button class="nav-toggle" id="navToggle" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="navDrawer">
             <span></span><span></span><span></span>
           </button>
         </div>
       </div>
-    </header>`;
+    </header>
+    <aside class="nav-drawer" id="navDrawer" aria-label="站点导航" aria-hidden="true">
+      <div class="nav-drawer-head">
+        <div class="nav-drawer-title">
+          <span class="nav-drawer-eyebrow">NAVIGATION</span>
+          <strong>站点导航</strong>
+        </div>
+        <button class="nav-drawer-close" id="navDrawerClose" type="button" aria-label="关闭菜单">×</button>
+      </div>
+      ${navLinks}
+      <div class="nav-drawer-foot">
+        <span>桃井爱莉 · FanAiri</span>
+        <small>选择要前往的页面</small>
+      </div>
+    </aside>
+    <div class="nav-backdrop" id="navBackdrop" aria-hidden="true" hidden></div>`;
 
   const miniPlayer = `
     <div class="mini-player" id="miniPlayer" hidden>

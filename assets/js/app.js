@@ -4,6 +4,8 @@
 
   const PERSISTENT_IDS = new Set([
     'siteHeader',
+    'navDrawer',
+    'navBackdrop',
     'siteFooter',
     'miniPlayer',
     'miniToggle',
