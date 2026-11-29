@@ -71,6 +71,7 @@
 
   async function support(event) {
     event.preventDefault();
+    if (!FA.auth.requireUser('登录后才能为爱莉应援')) return;
     if (state.busy) return;
     state.busy = true;
     const button = $('#supportBtn');

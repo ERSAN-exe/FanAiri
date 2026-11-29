@@ -540,7 +540,7 @@ router.post('/api/chibi/interact', async (ctx) => {
 
 router.post('/api/chibi/feed', async (ctx) => {
   const user = requireUser(ctx);
-  enforce(`chibi-feed:${user.id}`, 1, 60 * 60 * 1000, '爱莉已经吃饱啦，一小时后再来投喂吧');
+  enforce(`chibi-feed:user:${user.id}`, 1, 60 * 1000, '爱莉已经吃饱啦，一分钟后再来投喂吧');
   await readJson(ctx.req, 4 * 1024);
   const chibi = await feedChibi(user.id);
   if (!chibi) throw new HttpError(404, '这个用户还没有领养爱莉', 'chibi_not_found');
@@ -579,17 +579,15 @@ router.get('/api/support', async (ctx) => {
 });
 
 router.post('/api/support', async (ctx) => {
-  const supportKey = ctx.user ? `support:user:${ctx.user.id}` : `support:ip:${getClientIp(ctx.req)}`;
-  enforce(supportKey, 1, 60 * 1000, '应援冷却中，请一分钟后再试');
+  const user = requireUser(ctx);
+  enforce(`support:user:${user.id}`, 1, 60 * 1000, '应援冷却中，请一分钟后再试');
   const support = await addSupport();
   let chibi = null;
-  if (ctx.user) {
-    try {
-      const record = await addChibiAffection(ctx.user.id, { amount: 1 });
-      if (record) chibi = chibiView(record, ctx.user);
-    } catch (error) {
-      console.error('[support] affection failed', error);
-    }
+  try {
+    const record = await addChibiAffection(user.id, { amount: 1 });
+    if (record) chibi = chibiView(record, user);
+  } catch (error) {
+    console.error('[support] affection failed', error);
   }
   sendJson(ctx.res, 200, { ...support, chibi });
 });

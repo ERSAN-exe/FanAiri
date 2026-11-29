@@ -10,6 +10,8 @@
   const NIGHT_END_HOUR = 7;
   const NIGHT_WAKE_MS = 60 * 1000;
   const WAKE_STORAGE_KEY = 'fanairi:chibi:wakeUntil';
+  const FOOD_SRC = '/res/pictures/food.svg';
+  const FOOD_FALLBACK = '/res/pictures/food.png';
   const COSTUMES = [
     { id: 'normal', label: '校服', spine: 'sd_07airi_normal', note: '爱莉的校服' },
     { id: 'cloth001', label: '私服', spine: 'sd_07airi_cloth001', note: '爱莉的私服' },
@@ -235,6 +237,21 @@
     }
   }
 
+  function stopPetMovement(pet) {
+    if (!pet) return;
+    if (pet.actionTimer) {
+      clearTimeout(pet.actionTimer);
+      pet.actionTimer = null;
+    }
+    pet.walking = false;
+    pet.targetX = null;
+    if (pet.entering) {
+      pet.entering = false;
+      pet.x = pet.enteringTarget ?? pet.x;
+      if (pet.spine) pet.spine.alpha = 1;
+    }
+  }
+
   function speak(pet, text) {
     if (!pet || !pet.bubble) return;
     pet.bubble.textContent = text;
@@ -244,6 +261,31 @@
     pet.bubbleTimer = setTimeout(() => {
       if (pet.bubble) pet.bubble.hidden = true;
     }, 2800);
+  }
+
+  function playFeedAnimation(room, pet) {
+    if (!room?.bubblesEl || !pet?.spine || !pet.bounds) return;
+    const node = el('img', 'chibi-food');
+    node.src = FOOD_SRC;
+    node.alt = '';
+    node.decoding = 'async';
+    node.addEventListener(
+      'error',
+      () => {
+        if (node.getAttribute('src') !== FOOD_FALLBACK) node.src = FOOD_FALLBACK;
+      },
+      { once: true },
+    );
+    const scale = pet.fitScale;
+    const height = (pet.bounds.y + pet.bounds.height) * scale;
+    const headTop = pet.spine.y - height;
+    node.style.left = `${pet.x * room.W}px`;
+    node.style.top = `${headTop + height * 0.25}px`;
+    node.style.setProperty('--food-drop', `${Math.max(28, height * 0.28)}px`);
+    room.bubblesEl.appendChild(node);
+    const cleanup = () => node.remove();
+    node.addEventListener('animationend', cleanup, { once: true });
+    window.setTimeout(cleanup, 2400);
   }
 
   function randomQuote() {
@@ -609,6 +651,9 @@
     if (!id || room.destroyed || room.pets.has(id) || room.exiting.has(id)) return;
     const costume = COSTUME_BY_ID.get(entry.costume) || COSTUMES[0];
     const count = room.pets.size;
+    const selfPet = id === room.selfId || id === state.me?.user?.id;
+    const initialX = selfPet ? 0.5 : 0.5 + ((count % 3) - 1) * 0.08;
+    const entranceTarget = selfPet ? 0.5 : Math.min(0.92, 0.08 + count * 0.085);
     const pet = {
       id,
       entry,
@@ -624,11 +669,11 @@
       ground: 0.84,
       x: options.entrance
         ? (options.side === 'right' ? 1.05 : -0.05)
-        : Math.min(0.92, 0.08 + count * 0.085),
+        : initialX,
       targetX: null,
       walking: false,
       entering: Boolean(options.entrance),
-      enteringTarget: options.entrance ? Math.min(0.92, 0.08 + count * 0.085) : null,
+      enteringTarget: options.entrance ? entranceTarget : null,
       exiting: false,
       actionTimer: null,
       bubbleTimer: null,
@@ -679,11 +724,15 @@
     pet.zzz?.remove();
     if (pet.spine) {
       try {
-        pet.spine.destroy();
+        if (pet.spine.parent) pet.spine.parent.removeChild(pet.spine);
+        pet.spine.destroy({ children: true, texture: false, baseTexture: false });
       } catch {
         /* ignore */
       }
     }
+    pet.spine = null;
+    pet.data = null;
+    pet.bounds = null;
     room.pets.delete(pet.id);
     room.exiting.delete(pet.id);
     if (!silent) updateRoomUi(room);
@@ -767,9 +816,11 @@
     playAnim(pet, 'walk', true);
     pet.exiting = true;
     pet.walking = false;
+    pet.targetX = null;
     syncSleepIndicator(pet);
     room.exiting.add(pet.id);
     pet.exitTarget = pet.x < 0.5 ? -0.08 : 1.08;
+    pet.flip = pet.exitTarget > pet.x;
     pet.exitDone = done;
     updateRoomUi(room);
   }
@@ -893,12 +944,15 @@
         }
       } else if (pet.exiting) {
         const direction = pet.exitTarget > pet.x ? 1 : -1;
-        pet.x += direction * delta * 0.32;
-        pet.spine.alpha = Math.max(0, (pet.spine.alpha || 1) - delta * 1.4);
-        if (pet.spine.alpha <= 0 || pet.x < -0.15 || pet.x > 1.15) {
+        const remaining = Math.abs(pet.exitTarget - pet.x);
+        const step = Math.min(remaining, delta * 0.22);
+        pet.x += direction * step;
+        pet.spine.alpha = Math.min(1, remaining / 0.28);
+        if (remaining <= 0.002 || pet.x < -0.15 || pet.x > 1.15) {
           const done = pet.exitDone;
           destroyPet(room, pet);
           done?.();
+          return;
         }
       } else if (pet.walking && pet.targetX != null) {
         const direction = pet.targetX > pet.x ? 1 : -1;
@@ -1018,6 +1072,7 @@
     const now = performance.now();
     room.pets.forEach((pet) => {
       if (!pet.spine || pet.exiting) return;
+      stopPetMovement(pet);
       const wasAsleep = room.isNight && pet.nightAsleep;
       if (wasAsleep) {
         // 应援会把睡着的小人唤醒；唤醒状态保持一分钟后再闭眼 
@@ -1029,7 +1084,10 @@
       setTimeout(() => {
         if (room.pets.get(pet.id) === pet) {
           if (room.isNight && !holdAwake) sleepPet(pet);
-          else playIdle(pet);
+          else {
+            playIdle(pet);
+            scheduleAction(room, pet, 2500 + Math.random() * 2500);
+          }
         }
       }, 1800);
     });
@@ -1184,13 +1242,18 @@
     const id = state.me?.user?.id;
     const pet = id ? state.room?.pets.get(id) : null;
     if (!pet?.spine || pet.exiting) return;
+    stopPetMovement(pet);
     if (pet.room?.isNight) wakePetForMinute(pet);
+    playFeedAnimation(pet.room, pet);
     speak(pet, '谢谢你的投喂，好好吃～');
     playAnim(pet, 'joy', false);
     setTimeout(() => {
       if (state.room?.pets.get(id) !== pet) return;
       if (pet.room?.isNight && !pet.nightAwakeUntil) sleepPet(pet);
-      else playIdle(pet);
+      else {
+        playIdle(pet);
+        scheduleAction(pet.room, pet, 2500 + Math.random() * 2500);
+      }
     }, 1800);
   }
 
