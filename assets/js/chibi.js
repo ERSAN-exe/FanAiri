@@ -10,8 +10,8 @@
   const NIGHT_END_HOUR = 7;
   const NIGHT_WAKE_MS = 60 * 1000;
   const WAKE_STORAGE_KEY = 'fanairi:chibi:wakeUntil';
-  const FOOD_SRC = '/res/pictures/food.svg';
-  const FOOD_FALLBACK = '/res/pictures/food.png';
+  const FOOD_SRC = '/res/pictures/food.png';
+  const FEED_SPEECH_DELAY = 400;
   const COSTUMES = [
     { id: 'normal', label: '校服', spine: 'sd_07airi_normal', note: '爱莉的校服' },
     { id: 'cloth001', label: '私服', spine: 'sd_07airi_cloth001', note: '爱莉的私服' },
@@ -237,12 +237,30 @@
     }
   }
 
-  function stopPetMovement(pet) {
+  function clearPetActionTimers(pet) {
     if (!pet) return;
     if (pet.actionTimer) {
       clearTimeout(pet.actionTimer);
       pet.actionTimer = null;
     }
+    if (pet.actionPlayTimer) {
+      clearTimeout(pet.actionPlayTimer);
+      pet.actionPlayTimer = null;
+    }
+    if (pet.feedSpeechTimer) {
+      clearTimeout(pet.feedSpeechTimer);
+      pet.feedSpeechTimer = null;
+    }
+    pet.feedToken = (pet.feedToken || 0) + 1;
+    if (pet.foodNode) {
+      pet.foodNode.remove();
+      pet.foodNode = null;
+    }
+  }
+
+  function stopPetMovement(pet) {
+    if (!pet) return;
+    clearPetActionTimers(pet);
     pet.walking = false;
     pet.targetX = null;
     if (pet.entering) {
@@ -250,6 +268,21 @@
       pet.x = pet.enteringTarget ?? pet.x;
       if (pet.spine) pet.spine.alpha = 1;
     }
+  }
+
+  function interruptPetAction(pet) {
+    if (!pet) return;
+    stopPetMovement(pet);
+    pet.jumpStart = 0;
+    pet.jumpOffset = 0;
+    if (pet.bubbleTimer) {
+      clearTimeout(pet.bubbleTimer);
+      pet.bubbleTimer = null;
+    }
+    if (pet.bubble) pet.bubble.hidden = true;
+    if (!pet.spine || pet.exiting) return;
+    if (pet.room?.isNight && pet.nightAsleep && !pet.nightAwakeUntil) return;
+    playIdle(pet);
   }
 
   function speak(pet, text) {
@@ -263,19 +296,15 @@
     }, 2800);
   }
 
-  function playFeedAnimation(room, pet) {
-    if (!room?.bubblesEl || !pet?.spine || !pet.bounds) return;
+  function playFeedAnimation(room, pet, onDone) {
+    if (!room?.bubblesEl || !pet?.spine || !pet.bounds) {
+      onDone?.();
+      return;
+    }
     const node = el('img', 'chibi-food');
     node.src = FOOD_SRC;
     node.alt = '';
     node.decoding = 'async';
-    node.addEventListener(
-      'error',
-      () => {
-        if (node.getAttribute('src') !== FOOD_FALLBACK) node.src = FOOD_FALLBACK;
-      },
-      { once: true },
-    );
     const scale = pet.fitScale;
     const height = (pet.bounds.y + pet.bounds.height) * scale;
     const headTop = pet.spine.y - height;
@@ -283,9 +312,17 @@
     node.style.top = `${headTop + height * 0.25}px`;
     node.style.setProperty('--food-drop', `${Math.max(28, height * 0.28)}px`);
     room.bubblesEl.appendChild(node);
-    const cleanup = () => node.remove();
-    node.addEventListener('animationend', cleanup, { once: true });
-    window.setTimeout(cleanup, 2400);
+    pet.foodNode = node;
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      node.remove();
+      if (pet.foodNode === node) pet.foodNode = null;
+      onDone?.();
+    };
+    node.addEventListener('animationend', finish, { once: true });
+    window.setTimeout(finish, 2400);
   }
 
   function randomQuote() {
@@ -432,16 +469,13 @@
       clearTimeout(pet.nightWakeTimer);
       pet.nightWakeTimer = null;
     }
+    clearPetActionTimers(pet);
     pet.walking = false;
     pet.targetX = null;
     if (pet.entering) {
       pet.entering = false;
       pet.x = pet.enteringTarget ?? pet.x;
       pet.spine.alpha = 1;
-    }
-    if (pet.actionTimer) {
-      clearTimeout(pet.actionTimer);
-      pet.actionTimer = null;
     }
     try {
       const idle = animName(pet.data, 'idle') || animName(pet.data, 'wait');
@@ -676,6 +710,10 @@
       enteringTarget: options.entrance ? entranceTarget : null,
       exiting: false,
       actionTimer: null,
+      actionPlayTimer: null,
+      feedSpeechTimer: null,
+      feedToken: 0,
+      foodNode: null,
       bubbleTimer: null,
       jumpStart: 0,
       jumpOffset: 0,
@@ -716,7 +754,7 @@
 
   function destroyPet(room, pet, silent = false) {
     if (!pet) return;
-    if (pet.actionTimer) clearTimeout(pet.actionTimer);
+    clearPetActionTimers(pet);
     if (pet.bubbleTimer) clearTimeout(pet.bubbleTimer);
     if (pet.nightWakeTimer) clearTimeout(pet.nightWakeTimer);
     pet.label?.remove();
@@ -765,12 +803,7 @@
         startGround: pet.ground,
       };
       pet.dragMoved = false;
-      pet.walking = false;
-      pet.targetX = null;
-      if (pet.actionTimer) {
-        clearTimeout(pet.actionTimer);
-        pet.actionTimer = null;
-      }
+      interruptPetAction(pet);
       spine.cursor = 'grabbing';
     });
     spine.on('globalpointermove', (event) => {
@@ -794,8 +827,6 @@
     spine.on('pointerupoutside', finishDrag);
   }
 
-
-
   function exitPet(room, pet, done) {
     if (!pet || pet.exiting || !pet.spine) {
       if (pet) destroyPet(room, pet);
@@ -813,6 +844,7 @@
       }
       closeEyes(pet.spine, false);
     }
+    clearPetActionTimers(pet);
     playAnim(pet, 'walk', true);
     pet.exiting = true;
     pet.walking = false;
@@ -836,10 +868,12 @@
       } else {
         const key = ['laugh', 'listen', 'doubt', 'surprise', 'talk', 'joy'][Math.floor(Math.random() * 6)];
         playAnim(pet, key, false);
-        setTimeout(() => {
-          if (room.pets.get(pet.id) === pet) playIdle(pet);
+        pet.actionPlayTimer = window.setTimeout(() => {
+          pet.actionPlayTimer = null;
+          if (room.pets.get(pet.id) !== pet || pet.exiting) return;
+          playIdle(pet);
+          scheduleAction(room, pet, 4500 + Math.random() * 4500);
         }, 1800 + Math.random() * 900);
-        scheduleAction(room, pet, 4500 + Math.random() * 4500);
       }
     }, delay || 4500 + Math.random() * 4500);
   }
@@ -863,14 +897,16 @@
     if (room.isNight) {
       wakePetForMinute(pet);
     }
-    pet.walking = false;
-    pet.targetX = null;
+    stopPetMovement(pet);
     speak(pet, wasAsleep ? '呼啊……晚上好，你也还醒着呀 ' : randomQuote());
     playAnim(pet, 'talk', false);
-    setTimeout(() => {
-      if (room.pets.get(pet.id) === pet) {
-        if (room.isNight && !pet.nightAwakeUntil) sleepPet(pet);
-        else playIdle(pet);
+    pet.actionPlayTimer = window.setTimeout(() => {
+      pet.actionPlayTimer = null;
+      if (room.pets.get(pet.id) !== pet || pet.exiting) return;
+      if (room.isNight && !pet.nightAwakeUntil) sleepPet(pet);
+      else {
+        playIdle(pet);
+        scheduleAction(room, pet, 2500 + Math.random() * 2500);
       }
     }, 2200);
     if (FA.auth && FA.auth.isLoggedIn() && pet.entry.adopted !== false) {
@@ -1081,13 +1117,13 @@
       const holdAwake = wasAsleep || pet.nightAwakeUntil > Date.now();
       pet.jumpStart = now;
       playAnim(pet, Math.random() < 0.5 ? 'joy' : 'laugh', false);
-      setTimeout(() => {
-        if (room.pets.get(pet.id) === pet) {
-          if (room.isNight && !holdAwake) sleepPet(pet);
-          else {
-            playIdle(pet);
-            scheduleAction(room, pet, 2500 + Math.random() * 2500);
-          }
+      pet.actionPlayTimer = window.setTimeout(() => {
+        pet.actionPlayTimer = null;
+        if (room.pets.get(pet.id) !== pet || pet.exiting) return;
+        if (room.isNight && !holdAwake) sleepPet(pet);
+        else {
+          playIdle(pet);
+          scheduleAction(room, pet, 2500 + Math.random() * 2500);
         }
       }, 1800);
     });
@@ -1244,11 +1280,20 @@
     if (!pet?.spine || pet.exiting) return;
     stopPetMovement(pet);
     if (pet.room?.isNight) wakePetForMinute(pet);
-    playFeedAnimation(pet.room, pet);
-    speak(pet, '谢谢你的投喂，好好吃～');
+    const token = (pet.feedToken || 0) + 1;
+    pet.feedToken = token;
+    playFeedAnimation(pet.room, pet, () => {
+      if (pet.feedToken !== token || state.room?.pets.get(id) !== pet || pet.exiting) return;
+      pet.feedSpeechTimer = window.setTimeout(() => {
+        pet.feedSpeechTimer = null;
+        if (pet.feedToken !== token || state.room?.pets.get(id) !== pet || pet.exiting) return;
+        speak(pet, '谢谢你的投喂，好好吃～');
+      }, FEED_SPEECH_DELAY);
+    });
     playAnim(pet, 'joy', false);
-    setTimeout(() => {
-      if (state.room?.pets.get(id) !== pet) return;
+    pet.actionPlayTimer = window.setTimeout(() => {
+      pet.actionPlayTimer = null;
+      if (state.room?.pets.get(id) !== pet || pet.exiting) return;
       if (pet.room?.isNight && !pet.nightAwakeUntil) sleepPet(pet);
       else {
         playIdle(pet);
@@ -1523,5 +1568,3 @@
 
   FA.chibi = { mountHome, mountPage, unmount };
 })();
-
-
