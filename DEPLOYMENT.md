@@ -259,7 +259,7 @@ COOKIE_SECURE=1
 - `fanairi.top` / `www.fanairi.top` → `https://admin.fanairi.top/`；
 - 本地开发或其他域名 → 同源 `/admin/`
 
-后台页面里的“打开前台”也会在 `*.fanairi.top` 下自动指向 `https://fanairi.top/`，避免在后台域名下回到后台自身
+后台页面里的“返回主站”也会在 `*.fanairi.top` 下自动指向 `https://fanairi.top/`，避免在后台域名下回到后台自身
 
 如果后台入口固定在 `admin.fanairi.top/admin/`，建议把后台根路径 `/` 重定向到 `/admin/`
 
@@ -1387,7 +1387,7 @@ sudo journalctl -u fanairi -n 50 --no-pager
 - [ ] 后台 CSS/JS 正常
 - [ ] 后台登录正常
 - [ ] 主站“控制后台”按钮指向后台域名
-- [ ] 后台“打开前台”指向 `https://fanairi.top/`
+- [ ] 后台“返回主站”指向 `https://fanairi.top/`
 - [ ] 后台不共享主站 Cookie（默认隔离）
 
 ### 功能

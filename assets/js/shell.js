@@ -281,9 +281,10 @@
 
             <div class="profile-action-card">
               <h3>账号安全</h3>
-              <p>修改账号或密码</p>
+              <p>修改账号或密码。注销账号后不可恢复，请谨慎操作。</p>
               <button class="btn btn-ghost btn-block" type="button" id="profilePasswordTrigger">修改密码</button>
               <button class="btn btn-ghost btn-block" type="button" id="profileEmailTrigger">修改邮箱</button>
+              <button class="btn btn-danger btn-block" type="button" id="profileDeleteTrigger">删除账号</button>
             </div>
           </div>
 
@@ -347,6 +348,32 @@
             <p class="form-hint">验证码会发送到新邮箱，若没有收到验证码，可能是被归类到垃圾邮件 </p>
             <p class="form-error" data-error hidden></p>
             <button class="btn btn-primary btn-block" type="submit">保存新邮箱</button>
+          </form>
+        </div>
+      </dialog>
+
+      <dialog class="dialog dialog-sm profile-subdialog" id="deleteAccountDialog" aria-labelledby="deleteAccountDialogTitle">
+        <div class="dialog-body">
+          <header class="dialog-head">
+            <h2 id="deleteAccountDialogTitle">删除账号</h2>
+            <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+          </header>
+          <p class="dialog-lead">此操作不可恢复。账号删除后，已发布内容会保留并显示为「已注销用户」。</p>
+          <form class="stack-form profile-form" id="profileDeleteForm" novalidate>
+            <p class="form-hint">当前邮箱：<strong id="profileDeleteEmailText">—</strong></p>
+            <input name="email" type="hidden" id="profileDeleteEmail">
+            <label class="field"><span>当前密码</span>
+              <input name="password" type="password" autocomplete="current-password" required maxlength="72" placeholder="请输入当前登录密码">
+            </label>
+            <label class="field"><span>邮箱验证码</span>
+              <div class="code-row">
+                <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="6" pattern="[0-9]{6}" placeholder="输入当前邮箱收到的 6 位验证码">
+                <button class="btn btn-ghost btn-code" type="button" data-email-code="delete-account">获取验证码</button>
+              </div>
+            </label>
+            <p class="form-hint">需要同时验证当前密码和邮箱验证码。验证码会发送到当前邮箱，若没有收到，可能是被归类到垃圾邮件。</p>
+            <p class="form-error" data-error hidden></p>
+            <button class="btn btn-danger btn-block" type="submit">永久删除账号</button>
           </form>
         </div>
       </dialog>

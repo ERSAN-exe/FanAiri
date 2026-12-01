@@ -217,6 +217,14 @@ img {
   display: none !important;
 }
 
+.admin-nav-toggle span {
+  display: block;
+  width: 16px;
+  height: 2px;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+}
+
 .admin-brand {
   display: flex;
   align-items: center;
@@ -736,18 +744,23 @@ img {
 }
 
 .admin-tab {
+  display: flex;
+  align-items: center;
   width: 100%;
+  min-height: 38px;
   padding: 9px 13px;
   border-radius: 12px;
   color: var(--ink-soft);
   font-size: 12.5px;
   text-align: left;
+  text-decoration: none;
   transition: background 0.2s var(--ease), color 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
 
 .admin-tab:hover {
   background: rgba(255, 170, 204, 0.12);
   color: var(--pink-deep);
+  text-decoration: none;
 }
 
 .admin-tab.is-active {
@@ -1010,6 +1023,143 @@ img {
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ---------- 资源监控趋势 ---------- */
+.admin-history-panel {
+  margin-top: 20px;
+}
+
+.admin-history-head {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.admin-history-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-history-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-range {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ink-soft);
+  font-size: 11px;
+  transition: background 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.admin-range:hover {
+  border-color: rgba(255, 111, 168, 0.4);
+  background: var(--pink-mist);
+  color: var(--pink-deep);
+}
+
+.admin-range.is-active {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--pink-strong), var(--pink));
+  color: #fff;
+  font-weight: 700;
+}
+
+.admin-history-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.admin-history-card {
+  min-width: 0;
+  padding: 12px 13px;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.66);
+}
+
+.admin-history-card.is-wide {
+  grid-column: 1 / -1;
+}
+
+.admin-history-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.admin-history-card-title {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.admin-history-card-title h4 {
+  font-size: 13px;
+}
+
+.admin-history-note {
+  color: var(--ink-mute);
+  font-size: 10px;
+}
+
+.admin-history-current {
+  color: var(--pink-deep);
+  font-family: var(--font-display);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.admin-history-legend {
+  display: flex;
+  gap: 12px;
+  margin: 0 0 2px 7.5%;
+  color: var(--ink-soft);
+  font-size: 10px;
+}
+
+.admin-history-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.admin-history-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.admin-history-chart {
+  padding-top: 0;
+}
+
+.admin-history-chart .admin-line-svg {
+  aspect-ratio: 720 / 200;
+}
+
+.admin-history-labels {
+  padding-inline: 7.5% 2%;
+}
+
+.admin-line-y {
+  fill: var(--ink-mute);
+  font-family: var(--font-body);
+  font-size: 9px;
+}
+
+.admin-history-series {
+  stroke-width: 2.2;
 }
 
 /* ---------- 列表 / 审核卡 ---------- */
@@ -1914,6 +2064,10 @@ img {
 
   .admin-nav-toggle {
     display: grid;
+    grid-template-rows: repeat(3, 2px);
+    align-content: center;
+    justify-items: center;
+    gap: 3px;
   }
 
   .admin-header-actions {
@@ -1921,6 +2075,22 @@ img {
     flex: 0 0 auto;
     justify-content: flex-end;
     gap: 7px;
+  }
+
+  .admin-history-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-history-card.is-wide {
+    grid-column: auto;
+  }
+
+  .admin-history-head {
+    align-items: stretch;
+  }
+
+  .admin-history-ranges {
+    width: 100%;
   }
 
   .admin-header-actions .admin-site-link,

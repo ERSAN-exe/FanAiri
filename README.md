@@ -18,7 +18,7 @@
 - **分享链接**：插画与帖子的点赞按钮旁提供分享按钮，复制 `?work=...` 或 `?post=...` 链接；其他人打开链接会自动进入对应详情弹窗
 - **活动列表**：按「爱莉箱活 / WorldLink 活动 / Ban主为爱莉的混活」分组，读取 `res/events`、`res/events/EXevents`、`res/events/Banevents`；卡片显示箱活 / WL / 混活徽章，距离最近的活动置顶展示并显示即将开始 / 进行中 / 已结束进度；详情展示活动背景、标志、资料、箱曲播放和 Sekai Viewer 链接
 - **四格漫画**：读取 `res/comic` 中的四格漫画 PNG / PDF，按文件名顺序展示 
-- **控制后台**：独立 `admin/` 页面，审核插画、管理聊天、管理用户、发布公告、查看访问量 / 注册请求 / 服务状态；拒绝插画或帖子图片时必须填写原因，审核结果与用户身份变化会发送邮件通知
+- **控制后台**：独立 `admin/` 页面，按功能拆分为概览、图片审核、插画管理、帖子管理、聊天管理、用户管理、公告发布、AI 审核、运行日志等独立页面；概览可查看访问量 / 内容统计 / 服务状态，以及 CPU、内存、网络上传下载趋势；拒绝插画或帖子图片时必须填写原因，审核结果与用户身份变化会发送邮件通知
 - **账号系统**：注册 / 登录、邮箱验证码、忘记密码、个人设置（修改昵称 / 简介 / 邮箱 / 密码、上传头像）、二次确认密码、昵称 2–10 字、用户名仅英文数字、scrypt 加盐密码、HttpOnly 会话 Cookie、限流；修改邮箱需先验证当前邮箱，再验证新邮箱 
 - **跨页音乐播放**：站内导航使用前端路由，切换页面时复用同一个 `audio` 元素，不中断正在播放的音乐 
 - **卡面资料**：卡面一览按星级分组，组内按上线时间从新到旧排序，星级显示在分组标题上；详情中的卡牌类型按 master `cardSupplyType` 校准为常驻 / 期间限定 / CFES限定 / BFES限定 / WorldLink限定 / 联动限定 / 生日，并根据 `costume3ds` 的 `hair` 部件判断是否带发型 
@@ -553,8 +553,8 @@ curl -fsS http://localhost:3000/api/events | head -c 500
 
 ## 数据与安全
 
-- 运行数据保存在 `UsrContent/`：`Users/`、`chat.json`、`work-comments.json`（插画评论）、`posts.json`（帖子）、`post-images.json`（帖子图片审核状态）、`post-images/`（帖子图片）、`post-comments.json`（帖子评论）、`chibi.json`（爱莉领养记录）、`comments/`（历史话题数据，仅保留）、`illustrates/`、`covers/`、`sessions.json`、`support.json`、`email-codes.json`、`metrics.json`、`announcements/index.json`（公告元数据）、`announcements/*.md`（公告 Markdown 正文）、`announcements/img/`（公告图片）
-- 注册时必须填写邮箱并验证 6 位验证码；密码需要二次确认 忘记密码通过注册邮箱验证码重置，并会清除该用户的旧会话；修改邮箱需要先验证当前邮箱，再验证新邮箱；修改密码需要通过当前绑定邮箱验证码验证
+- 运行数据保存在 `UsrContent/`：`Users/`、`chat.json`、`work-comments.json`（插画评论）、`posts.json`（帖子）、`post-images.json`（帖子图片审核状态）、`post-images/`（帖子图片）、`post-comments.json`（帖子评论）、`chibi.json`（爱莉领养记录）、`comments/`（历史话题数据，仅保留）、`illustrates/`、`covers/`、`sessions.json`、`support.json`、`email-codes.json`、`metrics.json`、`system-history.json`（CPU / 内存 / 网络历史趋势）、`announcements/index.json`（公告元数据）、`announcements/*.md`（公告 Markdown 正文）、`announcements/img/`（公告图片）
+- 注册时必须填写邮箱并验证 6 位验证码；密码需要二次确认 忘记密码通过注册邮箱验证码重置，并会清除该用户的旧会话；修改邮箱需要先验证当前邮箱，再验证新邮箱；修改密码和主动删除账号都需要通过当前绑定邮箱验证码验证，删除账号还会校验当前密码，删除后已发布内容保留并显示为「已注销用户」
 - 内容审核：用户新投稿默认 `pending`，前台只公开 `approved`；聊天消息即时公开，站长可在后台删除不当消息；旧话题数据保留在 `comments/`，当前前台仅提供聊天室 
 - 密码使用 `scrypt` 加盐哈希；会话令牌仅以 SHA-256 摘要形式落盘，Cookie 为 `HttpOnly` + `SameSite=Lax` 
 - 站长账号密码只以 scrypt salt/hash 形式保存在 `lib/admin-seed.mjs`，仓库与运行数据中都没有明文密码 
@@ -565,7 +565,7 @@ curl -fsS http://localhost:3000/api/events | head -c 500
 
 ## 控制后台
 
-控制后台前端独立放在 `admin/`，由同一个 Node 进程在 `/admin/` 提供；如需独立域名，可将 `/admin/` 与 `/api/admin/*` 反向代理到本服务 
+控制后台前端独立放在 `admin/`，由同一个 Node 进程在 `/admin/` 提供；如需独立域名，可将 `/admin/` 与 `/api/admin/*` 反向代理到本服务。各功能使用独立页面（如 `/admin/overview`、`/admin/images`、`/admin/logs`），共享 `admin/layout.js` 提供的顶栏、登录态和弹窗。
 
 - **站长账号**：用户名 `01ersan23`，昵称 `铃一贰叁` 密码只以 scrypt 哈希保存在 `lib/admin-seed.mjs`；如需更换密码，请生成新的 salt/hash 后替换该文件 
 - **图片审核**：帖子图片与插画图片统一待审核 / 通过 / 拒绝，列表显示“帖子 / 插画”来源徽章
@@ -574,10 +574,10 @@ curl -fsS http://localhost:3000/api/events | head -c 500
 - **聊天管理**：查看聊天室消息，删除不当内容
 - **用户管理**：页面顶部显示最近注册用户；搜索昵称 / 用户名 / 邮箱；查看注册用户、邮箱与最近登录；可设为赞助者 / 画师、封禁 / 解封；仅站长可以修改管理员角色和删除用户，删除用户前需要再次验证站长密码
 - **公告**：发布、置顶 / 取消置顶、删除，前台「公告」展示；被设为赞助者的用户会自动出现在公告页赞助者名单；支持在公告中上传并插入图片
-- **状态监控**：今日 / 总访问量、独立访客、注册请求、注册成功 / 失败、用户数、在线人数、内容数量、近 14 日访问趋势、Node 进程与系统状态；后台每 3 秒自动刷新
+- **状态监控**：今日 / 总访问量、独立访客、今日注册请求、用户数、在线人数、插画总数、帖子总数、待审核图片、聊天消息、近 14 日访问趋势、Node 进程与系统状态；服务状态下方提供 CPU 使用率、内存使用率、网络上传 / 下载折线图，可切换 1 分钟 / 1 小时 / 1 天 / 1 周 / 1 个月 / 1 年时间轴；后台每 3 秒自动刷新
 - **运行日志**：服务端完整追加保存运行日志，管理页面显示最近 100 条；持久化到 `UsrContent/runtime.log`
 - **AI 审核**：AI 审核记录在服务端完整保存，管理页面显示最近 50 条；仅站长可以调整 AI 审核配置与测试 AI 审核，保存前需要再次验证站长密码
-- **后台接口**：`/api/admin/stats`、`/api/admin/logs`、`/api/admin/users*`、`/api/admin/works*`、`/api/admin/chat*`、`/api/admin/announcements*`，全部需要管理员会话；敏感操作需要站长权限
+- **后台接口**：`/api/admin/stats`、`/api/admin/system-history`、`/api/admin/logs`、`/api/admin/users*`、`/api/admin/works*`、`/api/admin/chat*`、`/api/admin/announcements*`，全部需要管理员会话；敏感操作需要站长权限
 - **生产安全**：`TRUST_PROXY=1` 时只信任本机 Nginx 的 `X-Real-IP`；`COOKIE_SECURE=1` 时 Session Cookie 带 `Secure`，部署说明见 `DEPLOYMENT.md`
 
 ## 主题色

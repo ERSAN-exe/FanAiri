@@ -58,6 +58,7 @@ import {
   setUserBanned,
   setUserBadge,
   deleteUser,
+  deleteOwnAccount,
   listAdminUsers,
   isOwner,
   verifyUserPassword,
@@ -108,6 +109,11 @@ import {
   ANNOUNCEMENT_IMG_DIR,
 } from './lib/announcements.mjs';
 import { getAdminStats, listAdminWorks } from './lib/admin.mjs';
+import {
+  initSystemHistory,
+  flushSystemHistory,
+  getSystemHistory,
+} from './lib/system-history.mjs';
 import {
   flushRuntimeLogs,
   initRuntimeLogs,
@@ -285,13 +291,23 @@ router.post('/api/auth/email-code', async (ctx) => {
   const ip = getClientIp(ctx.req);
   enforce(`email-code-ip:${ip}`, 10, 60 * 60 * 1000, '验证码请求太频繁，请稍后再试');
   const body = await readJson(ctx.req, 4 * 1024);
-  const purpose = ['reset', 'register', 'change-email', 'change-email-old', 'change-password'].includes(body.purpose)
+  const purpose = [
+    'reset',
+    'register',
+    'change-email',
+    'change-email-old',
+    'change-password',
+    'delete-account',
+  ].includes(body.purpose)
     ? body.purpose
     : '';
   if (!purpose) throw new HttpError(400, '未知的验证码用途', 'invalid_purpose');
   let email;
-  if (purpose === 'change-email-old' || purpose === 'change-password') {
+  if (purpose === 'change-email-old' || purpose === 'change-password' || purpose === 'delete-account') {
     const user = requireUser(ctx);
+    if (purpose === 'delete-account' && isOwner(user)) {
+      throw new HttpError(400, '站长账号不能删除', 'protected_admin');
+    }
     if (!user.email) throw new HttpError(400, '当前账号还没有绑定邮箱', 'no_email');
     email = normalizeEmail(user.email);
   } else {
@@ -457,6 +473,32 @@ router.post('/api/auth/profile/avatar', async (ctx) => {
   const body = await readJson(ctx.req, 12 * 1024 * 1024);
   const account = await updateAvatar(user.id, body.image);
   sendJson(ctx.res, 200, { user: account });
+});
+
+router.post('/api/auth/profile/delete-account', async (ctx) => {
+  const user = requireUser(ctx);
+  if (isOwner(user)) throw new HttpError(400, '站长账号不能删除', 'protected_admin');
+  if (!user.email) throw new HttpError(400, '当前账号还没有绑定邮箱，无法删除账号', 'no_email');
+  const ip = getClientIp(ctx.req);
+  enforce(
+    `delete-account:${user.id}:${ip}`,
+    5,
+    10 * 60 * 1000,
+    '删除账号尝试次数过多，请稍后再试',
+  );
+  const body = await readJson(ctx.req, 4 * 1024);
+  const password = String(body.password || '');
+  if (!password) throw new HttpError(400, '请输入当前密码', 'invalid_password');
+  const passwordOk = await verifyUserPassword(user.id, password);
+  if (!passwordOk) throw new HttpError(403, '密码不正确', 'invalid_password');
+  await verifyEmailCode({
+    email: normalizeEmail(user.email),
+    purpose: 'delete-account',
+    code: body.code,
+  });
+  await deleteOwnAccount(user.id);
+  clearCookie(ctx.res, SESSION_COOKIE);
+  sendJson(ctx.res, 200, { ok: true });
 });
 
 router.post('/api/ping', (ctx) => {
@@ -805,6 +847,12 @@ router.get('/api/admin/stats', async (ctx) => {
   sendJson(ctx.res, 200, await getAdminStats());
 });
 
+router.get('/api/admin/system-history', (ctx) => {
+  requireAdmin(ctx);
+  const range = String(ctx.url.searchParams.get('range') || '1h');
+  sendJson(ctx.res, 200, getSystemHistory(range));
+});
+
 router.get('/api/admin/logs', async (ctx) => {
   requireAdmin(ctx);
   const requested = Number(ctx.url.searchParams.get('limit'));
@@ -1101,6 +1149,26 @@ const ASSET_EXT = new Set([
 ]);
 
 const ADMIN_DIR = path.join(ROOT, 'admin');
+const ADMIN_PAGE_ROUTES = new Map([
+  ['/admin/overview', 'overview.html'],
+  ['/admin/overview.html', 'overview.html'],
+  ['/admin/images', 'images.html'],
+  ['/admin/images.html', 'images.html'],
+  ['/admin/illustrations', 'illustrations.html'],
+  ['/admin/illustrations.html', 'illustrations.html'],
+  ['/admin/posts', 'posts.html'],
+  ['/admin/posts.html', 'posts.html'],
+  ['/admin/chat', 'chat.html'],
+  ['/admin/chat.html', 'chat.html'],
+  ['/admin/users', 'users.html'],
+  ['/admin/users.html', 'users.html'],
+  ['/admin/announcements', 'announcements.html'],
+  ['/admin/announcements.html', 'announcements.html'],
+  ['/admin/ai', 'ai.html'],
+  ['/admin/ai.html', 'ai.html'],
+  ['/admin/logs', 'logs.html'],
+  ['/admin/logs.html', 'logs.html'],
+]);
 
 const PAGE_ROUTES = new Map([
   ['/trivia', 'trivia.html'],
@@ -1204,6 +1272,11 @@ async function handleStatic(req, res, pathname) {
     await serveFile(req, res, path.join(ADMIN_DIR, 'index.html'));
     return true;
   }
+  const adminPage = ADMIN_PAGE_ROUTES.get(pathname);
+  if (adminPage) {
+    await serveFile(req, res, path.join(ADMIN_DIR, adminPage));
+    return true;
+  }
   if (pathname === '/favicon.ico') {
     await serveFile(req, res, path.join(ROOT, 'assets/img/icon.svg'), {
       cacheControl: 'public, max-age=86400',
@@ -1297,7 +1370,12 @@ async function shutdown(signal) {
   console.log(`\n收到 ${signal}，正在保存会话与统计数据…`);
   server.close();
   try {
-    await Promise.all([flushAuth(), flushMetrics(), flushRuntimeLogs()]);
+    await Promise.all([
+      flushAuth(),
+      flushMetrics(),
+      flushRuntimeLogs(),
+      flushSystemHistory(),
+    ]);
   } catch (error) {
     console.error('[shutdown]', error);
   }
@@ -1314,6 +1392,7 @@ async function main() {
   installConsoleCapture();
   await initAuth();
   await initMetrics();
+  await initSystemHistory();
   await getLibrary();
   server.listen(PORT, HOST, () => {
     console.log('');

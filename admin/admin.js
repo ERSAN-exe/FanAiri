@@ -3,10 +3,22 @@
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
   const STATUS_LABELS = { pending: '待审核', approved: '已通过', rejected: '未通过' };
+  const SYSTEM_RANGE_OPTIONS = {
+    '1min': '1 分钟',
+    '1h': '1 小时',
+    '1d': '1 天',
+    '1w': '1 周',
+    '1m': '1 个月',
+    '1y': '1 年',
+  };
   const state = {
     user: null,
-    tab: 'overview',
+    tab: document.body.dataset.adminView || 'overview',
     stats: null,
+    systemHistory: null,
+    systemRange: '1h',
+    systemHistoryLoading: false,
+    systemHistoryError: '',
     works: [],
     postImages: [],
     adminPosts: [],
@@ -514,10 +526,8 @@
     if (loginView) loginView.hidden = false;
     if (app) app.hidden = true;
     const name = $('#adminUserName');
-    const logoutBtn = $('#adminLogout');
     const navToggle = $('#adminNavToggle');
     if (name) name.hidden = true;
-    if (logoutBtn) logoutBtn.hidden = true;
     if (navToggle) navToggle.hidden = true;
     const error = $('#loginError');
     if (error) {
@@ -537,13 +547,11 @@
     if (loginView) loginView.hidden = true;
     if (app) app.hidden = false;
     const name = $('#adminUserName');
-    const logoutBtn = $('#adminLogout');
     const navToggle = $('#adminNavToggle');
     if (name) {
       name.hidden = false;
       name.textContent = `${state.user.displayName} · ${state.user.isOwner ? '站长' : '管理员'}`;
     }
-    if (logoutBtn) logoutBtn.hidden = false;
     if (navToggle) navToggle.hidden = false;
   }
 
@@ -664,6 +672,7 @@
       form.reset();
       showApp();
       await loadAll();
+      if (state.tab === 'logs') await loadLogs();
       startAutoRefresh();
       toast(`欢迎回来，${state.user.displayName}`, 'success');
     } catch (error) {
@@ -676,40 +685,24 @@
     }
   }
 
-  async function logout() {
-    try {
-      await request('/api/auth/logout', { method: 'POST', body: {}, skipAuth: true });
-    } catch {
-
-    }
-    state.stats = null;
-    state.works = [];
-    state.postImages = [];
-    state.adminPosts = [];
-    state.worksQuery = '';
-    state.postsQuery = '';
-    state.chat = [];
-    state.chatQuery = '';
-    state.users = [];
-    state.announcements = [];
-    state.logs = [];
-    state.logsLoading = false;
-    const content = $('#adminContent');
-    if (content) content.textContent = '';
-    showLogin();
-    toast('已退出后台', 'success');
-  }
-
   async function loadAll() {
-    const [stats, works, postImages, posts, chat, users, announcements] = await Promise.all([
-      request('/api/admin/stats'),
-      request('/api/admin/works'),
-      request('/api/admin/post-images?status=all'),
-      request('/api/admin/posts'),
-      request('/api/admin/chat'),
-      request('/api/admin/users'),
-      request('/api/announcements'),
-    ]);
+    const historyRequest =
+      state.tab === 'overview'
+        ? request(`/api/admin/system-history?range=${encodeURIComponent(state.systemRange)}`).catch(
+            (error) => ({ __error: error }),
+          )
+        : Promise.resolve(null);
+    const [stats, works, postImages, posts, chat, users, announcements, history] =
+      await Promise.all([
+        request('/api/admin/stats'),
+        request('/api/admin/works'),
+        request('/api/admin/post-images?status=all'),
+        request('/api/admin/posts'),
+        request('/api/admin/chat'),
+        request('/api/admin/users'),
+        request('/api/announcements'),
+        historyRequest,
+      ]);
     state.stats = stats;
     state.works = Array.isArray(works.works) ? works.works : [];
     state.postImages = Array.isArray(postImages.images) ? postImages.images : [];
@@ -719,28 +712,31 @@
     state.announcements = Array.isArray(announcements.announcements)
       ? announcements.announcements
       : [];
+    if (history && !history.__error) {
+      state.systemHistory = history;
+      state.systemHistoryError = '';
+    } else if (history && history.__error) {
+      state.systemHistoryError = history.__error.message || '读取资源监控数据失败';
+    }
     render();
   }
 
-  async function refreshStats() {
-    const stats = await request('/api/admin/stats');
-    state.stats = stats;
+  async function loadSystemHistory(range = state.systemRange) {
+    if (!Object.prototype.hasOwnProperty.call(SYSTEM_RANGE_OPTIONS, range)) return;
+    state.systemRange = range;
+    state.systemHistoryLoading = true;
+    state.systemHistoryError = '';
     if (state.tab === 'overview') render();
-  }
-
-  function setTab(tab) {
-    if (!tab) return;
-    closeAdminNav();
-    state.tab = tab;
-    $$('#adminTabs [data-view]').forEach((node) => {
-      const active = node.dataset.view === tab;
-      node.classList.toggle('is-active', active);
-      if (active) node.setAttribute('aria-current', 'page');
-      else node.removeAttribute('aria-current');
-    });
-    render();
-    if (tab === 'overview') refreshStats().catch((error) => toast(error.message, 'error'));
-    if (tab === 'logs') loadLogs().catch((error) => toast(error.message, 'error'));
+    try {
+      state.systemHistory = await request(
+        `/api/admin/system-history?range=${encodeURIComponent(range)}`,
+      );
+    } catch (error) {
+      state.systemHistoryError = error.message || '读取资源监控数据失败';
+    } finally {
+      state.systemHistoryLoading = false;
+      if (state.tab === 'overview') render();
+    }
   }
 
   function render() {
@@ -776,6 +772,7 @@
         state.user = me.user;
         showApp();
         await loadAll();
+        if (state.tab === 'logs') await loadLogs();
         startAutoRefresh();
       } else {
         showLogin(me && me.user ? '当前账号没有管理员权限，请使用管理员账号登录' : '');
@@ -982,6 +979,279 @@
     return chart;
   }
 
+  function formatHistoryTime(timestamp, range) {
+    const date = new Date(Number(timestamp));
+    if (!Number.isFinite(date.getTime())) return '—';
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    const seconds = String(date.getSeconds()).padStart(2, '0');
+    if (range === '1min') return `${hours}:${minutes}:${seconds}`;
+    if (range === '1h') return `${hours}:${minutes}`;
+    if (range === '1d') return `${month}-${day} ${hours}:${minutes}`;
+    if (range === '1w' || range === '1m') return `${month}-${day}`;
+    return `${date.getFullYear()}-${month}`;
+  }
+
+  function historyNiceMax(value) {
+    const safe = Number(value) || 0;
+    if (!(safe > 0)) return 1;
+    const power = 10 ** Math.floor(Math.log10(safe));
+    const normalized = safe / power;
+    const step = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
+    return step * power;
+  }
+
+  function historyValue(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const number = Number(value);
+    return Number.isFinite(number) ? number : null;
+  }
+
+  function renderHistoryChart(points, series, options = {}) {
+    const range = options.range || state.systemRange;
+    const chart = el('div', 'admin-line-chart admin-history-chart');
+    const width = 720;
+    const height = 200;
+    const left = 54;
+    const right = 14;
+    const top = 14;
+    const bottom = 18;
+    const drawWidth = width - left - right;
+    const drawHeight = height - top - bottom;
+    const values = points.flatMap((point) =>
+      series
+        .map((item) => historyValue(point[item.key]))
+        .filter((value) => value !== null),
+    );
+    const axisMax =
+      Number(options.maxValue) > 0
+        ? Number(options.maxValue)
+        : historyNiceMax(Math.max(0, ...values) * 1.1);
+    const xFor = (index) =>
+      left + (points.length <= 1 ? drawWidth / 2 : (drawWidth * index) / (points.length - 1));
+    const yFor = (value) =>
+      top + drawHeight * (1 - Math.max(0, Math.min(1, Number(value) / axisMax)));
+    const svg = svgNode('svg', {
+      viewBox: `0 0 ${width} ${height}`,
+      role: 'img',
+      'aria-label': options.label || '资源使用趋势图',
+    });
+    svg.classList.add('admin-line-svg');
+
+    for (let index = 0; index <= 3; index += 1) {
+      const y = top + (drawHeight * index) / 3;
+      svg.appendChild(
+        svgNode('line', {
+          x1: left,
+          y1: y,
+          x2: width - right,
+          y2: y,
+          class: 'admin-line-grid',
+        }),
+      );
+      const label = svgNode('text', {
+        x: left - 8,
+        y: y + 3,
+        'text-anchor': 'end',
+        class: 'admin-line-y',
+      });
+      label.textContent = options.formatAxis
+        ? options.formatAxis(axisMax * (1 - index / 3))
+        : String(Math.round(axisMax * (1 - index / 3)));
+      svg.appendChild(label);
+    }
+
+    series.forEach((item) => {
+      let started = false;
+      let path = '';
+      points.forEach((point, index) => {
+        const value = historyValue(point[item.key]);
+        if (value === null) {
+          started = false;
+          return;
+        }
+        path += `${started ? 'L' : 'M'} ${xFor(index).toFixed(2)} ${yFor(value).toFixed(2)} `;
+        started = true;
+      });
+      if (!path) return;
+      const node = svgNode('path', {
+        d: path.trim(),
+        class: 'admin-line-path admin-history-series',
+      });
+      node.style.stroke = item.color;
+      svg.appendChild(node);
+    });
+
+    if (points.length <= 60) {
+      points.forEach((point, index) => {
+        series.forEach((item) => {
+          const value = historyValue(point[item.key]);
+          if (value === null) return;
+          const circle = svgNode('circle', {
+            cx: xFor(index),
+            cy: yFor(value),
+            r: 2.6,
+            class: 'admin-line-point',
+          });
+          circle.style.stroke = item.color;
+          const title = svgNode('title');
+          const shown = options.formatValue ? options.formatValue(value) : String(value);
+          title.textContent = `${formatHistoryTime(point.t, range)} · ${item.label} ${shown}`;
+          circle.appendChild(title);
+          svg.appendChild(circle);
+        });
+      });
+    }
+
+    const labels = el('div', 'admin-line-labels admin-history-labels');
+    const labelCount = Math.min(5, points.length);
+    for (let index = 0; index < labelCount; index += 1) {
+      const pointIndex =
+        labelCount <= 1 ? 0 : Math.round((index * (points.length - 1)) / (labelCount - 1));
+      const point = points[pointIndex];
+      const label = el('span', '', formatHistoryTime(point.t, range));
+      label.title = formatHistoryTime(point.t, range);
+      labels.appendChild(label);
+    }
+    chart.append(svg, labels);
+    return chart;
+  }
+
+  function renderHistoryCard(options) {
+    const card = el(
+      'article',
+      `admin-history-card${options.wide ? ' is-wide' : ''}`,
+    );
+    const head = el('div', 'admin-history-card-head');
+    const titleWrap = el('div', 'admin-history-card-title');
+    titleWrap.appendChild(el('h4', '', options.title));
+    titleWrap.appendChild(el('span', 'admin-history-note', options.note));
+    head.appendChild(titleWrap);
+    head.appendChild(el('strong', 'admin-history-current', options.current || '—'));
+    card.appendChild(head);
+    if (Array.isArray(options.series) && options.series.length > 1) {
+      const legend = el('div', 'admin-history-legend');
+      options.series.forEach((item) => {
+        const entry = el('span', 'admin-history-legend-item');
+        const dot = el('i', 'admin-history-dot');
+        dot.style.background = item.color;
+        entry.append(dot, el('span', '', item.label));
+        legend.appendChild(entry);
+      });
+      card.appendChild(legend);
+    }
+    if (options.emptyMessage) card.appendChild(empty(options.emptyMessage));
+    else {
+      card.appendChild(
+        renderHistoryChart(options.points, options.series, {
+          id: options.id,
+          range: options.range,
+          label: options.label,
+          maxValue: options.maxValue,
+          formatAxis: options.formatAxis,
+          formatValue: options.formatValue,
+        }),
+      );
+    }
+    return card;
+  }
+
+  function renderSystemHistory(root) {
+    const panel = el('section', 'admin-panel admin-history-panel');
+    const head = el('div', 'admin-panel-head admin-history-head');
+    const titleWrap = el('div', 'admin-history-title');
+    titleWrap.appendChild(el('h3', 'admin-panel-title', '资源监控趋势'));
+    titleWrap.appendChild(
+      el(
+        'span',
+        'admin-panel-note',
+        state.systemHistoryLoading ? '正在更新监控数据…' : '每 5 秒采样，历史数据自动聚合保存',
+      ),
+    );
+    head.appendChild(titleWrap);
+
+    const ranges = el('div', 'admin-history-ranges');
+    Object.entries(SYSTEM_RANGE_OPTIONS).forEach(([value, label]) => {
+      ranges.appendChild(
+        button(
+          label,
+          `admin-range${state.systemRange === value ? ' is-active' : ''}`,
+          () => loadSystemHistory(value),
+        ),
+      );
+    });
+    head.appendChild(ranges);
+    panel.appendChild(head);
+
+    const history = state.systemHistory;
+    const points = Array.isArray(history?.points) ? history.points : [];
+    if (state.systemHistoryError && !points.length) {
+      panel.appendChild(empty(state.systemHistoryError));
+    } else if (!points.length) {
+      panel.appendChild(empty('正在积累监控数据，稍后会自动显示折线图'));
+    } else {
+      const last = points[points.length - 1] || {};
+      const range = history?.range || state.systemRange;
+      const cards = el('div', 'admin-history-grid');
+      cards.append(
+        renderHistoryCard({
+          id: 'cpu',
+          range,
+          title: 'CPU 使用率',
+          note: '整机 CPU 平均使用率',
+          current: fmtPercent(last.cpu),
+          points,
+          series: [{ key: 'cpu', label: 'CPU', color: '#5d9ed6' }],
+          maxValue: 100,
+          formatAxis: (value) => `${Math.round(value)}%`,
+          formatValue: fmtPercent,
+          label: 'CPU 使用率折线图',
+        }),
+        renderHistoryCard({
+          id: 'memory',
+          range,
+          title: '内存使用率',
+          note: '整机内存使用率',
+          current: fmtPercent(last.memory),
+          points,
+          series: [{ key: 'memory', label: '内存', color: '#8565d9' }],
+          maxValue: 100,
+          formatAxis: (value) => `${Math.round(value)}%`,
+          formatValue: fmtPercent,
+          label: '内存使用率折线图',
+        }),
+      );
+      const networkAvailable = history?.networkAvailable !== false;
+      cards.appendChild(
+        renderHistoryCard({
+          id: 'network',
+          range,
+          title: '网络上传 / 下载',
+          note: '网卡实时吞吐速率',
+          current: networkAvailable
+            ? `↑ ${fmtBitrate(last.tx)} · ↓ ${fmtBitrate(last.rx)}`
+            : '—',
+          points,
+          wide: true,
+          emptyMessage: networkAvailable
+            ? ''
+            : '当前系统不支持网络流量统计（需要 Linux /proc/net/dev）',
+          series: [
+            { key: 'rx', label: '下载', color: '#33ccbb' },
+            { key: 'tx', label: '上传', color: '#ff6fa8' },
+          ],
+          formatAxis: fmtBitrate,
+          formatValue: fmtBitrate,
+          label: '网络上传下载速率折线图',
+        }),
+      );
+      panel.appendChild(cards);
+    }
+    root.appendChild(panel);
+  }
+
   function renderOverview(root) {
     const stats = state.stats;
     if (!stats) {
@@ -1004,9 +1274,14 @@
     grid.append(
       statCard('今日访问', fmtNumber(today.pageViews), `独立访客 ${fmtNumber(today.uniqueVisitors)}`),
       statCard('总访问量', fmtNumber(totals.pageViews), '首页累计访问'),
-      statCard('今日注册请求', fmtNumber(today.registrationAttempts), `成功 ${fmtNumber(today.registrations)}`),
-      statCard('注册成功 / 失败', `${fmtNumber(totals.registrations)} / ${fmtNumber(totals.registrationFailures)}`, '历史累计'),
+      statCard('今日注册请求', fmtNumber(today.registrationAttempts), '今日收到的注册请求数'),
       statCard('注册用户', fmtNumber(counts.users), `当前在线 ${fmtNumber(counts.online)}`),
+      statCard(
+        '插画总数',
+        fmtNumber(counts.works ? counts.works.total : 0),
+        `待审核 ${fmtNumber(counts.works ? counts.works.pending : 0)} 张`,
+      ),
+      statCard('帖子总数', fmtNumber(counts.posts ? counts.posts.total : 0), '论坛帖子累计'),
       statCard(
         '待审核图片',
         fmtNumber(
@@ -1023,7 +1298,7 @@
 
     const chartPanel = el('section', 'admin-panel');
     const chartHead = el('div', 'admin-panel-head');
-    chartHead.appendChild(el('h3', 'admin-panel-title', '近 14 日访问量'))
+    chartHead.appendChild(el('h3', 'admin-panel-title', '近 14 日访问量'));
     chartPanel.appendChild(chartHead);
     const days = Array.isArray(metrics.days) ? metrics.days : [];
     if (!days.length) {
@@ -1117,6 +1392,7 @@
     });
     serverPanel.appendChild(info);
     root.appendChild(serverPanel);
+    renderSystemHistory(root);
   }
 
   function makeFilterBar(current, onChange) {
@@ -2656,13 +2932,10 @@
 
   const loginForm = $('#loginForm');
   if (loginForm) loginForm.addEventListener('submit', login);
-  const logoutBtn = $('#adminLogout');
-  if (logoutBtn) logoutBtn.addEventListener('click', logout);
   const tabs = $('#adminTabs');
   if (tabs) {
     tabs.addEventListener('click', (event) => {
-      const target = event.target.closest('[data-view]');
-      if (target) setTab(target.dataset.view);
+      if (event.target.closest('a')) closeAdminNav();
     });
   }
 

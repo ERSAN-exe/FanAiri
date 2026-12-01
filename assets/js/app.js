@@ -14,6 +14,7 @@
     'profileDialog',
     'passwordDialog',
     'emailDialog',
+    'deleteAccountDialog',
     'notificationDialog',
     'confirmDialog',
     'toastStack',

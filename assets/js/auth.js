@@ -87,6 +87,7 @@
       closeDialog($('#profileDialog'));
       closeDialog($('#passwordDialog'));
       closeDialog($('#emailDialog'));
+      closeDialog($('#deleteAccountDialog'));
       closeDialog($('#notificationDialog'));
       state.notificationToken += 1;
       render();
@@ -137,7 +138,7 @@
     if (username) username.textContent = `@${user.username || '—'}`;
     if (badges) {
       badges.textContent = '';
-      const entries = [];
+      const entries = []
       if (user.isOwner) entries.push(['tag owner-tag', '站长']);
       else if (user.isAdmin) entries.push(['tag admin-tag', '管理员']);
       if (user.isSponsor) entries.push(['tag sponsor-tag', '赞助者']);
@@ -336,11 +337,14 @@
     const bioForm = $('#profileBioForm');
     const emailForm = $('#profileEmailForm');
     const passwordForm = $('#profilePasswordForm');
+    const deleteForm = $('#profileDeleteForm');
     if (nameForm?.elements.displayName) nameForm.elements.displayName.value = state.user.displayName || '';
     if (bioForm?.elements.bio) bioForm.elements.bio.value = state.user.bio || '';
     if (emailForm) emailForm.reset();
     if (passwordForm) passwordForm.reset();
+    if (deleteForm) deleteForm.reset();
     resetEmailDialog();
+    resetDeleteAccountDialog();
     dialog.querySelectorAll('[data-error]').forEach((node) => {
       node.hidden = true;
       node.textContent = '';
@@ -365,6 +369,20 @@
     }
   }
 
+  function resetDeleteAccountDialog() {
+    const form = $('#profileDeleteForm');
+    const email = state.user?.email || '';
+    const emailField = $('#profileDeleteEmail');
+    const emailText = $('#profileDeleteEmailText');
+    if (form) form.reset();
+    if (emailField) emailField.value = email;
+    if (emailText) emailText.textContent = email || '未绑定邮箱';
+    const error = form?.querySelector('[data-error]');
+    if (error) {
+      error.hidden = true;
+      error.textContent = '';
+    }
+  }
 
   async function postProfile(form, path, payload, message) {
     setLoading(form, true, '保存中…');
@@ -466,7 +484,11 @@
         toast('开发模式验证码已自动填入', 'info');
       } else {
         const sentTo =
-          purpose === 'change-email-old' || purpose === 'change-password' ? '当前邮箱' : '新邮箱';
+          purpose === 'change-email-old' ||
+          purpose === 'change-password' ||
+          purpose === 'delete-account'
+            ? '当前邮箱'
+            : '新邮箱';
         toast(
           purpose === 'reset'
             ? '如果该邮箱已注册，验证码已发送'
@@ -657,10 +679,14 @@
     const passwordForm = $('#profilePasswordForm');
     const emailForm = $('#profileEmailForm');
     const emailVerifyForm = $('#profileEmailVerifyForm');
+    const deleteForm = $('#profileDeleteForm');
     $('#emailDialog')?.querySelectorAll('[data-email-code]').forEach((button) => {
       button.addEventListener('click', () => requestEmailCode(button));
     });
     $('#passwordDialog')?.querySelectorAll('[data-email-code]').forEach((button) => {
+      button.addEventListener('click', () => requestEmailCode(button));
+    });
+    $('#deleteAccountDialog')?.querySelectorAll('[data-email-code]').forEach((button) => {
       button.addEventListener('click', () => requestEmailCode(button));
     });
 
@@ -678,6 +704,19 @@
     $('#profileEmailTrigger')?.addEventListener('click', () => {
       resetEmailDialog();
       openDialog($('#emailDialog'));
+    });
+
+    $('#profileDeleteTrigger')?.addEventListener('click', () => {
+      if (state.user?.isOwner) {
+        toast('站长账号不能删除', 'error');
+        return;
+      }
+      if (!state.user?.email) {
+        toast('当前账号还没有绑定邮箱，无法删除账号', 'error');
+        return;
+      }
+      resetDeleteAccountDialog();
+      openDialog($('#deleteAccountDialog'));
     });
 
     nameForm?.addEventListener('submit', async (event) => {
@@ -786,7 +825,46 @@
       }
     });
 
-    [profileDialog, $('#passwordDialog'), $('#emailDialog')].forEach((root) => {
+    deleteForm?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const password = String(deleteForm.elements.password.value || '');
+      const code = String(deleteForm.elements.code.value || '').trim();
+      if (!state.user?.email) {
+        showError(deleteForm, '当前账号还没有绑定邮箱，无法删除账号');
+        return;
+      }
+      if (!password) {
+        showError(deleteForm, '请输入当前密码');
+        deleteForm.elements.password.focus();
+        return;
+      }
+      if (!/^\d{6}$/.test(code)) {
+        showError(deleteForm, '请输入 6 位邮箱验证码');
+        deleteForm.elements.code.focus();
+        return;
+      }
+      setLoading(deleteForm, true, '删除中…');
+      try {
+        await FA.api.post('/api/auth/profile/delete-account', { password, code });
+        state.user = null;
+        state.notificationToken += 1;
+        closeDialog($('#deleteAccountDialog'));
+        closeDialog($('#profileDialog'));
+        closeDialog($('#passwordDialog'));
+        closeDialog($('#emailDialog'));
+        closeDialog($('#notificationDialog'));
+        deleteForm.reset();
+        render();
+        notify();
+        toast('账号已删除，期待以后再见～', 'success');
+      } catch (error) {
+        showError(deleteForm, error.message || '删除账号失败，请稍后再试');
+      } finally {
+        setLoading(deleteForm, false);
+      }
+    });
+
+    [profileDialog, $('#passwordDialog'), $('#emailDialog'), $('#deleteAccountDialog')].forEach((root) => {
       root?.querySelectorAll('.profile-form').forEach((form) => {
         form.addEventListener('input', () => {
           const node = form.querySelector('[data-error]');
