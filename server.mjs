@@ -21,6 +21,7 @@ import {
   HttpError,
   sendJson,
   sendError,
+  sendHtml,
   readJson,
   parseCookies,
   setCookie,
@@ -109,6 +110,7 @@ import {
   ANNOUNCEMENT_IMG_DIR,
 } from './lib/announcements.mjs';
 import { getAdminStats, listAdminWorks } from './lib/admin.mjs';
+import { renderAdminPage } from './lib/admin-page.mjs';
 import {
   initSystemHistory,
   flushSystemHistory,
@@ -1149,25 +1151,28 @@ const ASSET_EXT = new Set([
 ]);
 
 const ADMIN_DIR = path.join(ROOT, 'admin');
-const ADMIN_PAGE_ROUTES = new Map([
-  ['/admin/overview', 'overview.html'],
-  ['/admin/overview.html', 'overview.html'],
-  ['/admin/images', 'images.html'],
-  ['/admin/images.html', 'images.html'],
-  ['/admin/illustrations', 'illustrations.html'],
-  ['/admin/illustrations.html', 'illustrations.html'],
-  ['/admin/posts', 'posts.html'],
-  ['/admin/posts.html', 'posts.html'],
-  ['/admin/chat', 'chat.html'],
-  ['/admin/chat.html', 'chat.html'],
-  ['/admin/users', 'users.html'],
-  ['/admin/users.html', 'users.html'],
-  ['/admin/announcements', 'announcements.html'],
-  ['/admin/announcements.html', 'announcements.html'],
-  ['/admin/ai', 'ai.html'],
-  ['/admin/ai.html', 'ai.html'],
-  ['/admin/logs', 'logs.html'],
-  ['/admin/logs.html', 'logs.html'],
+const ADMIN_PAGES = new Map([
+  ['/admin', 'overview'],
+  ['/admin/', 'overview'],
+  ['/admin/index.html', 'overview'],
+  ['/admin/overview', 'overview'],
+  ['/admin/overview.html', 'overview'],
+  ['/admin/images', 'images'],
+  ['/admin/images.html', 'images'],
+  ['/admin/illustrations', 'illustrations'],
+  ['/admin/illustrations.html', 'illustrations'],
+  ['/admin/posts', 'posts'],
+  ['/admin/posts.html', 'posts'],
+  ['/admin/chat', 'chat'],
+  ['/admin/chat.html', 'chat'],
+  ['/admin/users', 'users'],
+  ['/admin/users.html', 'users'],
+  ['/admin/announcements', 'announcements'],
+  ['/admin/announcements.html', 'announcements'],
+  ['/admin/ai', 'ai'],
+  ['/admin/ai.html', 'ai'],
+  ['/admin/logs', 'logs'],
+  ['/admin/logs.html', 'logs'],
 ]);
 
 const PAGE_ROUTES = new Map([
@@ -1268,13 +1273,9 @@ async function handleStatic(req, res, pathname) {
     await serveFile(req, res, path.join(ROOT, pageFile));
     return true;
   }
-  if (pathname === '/admin' || pathname === '/admin/') {
-    await serveFile(req, res, path.join(ADMIN_DIR, 'index.html'));
-    return true;
-  }
-  const adminPage = ADMIN_PAGE_ROUTES.get(pathname);
-  if (adminPage) {
-    await serveFile(req, res, path.join(ADMIN_DIR, adminPage));
+  const adminView = ADMIN_PAGES.get(pathname);
+  if (adminView) {
+    sendHtml(res, 200, renderAdminPage(adminView), 'no-store', req.method === 'HEAD');
     return true;
   }
   if (pathname === '/favicon.ico') {
