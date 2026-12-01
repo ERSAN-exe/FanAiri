@@ -1162,12 +1162,12 @@
     const panel = el('section', 'admin-panel admin-history-panel');
     const head = el('div', 'admin-panel-head admin-history-head');
     const titleWrap = el('div', 'admin-history-title');
-    titleWrap.appendChild(el('h3', 'admin-panel-title', '资源监控趋势'));
+    titleWrap.appendChild(el('h3', 'admin-panel-title', '性能监控'));
     titleWrap.appendChild(
       el(
         'span',
         'admin-panel-note',
-        state.systemHistoryLoading ? '正在更新监控数据…' : '每 5 秒采样，历史数据自动聚合保存',
+        state.systemHistoryLoading ? '正在更新监控数据…' : '服务器硬件使用率',
       ),
     );
     head.appendChild(titleWrap);
