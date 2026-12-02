@@ -3,6 +3,7 @@
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
   const STATUS_LABELS = { pending: '待审核', approved: '已通过', rejected: '未通过' };
+  const initialAuthenticated = document.body.dataset.adminAuth === '1';
   const SYSTEM_RANGE_OPTIONS = {
     '1min': '1 分钟',
     '1h': '1 小时',
@@ -12,7 +13,12 @@
     '1y': '1 年',
   };
   const state = {
-    user: null,
+    user: initialAuthenticated
+      ? {
+          displayName: document.body.dataset.adminName || '管理员',
+          isOwner: document.body.dataset.adminOwner === '1',
+        }
+      : null,
     tab: document.body.dataset.adminView || 'overview',
     stats: null,
     systemHistory: null,
@@ -33,6 +39,11 @@
     userQuery: '',
     chatQuery: '',
     timer: null,
+    contentTimer: null,
+    systemTimer: null,
+    logTimer: null,
+    contentVersion: '',
+    logSignature: '',
     aiTimer: null,
     refreshing: false,
     announcementPickerCleanup: null,
@@ -240,11 +251,11 @@
   function fmtAgo(iso) {
     const stamp = Date.parse(iso);
     if (!Number.isFinite(stamp)) return '';
-    const diff = Date.now() - stamp;
-    if (diff < 60 * 1000) return '刚刚';
-    if (diff < 60 * 60 * 1000) return `${Math.floor(diff / 60000)} 分钟前`;
+    const diff = Math.max(0, Date.now() - stamp);
+    if (diff < 60 * 60 * 1000) return `${Math.max(1, Math.floor(diff / 60000))} 分钟前`;
     if (diff < 24 * 60 * 60 * 1000) return `${Math.floor(diff / 3600000)} 小时前`;
-    return `${Math.floor(diff / 86400000)} 天前`;
+    if (diff < 7 * 24 * 60 * 60 * 1000) return `${Math.floor(diff / 86400000)} 天前`;
+    return fmtDate(iso);
   }
 
   function fmtLogTime(iso) {
@@ -515,6 +526,7 @@
 
   function showLogin(message = '') {
     state.user = null;
+    stopAutoRefresh();
     if (ownerPasswordResolver) closeOwnerPassword(null);
     if (state.aiTimer) {
       clearInterval(state.aiTimer);
@@ -534,10 +546,6 @@
       error.textContent = message;
       error.hidden = !message;
     }
-    if (state.timer) {
-      clearInterval(state.timer);
-      state.timer = null;
-    }
   }
 
   function showApp() {
@@ -555,11 +563,82 @@
     if (navToggle) navToggle.hidden = false;
   }
 
+  function stopAutoRefresh() {
+    ['timer', 'contentTimer', 'systemTimer', 'logTimer'].forEach((key) => {
+      if (state[key]) {
+        clearInterval(state[key]);
+        state[key] = null;
+      }
+    });
+  }
+
   function startAutoRefresh() {
-    if (state.timer) clearInterval(state.timer);
-    state.timer = window.setInterval(() => {
-      refreshCurrentView().catch(() => {});
-    }, 3000);
+    stopAutoRefresh();
+    let contentPolling = false;
+    let systemPolling = false;
+    let logPolling = false;
+
+    const pollContent = async () => {
+      if (!state.user || contentPolling || state.refreshing) return;
+      contentPolling = true;
+      try {
+        const data = await request('/api/admin/updates');
+        const version = String(data?.version || '');
+        if (!version) return;
+        if (!state.contentVersion) {
+          state.contentVersion = version;
+          return;
+        }
+        if (version !== state.contentVersion) {
+          await refreshCurrentView();
+          state.contentVersion = version;
+        }
+      } catch {
+        /* 自动轮询失败时保持当前页面，等待下一次轮询 */
+      } finally {
+        contentPolling = false;
+      }
+    };
+
+    const pollSystem = async () => {
+      if (!state.user || state.tab !== 'overview' || systemPolling) return;
+      systemPolling = true;
+      try {
+        const data = await request('/api/admin/system-live');
+        if (data?.server && state.tab === 'overview') updateLiveServer(data.server);
+      } catch {
+        /* 忽略实时状态轮询错误 */
+      } finally {
+        systemPolling = false;
+      }
+    };
+
+    const pollLogs = async () => {
+      if (state.tab !== 'logs' || state.logsLoading || logPolling) return;
+      logPolling = true;
+      try {
+        await fetchRuntimeLogs();
+        const latest = state.logs[0];
+        const signature = `${state.logs.length}:${latest?.at || ''}:${latest?.message || ''}`;
+        if (!state.logSignature) {
+          state.logSignature = signature;
+        } else if (signature !== state.logSignature) {
+          state.logSignature = signature;
+          if (state.tab === 'logs') render();
+        }
+      } catch {
+        /* 忽略日志轮询错误 */
+      } finally {
+        logPolling = false;
+      }
+    };
+
+    pollContent();
+    pollSystem();
+    pollLogs();
+    state.contentTimer = window.setInterval(pollContent, 3000);
+    state.systemTimer = window.setInterval(pollSystem, 2000);
+    state.logTimer = window.setInterval(pollLogs, 4000);
   }
 
   function isEditingAdminView() {
@@ -570,7 +649,7 @@
   }
 
   async function fetchRuntimeLogs() {
-    const data = await request('/api/admin/logs?limit=100');
+    const data = await request('/api/admin/logs');
     state.logs = Array.isArray(data.logs) ? data.logs : [];
   }
 
@@ -863,18 +942,90 @@
 
   function meterCard(label, percent, valueText, note, tone) {
     const card = el('div', 'admin-meter');
+    if (tone) card.dataset.meter = tone;
     const head = el('div', 'admin-meter-head');
     head.appendChild(el('span', 'admin-meter-label', label));
-    head.appendChild(el('strong', 'admin-meter-value', valueText));
+    const value = el('strong', 'admin-meter-value', valueText);
+    value.dataset.meterValue = '';
+    head.appendChild(value);
     card.appendChild(head);
     const track = el('div', 'admin-meter-track');
     const fill = el('div', `admin-meter-fill ${tone || ''}`.trim());
+    fill.dataset.meterFill = '';
     const safe = Number(percent);
     fill.style.width = `${Number.isFinite(safe) ? Math.max(0, Math.min(100, safe)) : 0}%`;
     track.appendChild(fill);
     card.appendChild(track);
-    if (note) card.appendChild(el('span', 'admin-meter-note', note));
+    if (note) {
+      const noteNode = el('span', 'admin-meter-note', note);
+      noteNode.dataset.meterNote = '';
+      card.appendChild(noteNode);
+    }
     return card;
+  }
+
+  function updateMeter(tone, percent, valueText, note) {
+    const card = $(`[data-meter="${tone}"]`);
+    if (!card) return;
+    const value = card.querySelector('[data-meter-value]');
+    const fill = card.querySelector('[data-meter-fill]');
+    const noteNode = card.querySelector('[data-meter-note]');
+    if (value) value.textContent = valueText;
+    if (fill) {
+      const safe = Number(percent);
+      fill.style.width = `${Number.isFinite(safe) ? Math.max(0, Math.min(100, safe)) : 0}%`;
+    }
+    if (noteNode && note !== undefined) noteNode.textContent = note;
+  }
+
+  function updateLiveServer(server) {
+    if (!server) return;
+    const systemMemory = server.systemMemory || {};
+    const disk = server.disk || {};
+    const network = server.network || {};
+    const networkNames = [
+      ...new Set([
+        ...(Array.isArray(network.interfaceNames) ? network.interfaceNames : []),
+        ...(Array.isArray(network.interfaces) ? network.interfaces.map((item) => item.name) : []),
+      ]),
+    ].filter(Boolean);
+    const networkText = network.online
+      ? network.available
+        ? `${fmtBitrate(network.totalBytesPerSecond)}${
+            networkNames.length ? ` · ${networkNames.slice(0, 2).join(' / ')}` : ''
+          }`
+        : '在线 · 暂无流量统计'
+      : '离线';
+    const diskText = disk.total
+      ? `${fmtBytes(disk.used)} / ${fmtBytes(disk.total)} (${fmtPercent(disk.usedPercent)})`
+      : '—';
+    updateMeter(
+      'cpu',
+      server.cpuUsagePercent,
+      fmtPercent(server.cpuUsagePercent),
+      `${server.cpuCount || 0} 核`,
+    );
+    updateMeter(
+      'memory',
+      systemMemory.usedPercent,
+      fmtPercent(systemMemory.usedPercent),
+      `${fmtBytes(systemMemory.used)} / ${fmtBytes(systemMemory.total)}`,
+    );
+    updateMeter(
+      'network',
+      network.usagePercent,
+      network.usagePercent === null || network.usagePercent === undefined
+        ? '—'
+        : fmtPercent(network.usagePercent),
+      networkText,
+    );
+    updateMeter(
+      'disk',
+      disk.usedPercent,
+      fmtPercent(disk.usedPercent),
+      diskText,
+    );
+    if (state.stats) state.stats.server = server;
   }
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -2577,13 +2728,17 @@
 
   function renderLogs(root) {
     const actions = el('div', 'admin-btn-row');
+    const exportLink = el('a', 'admin-btn ghost small', '导出此次日志');
+    exportLink.href = '/api/admin/logs/export';
+    exportLink.download = '';
+    actions.appendChild(exportLink);
     actions.appendChild(
       button('刷新日志', 'admin-btn ghost small', () => {
         loadLogs().catch((error) => toast(error.message || '读取日志失败', 'error'));
       }),
     );
     root.appendChild(
-      sectionHead('运行日志', '服务端日志', actions),
+      sectionHead('运行日志', '本次服务启动后的完整日志', actions),
     );
 
     const logs = Array.isArray(state.logs) ? state.logs : [];
@@ -2595,7 +2750,7 @@
     const panel = el('section', 'admin-panel admin-log-panel');
     const toolbar = el('div', 'admin-log-toolbar');
     toolbar.appendChild(
-      el('span', 'admin-log-count', `最近 ${logs.length} 条 · 最新在前${state.logsLoading ? ' · 同步中…' : ''}`),
+      el('span', 'admin-log-count', `本次启动共 ${logs.length} 条 · 最新在前${state.logsLoading ? ' · 同步中…' : ''}`),
     );
     toolbar.appendChild(el('span', 'admin-log-count', '日志列表'));
     panel.appendChild(toolbar);

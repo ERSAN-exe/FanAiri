@@ -574,10 +574,10 @@ curl -fsS http://localhost:3000/api/events | head -c 500
 - **聊天管理**：查看聊天室消息，删除不当内容
 - **用户管理**：页面顶部显示最近注册用户；搜索昵称 / 用户名 / 邮箱；查看注册用户、邮箱与最近登录；可设为赞助者 / 画师、封禁 / 解封；仅站长可以修改管理员角色和删除用户，删除用户前需要再次验证站长密码
 - **公告**：发布、置顶 / 取消置顶、删除，前台「公告」展示；被设为赞助者的用户会自动出现在公告页赞助者名单；支持在公告中上传并插入图片
-- **状态监控**：今日 / 总访问量、独立访客、今日注册请求、用户数、在线人数、插画总数、帖子总数、待审核图片、聊天消息、近 14 日访问趋势、Node 进程与系统状态；服务状态下方提供 CPU 使用率、内存使用率、网络上传 / 下载折线图，可切换 1 分钟 / 1 小时 / 1 天 / 1 周 / 1 个月 / 1 年时间轴；后台每 3 秒自动刷新
-- **运行日志**：服务端完整追加保存运行日志，管理页面显示最近 100 条；持久化到 `UsrContent/runtime.log`
+- **状态监控**：今日 / 总访问量、独立访客、今日注册请求、用户数、在线人数、插画总数、帖子总数、待审核图片、聊天消息、近 14 日访问趋势、Node 进程与系统状态；服务状态下方提供 CPU 使用率、内存使用率、网络上传 / 下载折线图，可切换 1 分钟 / 1 小时 / 1 天 / 1 周 / 1 个月 / 1 年时间轴；系统占用实时更新，内容变更后自动刷新当前后台页面
+- **运行日志**：记录本次服务启动后的全部日志，支持在后台导出此次运行日志；服务关闭时会等待日志完整写入 `UsrContent/runtime.log`
 - **AI 审核**：AI 审核记录在服务端完整保存，管理页面显示最近 50 条；仅站长可以调整 AI 审核配置与测试 AI 审核，保存前需要再次验证站长密码
-- **后台接口**：`/api/admin/stats`、`/api/admin/system-history`、`/api/admin/logs`、`/api/admin/users*`、`/api/admin/works*`、`/api/admin/chat*`、`/api/admin/announcements*`，全部需要管理员会话；敏感操作需要站长权限
+- **后台接口**：`/api/admin/stats`、`/api/admin/system-live`、`/api/admin/updates`、`/api/admin/system-history`、`/api/admin/logs`、`/api/admin/logs/export`、`/api/admin/users*`、`/api/admin/works*`、`/api/admin/chat*`、`/api/admin/announcements*`，全部需要管理员会话；敏感操作需要站长权限
 - **生产安全**：`TRUST_PROXY=1` 时只信任本机 Nginx 的 `X-Real-IP`；`COOKIE_SECURE=1` 时 Session Cookie 带 `Secure`，部署说明见 `DEPLOYMENT.md`
 
 ## 主题色

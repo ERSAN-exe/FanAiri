@@ -29,13 +29,29 @@
   function timeAgo(iso) {
     const stamp = Date.parse(iso);
     if (!Number.isFinite(stamp)) return '';
-    const diff = Date.now() - stamp;
-    if (diff < 60 * 1000) return '刚刚';
-    if (diff < 60 * 60 * 1000) return `${Math.floor(diff / 60000)} 分钟前`;
+    const diff = Math.max(0, Date.now() - stamp);
+    if (diff < 60 * 60 * 1000) {
+      return `${Math.max(1, Math.floor(diff / 60000))} 分钟前`;
+    }
     if (diff < 24 * 60 * 60 * 1000) return `${Math.floor(diff / 3600000)} 小时前`;
-    if (diff < 30 * 24 * 60 * 60 * 1000) return `${Math.floor(diff / 86400000)} 天前`;
+    if (diff < 7 * 24 * 60 * 60 * 1000) return `${Math.floor(diff / 86400000)} 天前`;
     const date = new Date(stamp);
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+      date.getDate(),
+    ).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(
+      date.getMinutes(),
+    ).padStart(2, '0')}`;
+  }
+
+  function exactTime(iso) {
+    const stamp = Date.parse(iso);
+    if (!Number.isFinite(stamp)) return '';
+    const date = new Date(stamp);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+      date.getDate(),
+    ).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(
+      date.getMinutes(),
+    ).padStart(2, '0')}`;
   }
 
   function initials(name) {
@@ -697,6 +713,7 @@
     escapeHtml,
     formatTime,
     timeAgo,
+    exactTime,
     initials,
     avatar,
     debounce,

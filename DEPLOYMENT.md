@@ -1120,7 +1120,7 @@ sudo journalctl -u fanairi -f
 sudo journalctl -u fanairi --since "1 hour ago"
 ```
 
-`runtime.log` 由程序自动创建并持续追加，服务端不会自动压缩或截断；后台页面只显示最近 100 条它不需要纳入备份，删除后下次启动会自动重建
+`runtime.log` 由程序自动创建并持续追加，服务端不会自动压缩或截断；后台运行日志页显示本次服务启动后的全部日志，并可导出此次日志；`runtime.log` 不需要纳入备份，删除后下次启动会自动重建
 
 Nginx：
 

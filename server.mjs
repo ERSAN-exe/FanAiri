@@ -6,10 +6,13 @@ import { Router } from './lib/router.mjs';
 import {
   ROOT,
   RES_DIR,
+  USR_DIR,
   ILLUS_DIR,
   COVERS_DIR,
   AVATARS_DIR,
   POST_IMG_DIR,
+  POSTS_FILE,
+  POST_IMAGES_FILE,
   IMAGE_EXT,
   AUDIO_EXT,
   VIDEO_EXT,
@@ -22,6 +25,7 @@ import {
   sendJson,
   sendError,
   sendHtml,
+  sendTextFile,
   readJson,
   parseCookies,
   setCookie,
@@ -109,7 +113,7 @@ import {
   saveAnnouncementImage,
   ANNOUNCEMENT_IMG_DIR,
 } from './lib/announcements.mjs';
-import { getAdminStats, listAdminWorks } from './lib/admin.mjs';
+import { getAdminStats, getServerStatus, listAdminWorks } from './lib/admin.mjs';
 import { renderAdminPage } from './lib/admin-page.mjs';
 import {
   initSystemHistory,
@@ -121,6 +125,7 @@ import {
   initRuntimeLogs,
   installConsoleCapture,
   listRuntimeLogs,
+  exportRuntimeLogs,
   recordLog,
 } from './lib/runtime-log.mjs';
 import {
@@ -849,17 +854,53 @@ router.get('/api/admin/stats', async (ctx) => {
   sendJson(ctx.res, 200, await getAdminStats());
 });
 
+router.get('/api/admin/system-live', async (ctx) => {
+  requireAdmin(ctx);
+  sendJson(ctx.res, 200, { server: await getServerStatus() });
+});
+
+router.get('/api/admin/updates', async (ctx) => {
+  requireAdmin(ctx);
+  const targets = [
+    ['posts', POSTS_FILE],
+    ['chat', path.join(USR_DIR, 'chat.json')],
+    ['works', ILLUS_DIR],
+    ['postImages', POST_IMAGES_FILE],
+    ['postImageDir', POST_IMG_DIR],
+  ];
+  const parts = await Promise.all(
+    targets.map(async ([key, target]) => {
+      try {
+        const stat = await fsp.stat(target);
+        return `${key}:${Math.floor(stat.mtimeMs)}:${stat.size}`;
+      } catch {
+        return `${key}:0:0`;
+      }
+    }),
+  );
+  sendJson(ctx.res, 200, { version: parts.join('|') });
+});
+
 router.get('/api/admin/system-history', (ctx) => {
   requireAdmin(ctx);
   const range = String(ctx.url.searchParams.get('range') || '1h');
   sendJson(ctx.res, 200, getSystemHistory(range));
 });
 
+router.get('/api/admin/logs/export', (ctx) => {
+  requireAdmin(ctx);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  sendTextFile(
+    ctx.res,
+    200,
+    `${exportRuntimeLogs()}\n`,
+    `fanairi-runtime-${stamp}.log`,
+  );
+});
+
 router.get('/api/admin/logs', async (ctx) => {
   requireAdmin(ctx);
-  const requested = Number(ctx.url.searchParams.get('limit'));
-  const limit = Number.isFinite(requested) ? requested : 100;
-  sendJson(ctx.res, 200, { logs: listRuntimeLogs({ limit }) });
+  sendJson(ctx.res, 200, { logs: listRuntimeLogs() });
 });
 
 router.get('/api/admin/users', async (ctx) => {
@@ -1273,11 +1314,6 @@ async function handleStatic(req, res, pathname) {
     await serveFile(req, res, path.join(ROOT, pageFile));
     return true;
   }
-  const adminView = ADMIN_PAGES.get(pathname);
-  if (adminView) {
-    sendHtml(res, 200, renderAdminPage(adminView), 'no-store', req.method === 'HEAD');
-    return true;
-  }
   if (pathname === '/favicon.ico') {
     await serveFile(req, res, path.join(ROOT, 'assets/img/icon.svg'), {
       cacheControl: 'public, max-age=86400',
@@ -1308,6 +1344,21 @@ async function handleRequest(req, res) {
 
   if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
     recordVisit({ ip: getClientIp(req), userAgent: req.headers['user-agent'] || '' });
+  }
+
+  const adminView = ADMIN_PAGES.get(pathname);
+  if (adminView && (req.method === 'GET' || req.method === 'HEAD')) {
+    const cookies = parseCookies(req);
+    const token = cookies[SESSION_COOKIE] || '';
+    const user = getSessionUserByToken(token);
+    sendHtml(
+      res,
+      200,
+      renderAdminPage(adminView, { authenticated: isAdmin(user), user }),
+      'no-store',
+      req.method === 'HEAD',
+    );
+    return;
   }
 
   if (await handleStatic(req, res, pathname)) return;
@@ -1369,6 +1420,7 @@ async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`\n收到 ${signal}，正在保存会话与统计数据…`);
+  recordLog('info', `收到 ${signal}，服务正在关闭，运行日志将完整保存`);
   server.close();
   try {
     await Promise.all([

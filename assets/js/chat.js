@@ -1,6 +1,6 @@
 (function () {
   const FA = (window.FA = window.FA || {});
-  const { $, el, avatar, toast, timeAgo, confirmAction, closeDialog } = FA.ui;
+  const { $, el, avatar, toast, timeAgo, exactTime, confirmAction, closeDialog } = FA.ui;
 
   const state = {
     messages: [],
@@ -101,26 +101,10 @@
   }
 
   function fmtDateTime(iso) {
-    const stamp = Date.parse(iso);
-    if (!Number.isFinite(stamp)) return '—';
-    const date = new Date(stamp);
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
-      date.getDate(),
-    ).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(
-      date.getMinutes(),
-    ).padStart(2, '0')}`;
+    return timeAgo(iso) || '—';
   }
   function roomCardAge(createdAt) {
-    const stamp = Date.parse(createdAt);
-    if (!Number.isFinite(stamp)) return '';
-    const seconds = Math.max(0, Math.floor((Date.now() - stamp) / 1000));
-    if (seconds < 60) return `${seconds}秒前`;
-    const minutes = Math.floor(seconds / 60);
-    if (seconds <= 5 * 60) return `${minutes}分${seconds % 60}秒前`;
-    if (minutes < 60) return `${minutes}分钟前`;
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours}小时前`;
-    return `${Math.floor(hours / 24)}天前`;
+    return timeAgo(createdAt);
   }
 
   function makeRoomCard(info, message) {
@@ -138,6 +122,7 @@
     const age = el('time', '', roomCardAge(message?.createdAt));
     if (message?.createdAt) {
       age.dateTime = message.createdAt;
+      age.title = exactTime(message.createdAt);
       age.dataset.roomCreatedAt = message.createdAt;
     }
     card.appendChild(age);
@@ -239,10 +224,7 @@
   }
 
   function messageTime(message) {
-    const stamp = Date.parse(message.createdAt);
-    if (!Number.isFinite(stamp)) return '';
-    const date = new Date(stamp);
-    return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+    return timeAgo(message.createdAt);
   }
 
   async function removeMessage(message) {
@@ -311,7 +293,7 @@
         meta.appendChild(el('span', 'tag artist-tag', '画师'));
       }
       const time = el('time', '', messageTime(message));
-      time.title = timeAgo(message.createdAt);
+      time.title = exactTime(message.createdAt);
       meta.appendChild(time);
       if (canDeleteMessage(message)) {
         const remove = el('button', 'chat-delete', '×');

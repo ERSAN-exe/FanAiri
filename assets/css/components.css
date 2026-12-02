@@ -1690,6 +1690,7 @@
 
 .chat-meta time {
   font-size: 10px;
+  white-space: nowrap;
 }
 
 .chat-delete {
