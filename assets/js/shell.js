@@ -122,7 +122,7 @@
               <span>爱发电</span>
             </a>
           </div>
-          <p class="footer-credit footer-legal"><a href="/docs">用户文档</a> · <a href="/docs/privacy">隐私政策</a> · <a href="/docs/terms">用户协议</a> · <a href="/docs/community-guidelines">社区规范</a> · <a href="/docs/copyright">版权投诉</a> · <a href="/docs/minor-protection">未成年人保护</a></p>
+          <p class="footer-credit footer-legal"><a href="/docs/privacy">隐私政策</a> · <a href="/docs/terms">用户协议</a> · <a href="/docs/community-guidelines">社区规范</a> · <a href="/docs/copyright">版权投诉</a> · <a href="/docs/minor-protection">未成年人保护</a></p>
           <p class="footer-small">© <span id="footerYear">2026</span> 铃一贰叁 · FanAiri</p>
           <p>Powered by DeepSeek</p>
           <p class="footer-credit">感谢 <a href="https://sekai.best/" target="_blank" rel="noopener noreferrer">SekaiViewer</a> 提供本站所需的资源</p>
