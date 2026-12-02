@@ -47,6 +47,7 @@ npm run check    # 检查服务端、前台与后台 JS 语法
 - 我的爱莉：`http://localhost:3000/chibi`
 - 友情链接：`http://localhost:3000/friends`
 - 控制后台：`http://localhost:3000/admin/`
+- 用户文档：`http://localhost:3000/docs`
 
 主页保留首屏主视觉、爱莉小人领养入口、下方小房间与应援按钮，其他资料与功能均为独立页面 
 
@@ -115,7 +116,7 @@ res/
 - 稀有度会尝试从目录名或文件名识别，例如 `4star`、`★4`、`rarity_4`、`r4`；生日卡、1★ / 2★ 等没有前后篇的图片会作为单张卡面独立展示 
 - 卡面页默认按稀有度分组；特训前使用 `res/pictures/花前星星.png`，特训后使用 `res/pictures/花后星星.png`，生日卡使用 `res/pictures/生日卡标识.png` 
 - 卡面列表只加载 `res/Cards/.thumbs/` 下自动生成的 WebP 缩略图，点击卡面打开详情后才加载完整卡面；活动、插画、帖子图片也会在服务端生成 `.thumbs/` 缩略图，列表和后台审核只加载缩略图，详情弹窗才下载原图
-- 缩略图由 Python 3 + Pillow 自动生成；新增大量图片后可运行 `npm run thumbs` 预生成，缺少 Pillow 或生成失败时会自动回退原图
+- 缩略图优先使用 Python 3 + Pillow 生成，也支持 ImageMagick；新增大量图片后可运行 `npm run thumbs` 预生成，缺少可用图片处理工具或生成失败时会自动回退原图
 - 可选 `res/Cards/meta.json` 覆盖标题与稀有度：
 
 ```json

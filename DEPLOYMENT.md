@@ -359,13 +359,19 @@ sudo -u fanairi bash -lc 'cd /opt/fanairi && npm install --omit=dev'
 sudo -u fanairi bash -lc 'cd /opt/fanairi && npm run check'
 ```
 
-项目本身没有前端构建依赖；缩略图生成需要 Python 3 + Pillow：
+项目本身没有前端构建依赖；缩略图生成需要 Python 3 + Pillow，或可用的 ImageMagick（`magick` / `convert`）：
 
 ```bash
 python3 -m pip install Pillow
 ```
 
-未安装 Pillow 时服务仍可运行，但列表会回退原图。
+也可以安装 ImageMagick：
+
+```bash
+sudo apt install imagemagick
+```
+
+未安装可用图片处理工具时服务仍可运行，但列表会回退原图，并提示安装 Pillow 或 ImageMagick。
 
 ### 5.3 同步 `res/`
 

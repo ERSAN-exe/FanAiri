@@ -604,8 +604,18 @@
       if (!state.user || state.tab !== 'overview' || systemPolling) return;
       systemPolling = true;
       try {
-        const data = await request('/api/admin/system-live');
-        if (data?.server && state.tab === 'overview') updateLiveServer(data.server);
+        const data = await request(
+          `/api/admin/system-live?range=${encodeURIComponent(state.systemRange)}`,
+        );
+        if (state.tab !== 'overview') return;
+        if (data?.server) updateLiveServer(data.server);
+        if (
+          data?.history &&
+          data.history.range === state.systemRange &&
+          !state.systemHistoryLoading
+        ) {
+          refreshSystemHistoryPanel(data.history);
+        }
       } catch {
         /* 忽略实时状态轮询错误 */
       } finally {
@@ -637,7 +647,7 @@
     pollSystem();
     pollLogs();
     state.contentTimer = window.setInterval(pollContent, 3000);
-    state.systemTimer = window.setInterval(pollSystem, 2000);
+    state.systemTimer = window.setInterval(pollSystem, 1000);
     state.logTimer = window.setInterval(pollLogs, 4000);
   }
 
@@ -1309,7 +1319,7 @@
     return card;
   }
 
-  function renderSystemHistory(root) {
+  function buildSystemHistoryPanel() {
     const panel = el('section', 'admin-panel admin-history-panel');
     const head = el('div', 'admin-panel-head admin-history-head');
     const titleWrap = el('div', 'admin-history-title');
@@ -1400,7 +1410,19 @@
       );
       panel.appendChild(cards);
     }
-    root.appendChild(panel);
+    return panel;
+  }
+
+  function renderSystemHistory(root) {
+    root.appendChild(buildSystemHistoryPanel());
+  }
+
+  function refreshSystemHistoryPanel(history) {
+    if (!history) return;
+    state.systemHistory = history;
+    const current = $('.admin-history-panel');
+    if (!current) return;
+    current.replaceWith(buildSystemHistoryPanel());
   }
 
   function renderOverview(root) {
@@ -2742,6 +2764,18 @@
     );
 
     const logs = Array.isArray(state.logs) ? state.logs : [];
+    const counts = logs.reduce(
+      (total, log) => {
+        const level = Object.prototype.hasOwnProperty.call(LOG_LEVEL_LABELS, log.level)
+          ? log.level
+          : 'info';
+        if (level === 'warn') total.warn += 1;
+        else if (level === 'error') total.error += 1;
+        else total.info += 1;
+        return total;
+      },
+      { info: 0, warn: 0, error: 0 },
+    );
     if (!logs.length) {
       root.appendChild(empty(state.logsLoading ? '正在读取运行日志…' : '暂无运行日志'));
       return;
@@ -2750,7 +2784,13 @@
     const panel = el('section', 'admin-panel admin-log-panel');
     const toolbar = el('div', 'admin-log-toolbar');
     toolbar.appendChild(
-      el('span', 'admin-log-count', `本次启动共 ${logs.length} 条 · 最新在前${state.logsLoading ? ' · 同步中…' : ''}`),
+      el(
+        'span',
+        'admin-log-count',
+        `${counts.info} 个信息 · ${counts.warn} 个警告 · ${counts.error} 个错误${
+          state.logsLoading ? ' · 同步中…' : ''
+        }`,
+      ),
     );
     toolbar.appendChild(el('span', 'admin-log-count', '日志列表'));
     panel.appendChild(toolbar);

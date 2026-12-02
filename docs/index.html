@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>用户文档 · FanAiri</title>
+  <meta name="description" content="FanAiri 桃井爱莉粉丝站用户文档：账号、帖子、插画、聊天室、通知、爱莉小屋与发布规范。">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <style>
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: var(--font-body);
+      line-height: 1.8;
+      background:
+        radial-gradient(900px 480px at 8% -8%, rgba(255, 170, 204, 0.3), transparent 62%),
+        radial-gradient(760px 440px at 96% 4%, rgba(153, 238, 221, 0.24), transparent 62%),
+        linear-gradient(180deg, #fff9fc 0%, #fff6fa 58%, #fffaf7 100%);
+      background-attachment: fixed;
+    }
+    * { box-sizing: border-box; }
+    a { color: var(--pink-deep); text-decoration: none; }
+    a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .docs-header {
+      position: sticky; top: 0; z-index: 5;
+      border-bottom: 1px solid var(--line-soft);
+      background: rgba(255, 248, 251, 0.86);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+    .docs-header-inner, .docs-main, .docs-footer-inner {
+      width: min(100% - 40px, 1040px);
+      margin-inline: auto;
+    }
+    .docs-header-inner {
+      display: flex; align-items: center; justify-content: space-between; gap: 18px;
+      min-height: 68px;
+    }
+    .docs-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); }
+    .docs-brand img {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--pink), var(--peach));
+      padding: 5px;
+    }
+    .docs-brand strong { display: block; font-family: var(--font-display); line-height: 1.2; }
+    .docs-brand small { color: var(--ink-mute); font-size: 10px; letter-spacing: 0.14em; }
+    .docs-header nav { display: flex; flex-wrap: wrap; gap: 8px; }
+    .docs-header nav a {
+      padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.72); color: var(--ink-soft); font-size: 12px;
+    }
+    .docs-header nav a:hover { color: var(--pink-deep); text-decoration: none; }
+    .docs-main { padding: 42px 0 70px; }
+    .docs-hero {
+      padding: 34px; border: 1px solid rgba(255, 255, 255, 0.9);
+      border-radius: var(--radius-xl); background: var(--panel);
+      box-shadow: var(--shadow-lg);
+    }
+    .docs-eyebrow {
+      color: var(--pink-deep); font-size: 10px; font-weight: 700; letter-spacing: 0.22em;
+    }
+    h1, h2, h3 { font-family: var(--font-display); line-height: 1.4; }
+    h1 { margin: 8px 0 10px; font-size: clamp(28px, 5vw, 42px); }
+    h2 { margin: 0 0 14px; font-size: 22px; }
+    h3 { margin: 18px 0 6px; font-size: 16px; }
+    p { margin: 0 0 12px; }
+    .docs-lead { color: var(--ink-soft); font-size: 14px; }
+    .docs-toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .docs-toc a {
+      padding: 6px 11px; border-radius: var(--radius-pill);
+      background: var(--pink-mist); color: var(--pink-deep); font-size: 12px;
+    }
+    .docs-section {
+      margin-top: 22px; padding: 24px 26px;
+      border: 1px solid rgba(255, 255, 255, 0.9); border-radius: var(--radius-lg);
+      background: rgba(255, 255, 255, 0.8); box-shadow: var(--shadow-sm);
+    }
+    .docs-section ul, .docs-section ol { margin: 8px 0 12px; padding-left: 22px; }
+    .docs-section li { margin: 4px 0; }
+    .docs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .docs-card {
+      padding: 14px 16px; border: 1px solid var(--line-soft); border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.72);
+    }
+    .docs-card strong { display: block; margin-bottom: 3px; font-family: var(--font-display); }
+    .docs-card span { color: var(--ink-mute); font-size: 12px; }
+    .docs-note {
+      padding: 10px 13px; border-left: 3px solid var(--pink-strong); border-radius: 10px;
+      background: var(--pink-mist); color: var(--ink-soft); font-size: 13px;
+    }
+    .docs-code {
+      overflow-x: auto; padding: 13px 15px; border: 1px solid var(--line-soft);
+      border-radius: 12px; background: #fffafc; color: var(--ink-soft);
+      font-size: 12px; line-height: 1.7; white-space: pre-wrap;
+    }
+    .docs-faq { display: grid; gap: 10px; }
+    .docs-faq details {
+      padding: 12px 15px; border: 1px solid var(--line-soft); border-radius: 12px;
+      background: rgba(255, 255, 255, 0.7);
+    }
+    .docs-faq summary { cursor: pointer; font-weight: 700; }
+    .docs-footer {
+      padding: 26px 0 36px; border-top: 1px solid var(--line-soft);
+      color: var(--ink-mute); font-size: 12px; background: rgba(255, 255, 255, 0.5);
+    }
+    .docs-footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+    @media (max-width: 760px) {
+      .docs-header-inner, .docs-main, .docs-footer-inner { width: calc(100% - 28px); }
+      .docs-header-inner { align-items: flex-start; flex-direction: column; padding: 13px 0; }
+      .docs-grid { grid-template-columns: 1fr; }
+      .docs-hero { padding: 24px; }
+      .docs-section { padding: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="docs-header">
+    <div class="docs-header-inner">
+      <a class="docs-brand" href="/">
+        <img src="/assets/img/icon.svg" alt="">
+        <span><strong>FanAiri 用户文档</strong><small>USER GUIDE</small></span>
+      </a>
+      <nav aria-label="文档导航">
+        <a href="/">返回主站</a>
+        <a href="/forum">聊天室</a>
+        <a href="/posts">帖子</a>
+        <a href="/illustrations">插画</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="docs-main">
+    <section class="docs-hero">
+      <span class="docs-eyebrow">桃井爱莉 · FanAiri</span>
+      <h1>用户文档</h1>
+      <p class="docs-lead">这里整理 FanAiri 的账号、发布、聊天、通知和爱莉小屋等使用说明。文档以当前站点实际功能为准。</p>
+      <div class="docs-toc" aria-label="文档目录">
+        <a href="#account">账号</a>
+        <a href="#posts">帖子</a>
+        <a href="#illustrations">插画</a>
+        <a href="#chat">聊天室</a>
+        <a href="#room-card">房间号卡片</a>
+        <a href="#notifications">通知</a>
+        <a href="#chibi">爱莉小屋</a>
+        <a href="#images">图片审核</a>
+        <a href="#policies">政策与规范</a>
+        <a href="#faq">常见问题</a>
+      </div>
+    </section>
+
+    <section class="docs-section" id="account">
+      <h2>账号与个人资料</h2>
+      <div class="docs-grid">
+        <div class="docs-card"><strong>用户名</strong><span>3–20 位英文或数字，注册后不可随意修改。</span></div>
+        <div class="docs-card"><strong>昵称</strong><span>2–10 个字，可随时在个人设置中修改。</span></div>
+        <div class="docs-card"><strong>密码</strong><span>8–72 位，修改密码需要当前绑定邮箱验证码。</span></div>
+        <div class="docs-card"><strong>邮箱</strong><span>注册时必须验证；修改邮箱需先验证旧邮箱，再验证新邮箱。</span></div>
+      </div>
+      <h3>账号安全</h3>
+      <ul>
+        <li>忘记密码时，通过注册邮箱接收 6 位验证码重置密码，重置后会退出旧会话。</li>
+        <li>修改邮箱、修改密码和删除账号都需要邮箱验证码；删除账号还需要当前密码。</li>
+        <li>站长账号不能删除，避免站点失去管理入口。</li>
+        <li>头像支持上传图片；昵称、简介和头像会显示在作者悬停卡片中。</li>
+      </ul>
+      <h3>个人简介模板</h3>
+      <pre class="docs-code">昵称：爱莉的应援者
+简介：喜欢桃井爱莉，主玩 Project SEKAI。
+希望认识更多同好，一起为爱莉应援！</pre>
+    </section>
+
+    <section class="docs-section" id="posts">
+      <h2>发布帖子</h2>
+      <p>登录后进入「帖子」页面即可发布。帖子标题必填，正文可选，正文支持站内 Markdown、表情包和图片。</p>
+      <ul>
+        <li>帖子会以卡片形式展示，点击卡片进入详情。</li>
+        <li>支持点赞、分享、评论和删除自己发布的帖子。</li>
+        <li>可以按最新、点赞最多或「我的帖子」筛选，也可以搜索标题、正文或作者。</li>
+        <li>帖子图片需要经过审核；审核通过前会显示「图片审核中」。</li>
+      </ul>
+      <h3>帖子模板</h3>
+      <pre class="docs-code">标题：今天的爱莉观察记录
+正文：
+今天也在听《アイドル新鋭隊》！
+想和大家分享几张喜欢的卡面。
+
+（可在这里插入站内表情包或上传图片）</pre>
+      <p class="docs-note">正文不要留空图片占位；图片上传后会单独进入审核，未通过时不会显示原图。</p>
+    </section>
+
+    <section class="docs-section" id="illustrations">
+      <h2>投稿插画</h2>
+      <p>「插画」页面展示站内作品墙。登录用户可以投稿自己的原创作品，也可以由管理员收录转载作品。</p>
+      <ul>
+        <li>投稿时可选择原创或转载，并填写作品标题和说明。</li>
+        <li>新投稿默认进入待审核状态，通过后才会公开显示。</li>
+        <li>支持点赞、分享和删除自己投稿的作品；转载作品会显示转载标识。</li>
+        <li>悬停作者头像或昵称可以查看对方的个人资料卡。</li>
+      </ul>
+      <h3>作品说明模板</h3>
+      <pre class="docs-code">作品标题：夏日应援
+作品说明：
+桃井爱莉应援主题插画。
+绘制工具：Procreate
+未经允许请勿二次转载。</pre>
+    </section>
+
+    <section class="docs-section" id="chat">
+      <h2>聊天室</h2>
+      <p>聊天室是站内公开交流区，登录后即可发言。消息会实时显示，页面每 5 秒同步一次最新内容。</p>
+      <ul>
+        <li>支持插入站内表情包，也可以展开聊天工具菜单搜索聊天记录。</li>
+        <li>可以按全部 / 房间号卡片 / 普通聊天筛选，也可以按文本、时间、用户或房间号搜索。</li>
+        <li>自己发送的消息可以在发送后 2 分钟内撤回。</li>
+        <li>房间号卡片用于发布组队信息，格式见下方说明。</li>
+      </ul>
+      <p class="docs-note">聊天室内容公开可见，请不要发布个人隐私、广告、攻击性内容或与站点无关的刷屏信息。</p>
+    </section>
+
+    <section class="docs-section" id="room-card">
+      <h2>房间号卡片格式</h2>
+      <p>聊天室会自动识别符合格式的组队信息并显示为卡片。识别顺序为：5 位房间号、车辆类型、q1–q4、实效要求、附加说明。</p>
+      <pre class="docs-code">12345🦐 q4 200+ 缺2人 有推
+12345🐉 q2 不卡 缺1人
+12345🍕 q3 无要求 新手也可</pre>
+      <ul>
+        <li>房间号必须是 5 位数字，放在消息最前面。</li>
+        <li>车辆类型使用 🦐（虾）、🐉（龙）或 🍕（披萨）。</li>
+        <li>档位使用 q1、q2、q3 或 q4，不区分大小写。</li>
+        <li>实效要求可以是「无要求」「不卡」或 2–3 位数字（可带 +，如 200+）。</li>
+        <li>其余文字会作为附加说明显示在卡片中。</li>
+      </ul>
+      <p class="docs-note">房间号卡片只负责整理显示，不会自动组队或验证房间是否仍然有效；发布前请确认信息准确。</p>
+    </section>
+
+    <section class="docs-section" id="notifications">
+      <h2>消息通知与内容更新</h2>
+      <ul>
+        <li>头像菜单中的「消息通知」显示插画、帖子图片的审核结果和他人评论。</li>
+        <li>审核未通过时会显示拒绝原因，点击通知可直接打开对应内容。</li>
+        <li>插画、公告、聊天室、帖子有新内容时，顶部导航对应入口会显示小圆点。</li>
+        <li>进入对应板块或点击导航入口后，小圆点会消失。</li>
+      </ul>
+    </section>
+
+    <section class="docs-section" id="chibi">
+      <h2>爱莉小屋</h2>
+      <ul>
+        <li>登录后可以在主页房间或「爱莉小屋」页面领养自己的爱莉小人。</li>
+        <li>投喂食物每次增加 2 点好感度，每个账号每分钟最多投喂 1 次。</li>
+        <li>点击应援会增加 1 点好感度，每个账号每分钟最多应援 1 次。</li>
+        <li>「爱莉小屋」页面可以查看服装、好感度、互动次数、领养时间和最近互动时间，也可以更换服装。</li>
+      </ul>
+      <p class="docs-note">爱莉小人需要浏览器支持 WebGL；如果模型没有显示，请尝试更新浏览器或开启硬件加速。</p>
+    </section>
+
+    <section class="docs-section" id="images">
+      <h2>图片上传与审核</h2>
+      <ul>
+        <li>帖子图片和插画图片统一进入后台审核，审核通过后才会公开显示。</li>
+        <li>列表和后台优先加载 WebP 缩略图，点击详情后才加载原图。</li>
+        <li>上传图片需要符合站点支持的图片格式和大小限制。</li>
+        <li>未通过审核时会收到通知；可以修改内容后重新投稿。</li>
+      </ul>
+      <p class="docs-note">如果列表显示较慢，通常是缩略图尚未生成，前端会自动回退原图。服务器可通过安装 Pillow 或 ImageMagick 启用缩略图生成。</p>
+    </section>
+
+    <section class="docs-section" id="policies">
+      <h2>政策与规范</h2>
+      <p>使用本站前，请同时阅读以下规则：</p>
+      <ul>
+        <li><a href="/docs/privacy">隐私政策</a></li>
+        <li><a href="/docs/terms">用户服务协议</a></li>
+        <li><a href="/docs/community-guidelines">社区规范</a></li>
+        <li><a href="/docs/copyright">版权与内容投诉</a></li>
+        <li><a href="/docs/minor-protection">未成年人保护规则</a></li>
+      </ul>
+    </section>
+
+    <section class="docs-section" id="faq">
+      <h2>常见问题</h2>
+      <div class="docs-faq">
+        <details><summary>为什么我注册时收不到验证码？</summary><p>请检查邮箱地址、垃圾邮件和拦截规则。验证码 10 分钟内有效，请求过于频繁时需要稍后再试。</p></details>
+        <details><summary>为什么帖子或插画发布后没有立即显示？</summary><p>新内容默认进入待审核状态，审核通过后才会公开。审核结果会出现在消息通知中。</p></details>
+        <details><summary>为什么图片显示「图片审核中」？</summary><p>帖子图片需要单独审核。审核通过前只显示占位提示，不会加载原图。</p></details>
+        <details><summary>为什么我的消息不能撤回了？</summary><p>聊天消息只能撤回发送后 2 分钟内的内容，超过时间后需要联系站长处理。</p></details>
+        <details><summary>为什么爱莉小屋不能投喂？</summary><p>投喂按账号计时，每分钟只能投喂 1 次；应援同样每分钟 1 次。</p></details>
+        <details><summary>昵称、简介和头像在哪里修改？</summary><p>登录后点击右上角头像，进入个人设置即可修改昵称、简介、头像、邮箱和密码。</p></details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="docs-footer">
+    <div class="docs-footer-inner">
+      <span>桃井爱莉 · FanAiri 用户文档</span>
+      <span><a href="/">返回主站</a> · <a href="/forum">聊天室</a> · <a href="/posts">帖子</a></span>
+    </div>
+  </footer>
+</body>
+</html>

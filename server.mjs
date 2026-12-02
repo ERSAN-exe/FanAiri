@@ -856,7 +856,11 @@ router.get('/api/admin/stats', async (ctx) => {
 
 router.get('/api/admin/system-live', async (ctx) => {
   requireAdmin(ctx);
-  sendJson(ctx.res, 200, { server: await getServerStatus() });
+  const range = String(ctx.url.searchParams.get('range') || '1h');
+  sendJson(ctx.res, 200, {
+    server: await getServerStatus(),
+    history: getSystemHistory(range),
+  });
 });
 
 router.get('/api/admin/updates', async (ctx) => {
@@ -1239,6 +1243,19 @@ const PAGE_ROUTES = new Map([
   ['/friends.html', 'friends.html'],
   ['/posts', 'posts.html'],
   ['/posts.html', 'posts.html'],
+  ['/docs', 'docs/index.html'],
+  ['/docs/', 'docs/index.html'],
+  ['/docs/index.html', 'docs/index.html'],
+  ['/docs/privacy', 'docs/privacy.html'],
+  ['/privacy', 'docs/privacy.html'],
+  ['/docs/terms', 'docs/terms.html'],
+  ['/terms', 'docs/terms.html'],
+  ['/docs/community-guidelines', 'docs/community-guidelines.html'],
+  ['/community-guidelines', 'docs/community-guidelines.html'],
+  ['/docs/copyright', 'docs/copyright.html'],
+  ['/copyright', 'docs/copyright.html'],
+  ['/docs/minor-protection', 'docs/minor-protection.html'],
+  ['/minor-protection', 'docs/minor-protection.html'],
 ]);
 
 const STATIC_MOUNTS = [
@@ -1278,6 +1295,12 @@ const STATIC_MOUNTS = [
     base: COVERS_DIR,
     allowed: IMAGE_EXT,
     cache: 'public, max-age=86400',
+  },
+  {
+    prefix: '/docs/',
+    base: path.join(ROOT, 'docs'),
+    allowed: new Set([...ASSET_EXT, '.md', '.txt']),
+    cache: 'no-cache',
   },
   { prefix: '/admin/', base: ADMIN_DIR, allowed: ASSET_EXT, cache: 'no-cache' },
   {
