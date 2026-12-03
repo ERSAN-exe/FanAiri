@@ -159,6 +159,7 @@
   function initExternalLinks() {
     if (document.documentElement.dataset.externalLinksBound === '1') return;
     document.documentElement.dataset.externalLinksBound = '1';
+    const isFanAiriHost = (hostname) => /(^|\.)fanairi\.top$/i.test(String(hostname || ''));
     window.addEventListener('scroll', hideProfileCard, { passive: true });
     document.addEventListener('click', async (event) => {
       if (event.defaultPrevented || event.button !== 0) return;
@@ -173,6 +174,7 @@
         return;
       }
       if (!/^https?:$/.test(url.protocol) || url.origin === window.location.origin) return;
+      if (isFanAiriHost(window.location.hostname) && isFanAiriHost(url.hostname)) return;
       event.preventDefault();
       const host = url.hostname.replace(/^www\./, '');
       const confirmed = await confirmAction({

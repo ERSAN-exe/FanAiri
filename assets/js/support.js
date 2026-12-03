@@ -41,7 +41,16 @@
 
   function supportCopy() {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
+<<<<<<< HEAD
     const sekai = path === '/sekai' || path.startsWith('/sekai/');
+=======
+    const sekai =
+      document.body.dataset.page === 'sekai' ||
+      path === '/home' ||
+      path === '/mychibi' ||
+      path === '/sekai' ||
+      path.startsWith('/sekai/');
+>>>>>>> c2aac65 (域名修复)
     return sekai
       ? {
           eyebrow: '以后也要继续支持大家哦！',

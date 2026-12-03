@@ -61,6 +61,10 @@
     feedBusy: false,
     weather: chooseWeather(),
     counts: { airi: 0, other: 0 },
+<<<<<<< HEAD
+=======
+    sekaiPopHandler: null,
+>>>>>>> c2aac65 (域名修复)
   };
 
   let pixiPromise = null;
@@ -1924,9 +1928,29 @@
     document.querySelectorAll('[data-sekai-tab]').forEach((tab) => {
       tab.addEventListener('click', (event) => {
         event.preventDefault();
+<<<<<<< HEAD
         setSekaiTab(tab.dataset.sekaiTab);
       });
     });
+=======
+        setSekaiTab(tab.dataset.sekaiTab, { syncUrl: true });
+      });
+    });
+    const initialTab = sekaiTabFromPath();
+    const canonicalPath = initialTab === 'my' ? '/mychibi' : '/home';
+    if (window.location.pathname !== canonicalPath) {
+      window.history.replaceState({ sekaiTab: initialTab }, '', canonicalPath);
+    }
+    if (initialTab === 'my') await setSekaiTab('my');
+    if (state.sekaiPopHandler) window.removeEventListener('popstate', state.sekaiPopHandler);
+    state.sekaiPopHandler = () => {
+      const tab = sekaiTabFromPath();
+      const active = document.querySelector(`[data-sekai-tab="${tab}"]`);
+      if (active?.classList.contains('is-active')) return;
+      setSekaiTab(tab).catch(() => {});
+    };
+    window.addEventListener('popstate', state.sekaiPopHandler);
+>>>>>>> c2aac65 (域名修复)
     if (state.authUnsub) state.authUnsub();
     state.authUnsub = FA.auth.onChange(() => {
       if (state.mode === 'sekai') {
@@ -1943,8 +1967,24 @@
     }, 25000);
   }
 
+<<<<<<< HEAD
   async function setSekaiTab(tab) {
     const isMy = tab === 'my';
+=======
+  function sekaiTabFromPath() {
+    return /^\/mychibi(?:\.html)?\/?$/.test(window.location.pathname) ? 'my' : 'room';
+  }
+
+  function syncSekaiUrl(tab) {
+    const path = tab === 'my' ? '/mychibi' : '/home';
+    if (window.location.pathname === path) return;
+    window.history.pushState({ sekaiTab: tab }, '', path);
+  }
+
+  async function setSekaiTab(tab, { syncUrl = false } = {}) {
+    const isMy = tab === 'my';
+    if (syncUrl) syncSekaiUrl(tab);
+>>>>>>> c2aac65 (域名修复)
     document.querySelectorAll('[data-sekai-panel]').forEach((panel) => {
       panel.hidden = panel.dataset.sekaiPanel !== tab;
     });
@@ -1972,6 +2012,10 @@
   function unmount() {
     if (state.room) destroyRoom(state.room);
     state.room = null;
+    if (state.sekaiPopHandler) {
+      window.removeEventListener('popstate', state.sekaiPopHandler);
+      state.sekaiPopHandler = null;
+    }
     if (state.timer) clearInterval(state.timer);
     state.timer = null;
     if (state.authUnsub) {
@@ -2063,7 +2107,12 @@
   function syncSiteLinks() {
     const production = /(^|\.)fanairi\.top$/i.test(window.location.hostname);
     document.querySelectorAll('[data-sekai-home]').forEach((link) => {
+<<<<<<< HEAD
       link.href = production ? 'https://chibi.fanairi.top/sekai/home' : '/sekai/home';
+=======
+      link.href = production ? 'https://chibi.fanairi.top/home' : '/home';
+      link.dataset.externalConfirm = 'false';
+>>>>>>> c2aac65 (域名修复)
     });
     document.querySelectorAll('[data-main-home]').forEach((link) => {
       link.href = production ? 'https://fanairi.top/' : '/';

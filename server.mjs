@@ -1237,6 +1237,27 @@ const ADMIN_PAGES = new Map([
   ['/admin/logs.html', 'logs'],
 ]);
 
+const CHIBI_ORIGIN = process.env.CHIBI_ORIGIN || 'https://chibi.fanairi.top';
+const WORLD_PAGE_ROUTES = new Map([
+  ['/home', 'sekai/home.html'],
+  ['/home/', 'sekai/home.html'],
+  ['/home.html', 'sekai/home.html'],
+  ['/mychibi', 'sekai/home.html'],
+  ['/mychibi/', 'sekai/home.html'],
+  ['/mychibi.html', 'sekai/home.html'],
+]);
+const LEGACY_WORLD_PATHS = new Set([
+  '/sekai',
+  '/sekai/',
+  '/sekai/home',
+  '/sekai/home/',
+  '/sekai/home.html',
+]);
+
+function worldPathFor(pathname) {
+  return pathname.startsWith('/mychibi') ? '/mychibi' : '/home';
+}
+
 const PAGE_ROUTES = new Map([
   ['/trivia', 'trivia.html'],
   ['/trivia.html', 'trivia.html'],
@@ -1356,11 +1377,35 @@ const STATIC_MOUNTS = [
 async function handleStatic(req, res, pathname) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false;
   const host = String(req.headers.host || '');
+<<<<<<< HEAD
   if (/^chibi\./i.test(host) && (pathname === '/' || pathname === '/index.html')) {
     res.writeHead(302, { Location: '/sekai/home' });
     res.end();
     return true;
   }
+=======
+  const hostname = host.split(':')[0].toLowerCase();
+  const chibiHost = hostname === 'chibi.fanairi.top';
+  const fanairiHost = /(^|\.)fanairi\.top$/i.test(hostname);
+  const worldFile = WORLD_PAGE_ROUTES.get(pathname);
+
+  if (chibiHost && (pathname === '/' || pathname === '/index.html')) {
+    res.writeHead(302, { Location: '/home' });
+    res.end();
+    return true;
+  }
+  if (LEGACY_WORLD_PATHS.has(pathname) || (worldFile && fanairiHost && !chibiHost)) {
+    const target = worldPathFor(pathname);
+    const location = fanairiHost && !chibiHost ? `${CHIBI_ORIGIN}${target}` : target;
+    res.writeHead(302, { Location: location });
+    res.end();
+    return true;
+  }
+  if (worldFile) {
+    await serveFile(req, res, path.join(ROOT, worldFile));
+    return true;
+  }
+>>>>>>> c2aac65 (域名修复)
   if (pathname === '/' || pathname === '/index.html') {
     await serveFile(req, res, path.join(ROOT, 'index.html'));
     return true;

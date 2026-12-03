@@ -48,7 +48,12 @@ npm run check    # 检查服务端、前台与后台 JS 语法
 - 友情链接：`http://localhost:3000/friends`
 - 控制后台：`http://localhost:3000/admin/`
 - 用户文档与政策：`http://localhost:3000/docs/privacy`
+<<<<<<< HEAD
 - 「世界」小屋：`http://localhost:3000/sekai/home`
+=======
+- 「世界」小屋：`http://localhost:3000/home`
+- 「世界」小屋 · 我的小屋：`http://localhost:3000/mychibi`
+>>>>>>> c2aac65 (域名修复)
 
 主页保留首屏主视觉、爱莉小人领养入口、下方小房间与应援按钮，其他资料与功能均为独立页面 
 
