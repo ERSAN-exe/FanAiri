@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>「世界」小屋 ｜ FanAiri</title>
+  <meta name="description" content="在 FanAiri「世界」小屋中选择 Project SEKAI 角色小人，和所有烤OC一起互动">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/sekai/sekai.css?v=20261204-1">
+</head>
+<body class="sekai-page" data-page="sekai" data-shell="auth-only">
+  <header class="site-header" id="siteHeader">
+    <div class="container header-inner">
+      <a class="brand" href="/sekai/home" aria-label="「世界」小屋">
+        <span class="brand-mark" aria-hidden="true"><img src="/assets/img/icon.svg" alt=""></span>
+        <span class="brand-text">
+          <strong>桃井爱莉</strong>
+          <small> FanAiri</small>
+        </span>
+      </a>
+      <nav class="main-nav" id="mainNav" aria-label="「世界」小屋导航">
+        <a href="#sekai-room" class="nav-link is-active" data-sekai-tab="room">「世界」小屋</a>
+        <a href="#sekai-my" class="nav-link" data-sekai-tab="my">我的小屋</a>
+        <a href="/forum" class="nav-link" data-main-forum>聊天室↗</a>
+        <a href="/" class="nav-link" data-main-home>前往主站↗</a>
+      </nav>
+      <div class="header-actions">
+        <div id="authSlot" class="auth-slot"></div>
+        <button class="nav-toggle" id="navToggle" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="navDrawer">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+  <aside class="nav-drawer" id="navDrawer" aria-label="「世界」小屋导航" aria-hidden="true">
+    <div class="nav-drawer-head">
+      <div class="nav-drawer-title">
+        <span class="nav-drawer-eyebrow">SEKAI ROOM</span>
+        <strong>「世界」小屋</strong>
+      </div>
+    </div>
+    <a href="#sekai-room" class="nav-link is-active" data-sekai-tab="room">「世界」小屋</a>
+    <a href="#sekai-my" class="nav-link" data-sekai-tab="my">我的小屋</a>
+    <a href="/forum" class="nav-link" data-main-forum>聊天室↗</a>
+    <a href="/" class="nav-link" data-main-home>前往主站↗</a>
+    <div class="nav-drawer-foot">
+      <span>桃井爱莉 · FanAiri</span>
+    </div>
+  </aside>
+  <div class="nav-backdrop" id="navBackdrop" aria-hidden="true" hidden></div>
+
+  <main class="container sekai-main" id="mainContent">
+    <section class="sekai-panel" data-sekai-panel="room" id="sekai-room">
+      <header class="sekai-section-head">
+        <div>
+          <span class="eyebrow">SEKAI ROOM</span>
+          <h1>「世界」小屋</h1>
+          <p class="section-sub">所有烤OC小人聚集在这里，选择你喜欢的小人一起互动吧</p>
+        </div>
+      </header>
+
+      <div class="chibi-room-shell sekai-room-shell">
+        <div class="chibi-room" id="sekaiRoom">
+          <div class="chibi-room-wall" aria-hidden="true"></div>
+          <div class="chibi-room-floor" aria-hidden="true"></div>
+          <div class="chibi-room-window" aria-hidden="true">
+            <span class="chibi-window-cloud cloud-a"></span>
+            <span class="chibi-window-cloud cloud-b"></span>
+          </div>
+          <div class="chibi-room-poster" aria-hidden="true">
+            <img src="/res/pictures/MOREMOREJUMPlogo.png" alt="">
+          </div>
+          <div class="chibi-room-wall-decor">
+
+          </div>
+          <div class="chibi-room-rug" aria-hidden="true"></div>
+          <div class="chibi-room-sofa" aria-hidden="true">
+            <span class="chibi-sofa-back"></span>
+            <span class="chibi-sofa-seat"></span>
+            <span class="chibi-sofa-cushion cushion-a"></span>
+            <span class="chibi-sofa-cushion cushion-b"></span>
+          </div>
+          <div class="chibi-stage" id="sekaiStage" aria-label="「世界」小屋的小人房间"></div>
+          <div class="chibi-labels" id="sekaiLabels" aria-hidden="true"></div>
+          <div class="chibi-bubbles" id="sekaiBubbles" aria-hidden="true"></div>
+          <div class="chibi-room-empty" id="sekaiRoomEmpty">
+            <span class="chibi-empty-icon" aria-hidden="true">✧</span>
+            <strong>「世界」小屋还没有小人</strong>
+            <span>选择一个小人，让他/她住进这里吧 </span>
+          </div>
+        </div>
+        <footer class="chibi-room-footer">
+          <p class="chibi-room-note" id="sekaiRoomNote">0 个烤OC小人在这里活动 </p>
+          <div class="chibi-room-actions">
+            <button class="btn btn-primary" id="supportBtn" type="button">为大家应援 <strong id="supportCount">0</strong></button>
+            <button class="btn btn-ghost" id="sekaiSelectCharacter" type="button" hidden>选择小人</button>
+            <button class="btn btn-ghost" id="sekaiFeedBtn" type="button">给小人投喂食物</button>
+            <button class="btn btn-ghost" id="sekaiOpenMy" type="button">查看我的小屋</button>
+          </div>
+        </footer>
+        <form class="chibi-chat-form" data-chibi-chat-form>
+          <input name="message" type="text" maxlength="500" autocomplete="off" placeholder="和「世界」小屋的大家说句话…" aria-label="发送聊天室消息">
+          <button class="btn btn-primary" type="submit">发送</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="sekai-panel" data-sekai-panel="my" id="sekai-my" hidden>
+      <header class="sekai-section-head">
+        <div>
+          <span class="eyebrow">MY ROOM</span>
+          <h1>我的小屋</h1>
+          <p class="section-sub">你的小人会显示在这里</p>
+        </div>
+      </header>
+
+      <div class="chibi-profile-layout">
+        <div class="chibi-room chibi-profile-room" id="sekaiMyRoom">
+          <div class="chibi-room-wall" aria-hidden="true"></div>
+          <div class="chibi-room-floor" aria-hidden="true"></div>
+          <div class="chibi-room-window" aria-hidden="true">
+            <span class="chibi-window-cloud cloud-a"></span>
+            <span class="chibi-window-cloud cloud-b"></span>
+          </div>
+          <div class="chibi-room-poster" aria-hidden="true"><img src="/res/pictures/MOREMOREJUMPlogo.png" alt=""></div>
+          <div class="chibi-room-rug" aria-hidden="true"></div>
+          <div class="chibi-stage" id="chibiPageStage" aria-label="我的小屋"></div>
+          <div class="chibi-labels" id="chibiPageLabels" aria-hidden="true"></div>
+          <div class="chibi-bubbles" id="chibiPageBubbles" aria-hidden="true"></div>
+          <div class="chibi-room-empty" id="chibiPageEmpty">
+            <span class="chibi-empty-icon" aria-hidden="true">✧</span>
+            <strong>还没有选择小人</strong>
+            <span>选择一个小人吧 </span>
+          </div>
+        </div>
+
+        <aside class="chibi-profile-panel">
+          <div id="chibiProfileContent" hidden>
+            <span class="eyebrow">MY SEKAI</span>
+            <h3 class="chibi-profile-title" id="chibiProfileTitle">我的小人</h3>
+            <p class="chibi-profile-owner">领养人：<strong id="chibiProfileOwner">—</strong></p>
+            <p class="chibi-profile-costume">当前服装：<strong id="chibiProfileCostume">—</strong></p>
+            <div class="chibi-stat-grid">
+              <div class="chibi-stat"><span>好感度</span><strong id="chibiProfileAffection">0</strong></div>
+              <div class="chibi-stat"><span>互动次数</span><strong id="chibiProfileInteractions">0</strong></div>
+            </div>
+            <dl class="chibi-profile-facts">
+              <div><dt>领养时间</dt><dd id="chibiProfileSince">—</dd></div>
+              <div><dt>最近互动</dt><dd id="chibiProfileLast">还没有互动</dd></div>
+            </dl>
+            <div class="chibi-profile-actions">
+              <button class="btn btn-primary" id="chibiPageChange" type="button">更换当前服装</button>
+              <button class="btn btn-ghost" id="chibiPageChangeCharacter" type="button">更换角色</button>
+              <button class="btn btn-ghost" id="sekaiFeedMyBtn" type="button">给小人投喂食物</button>
+            </div>
+          </div>
+          <div id="chibiProfileGuest">
+            <span class="eyebrow">MY SEKAI</span>
+            <h3 class="chibi-profile-title">选择一个小人</h3>
+            <button class="btn btn-primary" id="chibiPageClaim" type="button">选择小人</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <div class="support-effect" id="supportEffect" aria-hidden="true" hidden></div>
+  <div id="sekaiFooterMount"></div>
+
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js?v=20261204-1"></script>
+  <script src="/assets/js/shell.js?v=20261204-1"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/support.js?v=20261204-1"></script>
+  <script src="/assets/js/chibi.js?v=20261204-3"></script>
+  <script src="/sekai/sekai.js"></script>
+</body>
+</html>

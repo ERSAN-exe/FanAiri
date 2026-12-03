@@ -4094,6 +4094,43 @@
   flex-shrink: 0;
 }
 
+.chibi-chat-form {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 18px 15px;
+  border-top: 1px solid var(--line-soft);
+  background: rgba(255, 255, 255, 0.58);
+}
+
+.chibi-chat-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--ink);
+  font-size: 12.5px;
+}
+
+.chibi-chat-form input:focus {
+  outline: none;
+  border-color: var(--pink);
+  box-shadow: 0 0 0 4px rgba(255, 170, 204, 0.2);
+}
+
+.chibi-chat-form .btn {
+  flex: 0 0 auto;
+  padding: 9px 16px;
+}
+
+@media (max-width: 560px) {
+  .chibi-chat-form {
+    padding-inline: 13px;
+  }
+}
+
 .chibi-dialog {
   width: min(760px, calc(100% - 30px));
 }

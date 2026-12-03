@@ -48,6 +48,7 @@ npm run check    # 检查服务端、前台与后台 JS 语法
 - 友情链接：`http://localhost:3000/friends`
 - 控制后台：`http://localhost:3000/admin/`
 - 用户文档与政策：`http://localhost:3000/docs/privacy`
+- 「世界」小屋：`http://localhost:3000/sekai/home`
 
 主页保留首屏主视觉、爱莉小人领养入口、下方小房间与应援按钮，其他资料与功能均为独立页面 
 
@@ -566,7 +567,7 @@ curl -fsS http://localhost:3000/api/events | head -c 500
 
 ## 控制后台
 
-控制后台前端独立放在 `admin/`，由同一个 Node 进程在 `/admin/` 提供；如需独立域名，可将 `/admin/` 与 `/api/admin/*` 反向代理到本服务。各功能使用独立页面（如 `/admin/overview`、`/admin/images`、`/admin/logs`），后台公共壳层、登录框、侧栏和弹窗由 `lib/admin-page.mjs` 在服务端直接输出，不依赖前端脚本注入。
+控制后台前端独立放在 `admin/`，由同一个 Node 进程在 `/admin/` 提供；如需独立域名，可将 `/admin/` 与 `/api/admin/*` 反向代理到本服务各功能使用独立页面（如 `/admin/overview`、`/admin/images`、`/admin/logs`），后台公共壳层、登录框、侧栏和弹窗由 `lib/admin-page.mjs` 在服务端直接输出，不依赖前端脚本注入
 
 - **站长账号**：用户名 `01ersan23`，昵称 `铃一贰叁` 密码只以 scrypt 哈希保存在 `lib/admin-seed.mjs`；如需更换密码，请生成新的 salt/hash 后替换该文件 
 - **图片审核**：帖子图片与插画图片统一待审核 / 通过 / 拒绝，列表显示“帖子 / 插画”来源徽章

@@ -1,5 +1,8 @@
 (function () {
   const page = document.body.dataset.page || 'home';
+  const shellMode = document.body.dataset.shell || 'full';
+  const authOnly = shellMode === 'auth-only';
+  const skipFooter = shellMode === 'sekai';
   const compactAtLoad = window.matchMedia('(max-width: 960px)').matches;
   const navItems = [
     { id: 'home', href: '/', label: '主页' },
@@ -12,7 +15,7 @@
     { id: 'news', href: '/news', label: '公告', updateKey: 'announcements' },
     { id: 'activities', href: '/activities', label: '活动' },
     { id: 'comic', href: '/comic', label: '四格漫画' },
-    { id: 'chibi', href: '/chibi', label: '爱莉小屋' },
+    { id: 'chibi', href: '/chibi', label: '我的小人' },
     { id: 'friends', href: '/friends', label: '友情链接' },
   ];
 
@@ -131,25 +134,29 @@
       </div>
     </footer>`;
 
-  document.body.insertAdjacentHTML('afterbegin', background);
-  const headerMount = document.getElementById('siteHeaderMount');
-  if (headerMount) headerMount.outerHTML = header;
-  else document.body.insertAdjacentHTML('afterbegin', header);
-  const footerMount = document.getElementById('siteFooterMount');
-  if (footerMount) footerMount.outerHTML = footer;
-  else document.body.insertAdjacentHTML('beforeend', footer);
+  if (!authOnly) {
+    document.body.insertAdjacentHTML('afterbegin', background);
+    const headerMount = document.getElementById('siteHeaderMount');
+    if (headerMount) headerMount.outerHTML = header;
+    else document.body.insertAdjacentHTML('afterbegin', header);
+    if (!skipFooter) {
+      const footerMount = document.getElementById('siteFooterMount');
+      if (footerMount) footerMount.outerHTML = footer;
+      else document.body.insertAdjacentHTML('beforeend', footer);
+    }
 
-  if (!document.getElementById('miniPlayer')) {
-    document.body.insertAdjacentHTML('beforeend', miniPlayer);
-  }
-  if (!document.getElementById('miniToggle')) {
-    document.body.insertAdjacentHTML('beforeend', miniToggle);
-  }
-  if (!document.getElementById('audio')) {
-    document.body.insertAdjacentHTML(
-      'beforeend',
-      '<audio id="audio" preload="metadata"></audio>',
-    );
+    if (!document.getElementById('miniPlayer')) {
+      document.body.insertAdjacentHTML('beforeend', miniPlayer);
+    }
+    if (!document.getElementById('miniToggle')) {
+      document.body.insertAdjacentHTML('beforeend', miniToggle);
+    }
+    if (!document.getElementById('audio')) {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<audio id="audio" preload="metadata"></audio>',
+      );
+    }
   }
 
   if (!document.getElementById('authDialog')) {
@@ -282,7 +289,7 @@
 
             <div class="profile-action-card">
               <h3>账号安全</h3>
-              <p>修改账号或密码。注销账号后不可恢复，请谨慎操作。</p>
+              <p>修改账号或密码注销账号后不可恢复，请谨慎操作</p>
               <button class="btn btn-ghost btn-block" type="button" id="profilePasswordTrigger">修改密码</button>
               <button class="btn btn-ghost btn-block" type="button" id="profileEmailTrigger">修改邮箱</button>
               <button class="btn btn-danger btn-block" type="button" id="profileDeleteTrigger">删除账号</button>
@@ -359,7 +366,7 @@
             <h2 id="deleteAccountDialogTitle">删除账号</h2>
             <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
           </header>
-          <p class="dialog-lead">此操作不可恢复。账号删除后，已发布内容会保留并显示为「已注销用户」。</p>
+          <p class="dialog-lead">此操作不可恢复账号删除后，已发布内容会保留并显示为「已注销用户」</p>
           <form class="stack-form profile-form" id="profileDeleteForm" novalidate>
             <p class="form-hint">当前邮箱：<strong id="profileDeleteEmailText">—</strong></p>
             <input name="email" type="hidden" id="profileDeleteEmail">
@@ -372,7 +379,7 @@
                 <button class="btn btn-ghost btn-code" type="button" data-email-code="delete-account">获取验证码</button>
               </div>
             </label>
-            <p class="form-hint">需要同时验证当前密码和邮箱验证码。验证码会发送到当前邮箱，若没有收到，可能是被归类到垃圾邮件。</p>
+            <p class="form-hint">需要同时验证当前密码和邮箱验证码验证码会发送到当前邮箱，若没有收到，可能是被归类到垃圾邮件</p>
             <p class="form-error" data-error hidden></p>
             <button class="btn btn-danger btn-block" type="submit">永久删除账号</button>
           </form>

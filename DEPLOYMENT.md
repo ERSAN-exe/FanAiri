@@ -371,7 +371,7 @@ python3 -m pip install Pillow
 sudo apt install imagemagick
 ```
 
-未安装可用图片处理工具时服务仍可运行，但列表会回退原图，并提示安装 Pillow 或 ImageMagick。
+未安装可用图片处理工具时服务仍可运行，但列表会回退原图，并提示安装 Pillow 或 ImageMagick
 
 ### 5.3 同步 `res/`
 
@@ -384,7 +384,7 @@ cd /Users/01ersan23/FanAiri
 npm run thumbs
 ```
 
-也可以在部署后由服务端在首次读取时自动生成；预生成能避免首次打开页面变慢。
+也可以在部署后由服务端在首次读取时自动生成；预生成能避免首次打开页面变慢
 
 然后在**本地**同步整个 `res/`；`.thumbs` 是隐藏目录，rsync 会一并上传：
 

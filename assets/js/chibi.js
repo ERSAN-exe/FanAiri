@@ -2,9 +2,21 @@
   const FA = (window.FA = window.FA || {});
   const { $, el, toast, openDialog, closeDialog, timeAgo } = FA.ui;
 
-  const MAX_PETS = 10;
+  const MAX_PETS = 11;
   const SKEL_URL = '/assets/chibi/sd_main.skel';
   const ATLAS_BASE = '/assets/chibi/chibis';
+  const SEKAI_ATLAS_BASE = '/sekai/res/chibi/chibis';
+  const SEKAI_DATA_URL = '/sekai/data/characters.json';
+  const UNIT_LOGOS = {
+    'Leo/need': '/sekai/res/logo/lnlogo.png',
+    'MORE MORE JUMP!': '/sekai/res/logo/mmjlogo.png',
+    'Vivid BAD SQUAD': '/sekai/res/logo/vbslogo.png',
+    'Wonderlands×Showtime': '/sekai/res/logo/wslogo.png',
+    '25点，NightCord见': '/sekai/res/logo/25logo.png',
+    'Virtual Singer': '/sekai/res/logo/vslogo.png',
+  };
+  const AIRI_ID = 7;
+  const CHAT_BUBBLE_LIMIT = 10;
   const ANIM_PREFIX = 'm_happy_';
   const NIGHT_START_HOUR = 23;
   const NIGHT_END_HOUR = 7;
@@ -19,8 +31,8 @@
   ];
   const COSTUME_BY_ID = new Map(COSTUMES.map((item) => [item.id, item]));
   const QUOTES = [
-    '好～！今天也要闪闪发光！',
-    '偶像修行，可不轻松哦！',
+    '好啦，练习可不能偷懒！',
+    '镜头前后都要认真对待！',
     '实乃理，一起加油吧！',
     '遥一直都很努力哦',
     '上镜的秘诀？那可是商业机密♪',
@@ -40,9 +52,15 @@
     observer: null,
     bound: false,
     selectedCostume: 'normal',
+    adoptCharacter: AIRI_ID,
+    characters: [],
+    characterById: new Map(),
+    spineIndex: new Map(),
+    charactersPromise: null,
     thumbCache: new Map(),
     feedBusy: false,
     weather: chooseWeather(),
+    counts: { airi: 0, other: 0 },
   };
 
   let pixiPromise = null;
@@ -106,11 +124,102 @@
     return skeletonBufferPromise;
   }
 
+  async function loadCharacters() {
+    if (state.characters.length) return state.characters;
+    if (!state.charactersPromise) {
+      state.charactersPromise = fetch(SEKAI_DATA_URL, { cache: 'force-cache' })
+        .then((response) => {
+          if (!response.ok) throw new Error(`角色数据加载失败（${response.status}）`);
+          return response.json();
+        })
+        .then((list) => {
+          state.characters = Array.isArray(list) ? list : [];
+          state.characterById = new Map(
+            state.characters.map((character) => [Number(character.id), character]),
+          );
+          state.spineIndex = new Map();
+          state.characters.forEach((character) => {
+            (character.costumes || []).forEach((costume) => {
+              state.spineIndex.set(costume.spine, { character, costume });
+            });
+          });
+          return state.characters;
+        })
+        .catch((error) => {
+          state.charactersPromise = null;
+          throw error;
+        });
+    }
+    return state.charactersPromise;
+  }
+
+  function characterForEntry(entry) {
+    const id = Number(entry?.characterId) || AIRI_ID;
+    return (
+      state.characterById.get(id) ||
+      state.characterById.get(AIRI_ID) || {
+        id: AIRI_ID,
+        name: '桃井爱莉',
+        english: 'airi',
+        unit: 'MORE MORE JUMP!',
+        costumes: COSTUMES.map((item) => ({ spine: item.spine, costume: item.label })),
+        quotes: QUOTES,
+      }
+    );
+  }
+
+  function costumeForEntry(entry) {
+    const character = characterForEntry(entry);
+    const spine =
+      entry?.spine || COSTUME_BY_ID.get(entry?.costume)?.spine || character.costumes?.[0]?.spine;
+    return (
+      character.costumes?.find((costume) => costume.spine === spine) ||
+      character.costumes?.[0] || {
+        spine: COSTUME_BY_ID.get(entry?.costume)?.spine || COSTUMES[0].spine,
+        costume: '校服',
+      }
+    );
+  }
+
+  function isAiriEntry(entry) {
+    const characterId = Number(entry?.characterId);
+    if (Number.isFinite(characterId) && characterId > 0) return characterId === AIRI_ID;
+    if (entry?.spine) return String(entry.spine).startsWith('sd_07airi_');
+    return true;
+  }
+
+  function spineBase(spineName) {
+    return String(spineName || '').startsWith('sd_07airi_') ? ATLAS_BASE : SEKAI_ATLAS_BASE;
+  }
+
+  function characterFoodSrc(entry) {
+    if (isAiriEntry(entry)) return FOOD_SRC;
+    const character = characterForEntry(entry);
+    return character.english
+      ? `/sekai/res/food/${encodeURIComponent(character.english)}.png`
+      : FOOD_SRC;
+  }
+
+  function syncRoomLogo() {
+    const roomEl =
+      state.room?.roomEl ||
+      document.querySelector('#chibiRoom, #chibiPageRoom, #sekaiRoom, #sekaiMyRoom');
+    const image = roomEl?.querySelector('.chibi-room-poster img');
+    if (!image) return;
+    let character = characterForEntry(state.me);
+    if (state.mode === 'home' && state.me && !isAiriEntry(state.me)) {
+      character = characterForEntry({ characterId: AIRI_ID });
+    }
+    const logo = UNIT_LOGOS[character.unit];
+    if (logo) image.src = logo;
+  }
+
   async function loadAtlas(spineName) {
-    if (atlasCache.has(spineName)) return atlasCache.get(spineName);
-    const base = `${ATLAS_BASE}/${spineName}`;
+    const base = spineBase(spineName);
+    const key = `${base}/${spineName}`;
+    if (atlasCache.has(key)) return atlasCache.get(key);
     const promise = Promise.all([
-      fetch(`${base}/sekai_atlas.atlas.txt`).then((response) => {
+      fetch(`${base}/${spineName}/sekai_atlas.atlas.txt`).then((response) => {
         if (!response.ok) throw new Error(`图集加载失败（${response.status}）`);
         return response.text();
       }),
@@ -118,39 +227,41 @@
         const image = new Image();
         image.onload = () => resolve(image);
         image.onerror = () => reject(new Error('小人贴图加载失败'));
-        image.src = `${base}/sekai_atlas.png`;
+        image.src = `${base}/${spineName}/sekai_atlas.png`;
       }),
     ]).then(([text, image]) => {
       const baseTexture = new PIXI.BaseTexture(image);
       return new PIXI.spine.TextureAtlas(text, (page, callback) => callback(baseTexture));
     });
-    atlasCache.set(spineName, promise);
+    atlasCache.set(key, promise);
     try {
       return await promise;
     } catch (error) {
-      atlasCache.delete(spineName);
+      atlasCache.delete(key);
       throw error;
     }
   }
 
   async function getSpineData(spineName) {
-    if (spineDataCache.has(spineName)) return spineDataCache.get(spineName);
+    const base = spineBase(spineName);
+    const key = `${base}/${spineName}`;
+    if (spineDataCache.has(key)) return spineDataCache.get(key);
     const promise = (async () => {
       const [atlas, skeleton] = await Promise.all([loadAtlas(spineName), getSkeletonBuffer()]);
       const loader = new PIXI.spine.AtlasAttachmentLoader(atlas);
       const binary = new PIXI.spine.SkeletonBinary(loader);
       return binary.readSkeletonData(skeleton);
     })();
-    spineDataCache.set(spineName, promise);
+    spineDataCache.set(key, promise);
     try {
       return await promise;
     } catch (error) {
-      spineDataCache.delete(spineName);
+      spineDataCache.delete(key);
       throw error;
     }
   }
 
-  function animName(data, key) {
+  function animName(data, key, prefix = ANIM_PREFIX) {
     const candidates = {
       idle: ['idle01_f', 'idle01_f_v2'],
       idle2: ['idle02_f_v2', 'idle02_f'],
@@ -166,10 +277,17 @@
       wait: ['n_general_wait_01_f_v2', 'n_general_wait_01_f'],
     }[key];
     if (!candidates) return null;
-    const names = candidates.map((name) => `${ANIM_PREFIX}${name}`);
-    if (key === 'walk') names.push('n_general_walk_01_f');
-    if (key === 'wait') names.push('n_general_wait_01_f');
-    return names.find((name) => data.animations.some((animation) => animation.name === name)) || null;
+    const prefixes = prefix
+      ? [prefix]
+      : [ANIM_PREFIX, 'm_cool_', 'm_pure_', 'm_normal_'];
+    for (const currentPrefix of prefixes) {
+      const names = candidates.map((name) => `${currentPrefix}${name}`);
+      if (key === 'walk' && currentPrefix === ANIM_PREFIX) names.push('n_general_walk_01_f');
+      if (key === 'wait' && currentPrefix === ANIM_PREFIX) names.push('n_general_wait_01_f');
+      const found = names.find((name) => data.animations.some((animation) => animation.name === name));
+      if (found) return found;
+    }
+    return null;
   }
 
   function createPixiApp(width, height, autoStart = true) {
@@ -190,7 +308,8 @@
   }
 
   async function renderThumbnail(costume) {
-    if (state.thumbCache.has(costume.id)) return state.thumbCache.get(costume.id);
+    const cacheKey = costume.spine || costume.id;
+    if (state.thumbCache.has(cacheKey)) return state.thumbCache.get(cacheKey);
     const promise = (async () => {
       await ensurePixi();
       const data = await getSpineData(costume.spine);
@@ -211,18 +330,18 @@
       app.destroy(true, { children: true, texture: false, baseTexture: false });
       return url;
     })();
-    state.thumbCache.set(costume.id, promise);
+    state.thumbCache.set(cacheKey, promise);
     try {
       return await promise;
     } catch (error) {
-      state.thumbCache.delete(costume.id);
+      state.thumbCache.delete(cacheKey);
       throw error;
     }
   }
 
   function playAnim(pet, key, loop) {
     if (!pet || !pet.spine || pet.exiting) return;
-    const name = animName(pet.data, key);
+    const name = animName(pet.data, key, pet.animPrefix);
     if (!name) return;
     pet.spine.state.setAnimation(0, name, Boolean(loop));
     pet.currentAnim = name;
@@ -230,7 +349,9 @@
 
   function playIdle(pet) {
     if (!pet || !pet.spine || pet.exiting) return;
-    const idle = animName(pet.data, 'idle') || animName(pet.data, 'wait');
+    const idle =
+      animName(pet.data, 'idle', pet.animPrefix) ||
+      animName(pet.data, 'wait', pet.animPrefix);
     if (idle) {
       pet.spine.state.setAnimation(0, idle, true);
       pet.currentAnim = idle;
@@ -302,7 +423,7 @@
       return;
     }
     const node = el('img', 'chibi-food');
-    node.src = FOOD_SRC;
+    node.src = pet.foodSrc || FOOD_SRC;
     node.alt = '';
     node.decoding = 'async';
     const scale = pet.fitScale;
@@ -325,8 +446,14 @@
     window.setTimeout(finish, 2400);
   }
 
-  function randomQuote() {
-    return QUOTES[Math.floor(Math.random() * QUOTES.length)];
+  function randomQuote(pet) {
+    const list =
+      !isAiriEntry(pet?.entry) &&
+      Array.isArray(pet?.character?.quotes) &&
+      pet.character.quotes.length
+        ? pet.character.quotes
+        : QUOTES;
+    return list[Math.floor(Math.random() * list.length)];
   }
 
   function isNightNow() {
@@ -478,7 +605,9 @@
       pet.spine.alpha = 1;
     }
     try {
-      const idle = animName(pet.data, 'idle') || animName(pet.data, 'wait');
+      const idle =
+        animName(pet.data, 'idle', pet.animPrefix) ||
+        animName(pet.data, 'wait', pet.animPrefix);
       if (idle) {
         pet.spine.state.setAnimation(0, idle, true);
         pet.spine.update(0.02);
@@ -683,7 +812,8 @@
   async function addPet(room, entry, options = {}) {
     const id = entry?.user?.id;
     if (!id || room.destroyed || room.pets.has(id) || room.exiting.has(id)) return;
-    const costume = COSTUME_BY_ID.get(entry.costume) || COSTUMES[0];
+    const character = characterForEntry(entry);
+    const costume = costumeForEntry(entry);
     const count = room.pets.size;
     const selfPet = id === room.selfId || id === state.me?.user?.id;
     const initialX = selfPet ? 0.5 : 0.5 + ((count % 3) - 1) * 0.08;
@@ -691,8 +821,16 @@
     const pet = {
       id,
       entry,
+      character,
+      animPrefix: {
+        cool: 'm_cool_',
+        happy: 'm_happy_',
+        pure: 'm_pure_',
+        normal: 'm_normal_',
+      }[character.personality] || ANIM_PREFIX,
       room,
-      costume: costume.id,
+      costume: costume.spine,
+      foodSrc: characterFoodSrc(entry),
       label: null,
       bubble: null,
       zzz: null,
@@ -733,7 +871,9 @@
       pet.spine = spine;
       pet.data = data;
       pet.bounds = spine.getBounds();
-      pet.fitScale = (room.H * 0.34) / Math.max(1, pet.bounds.height);
+      const heightScale = (room.H * 0.34) / Math.max(1, pet.bounds.height);
+      const widthScale = (room.W * 0.18) / Math.max(1, pet.bounds.width);
+      pet.fitScale = Math.max(0.01, Math.min(heightScale, widthScale));
       setupPetInteraction(room, pet);
       room.app.stage.addChild(spine);
       updatePetOwnership(pet);
@@ -898,7 +1038,7 @@
       wakePetForMinute(pet);
     }
     stopPetMovement(pet);
-    speak(pet, wasAsleep ? '呼啊……晚上好，你也还醒着呀 ' : randomQuote());
+    speak(pet, wasAsleep ? '呼啊……晚上好，你也还醒着呀 ' : randomQuote(pet));
     playAnim(pet, 'talk', false);
     pet.actionPlayTimer = window.setTimeout(() => {
       pet.actionPlayTimer = null;
@@ -1021,21 +1161,26 @@
 
   function updateRoomUi(room) {
     if (!room || room.destroyed) return;
+    syncRoomLogo();
     const active = [...room.pets.values()].filter((pet) => !pet.exiting);
     if (room.emptyEl) {
 
       room.emptyEl.hidden = active.length > 0 || room.exiting.size > 0 || room.entries.length > 0;
     }
-    const summon = document.querySelector('#chibiSummonBtn');
-    if (summon) {
-      const ownVisible = active.some((pet) => pet.id === state.me?.user?.id);
-      summon.hidden = !state.me || ownVisible || active.length >= room.max;
-    }
-    const note = document.querySelector('#chibiRoomNote');
+    const note = document.querySelector('#chibiRoomNote, #sekaiRoomNote');
     if (note) {
-      note.textContent = active.length
-        ? `${active.length} 位粉丝的爱莉正在房间里活动 点击小人可以互动 `
-        : '在线粉丝的小人会在这里随机散步、发呆和说话 ';
+      if (state.mode === 'sekai') {
+        const total = (state.counts.airi || 0) + (state.counts.other || 0);
+        note.textContent = `${total || active.length} 个烤OC小人在这里活动 点击小人可以互动 `;
+      } else if (state.mode === 'home') {
+        note.textContent = `${state.counts.airi || active.length} 位粉丝的爱莉正在这里活动 另有 ${
+          state.counts.other || 0
+        } 个其他烤OC小人在「世界」小屋活动 `;
+      } else {
+        note.textContent = active.length
+          ? `${active.length} 位粉丝的小人正在这里活动 点击小人可以互动 `
+          : '在线粉丝的小人会在这里随机散步、发呆和说话 ';
+      }
     }
   }
 
@@ -1050,10 +1195,15 @@
       const next = list.find((entry) => entry.user.id === pet.id);
       if (!next) {
         exitPet(room, pet);
-      } else if (next.costume !== pet.costume) {
+      } else if (
+        String(next.spine || '') !== String(pet.costume || '') ||
+        Number(next.characterId || 0) !== Number(pet.character?.id || 0)
+      ) {
         exitPet(room, pet, () => addPet(room, next, { entrance: true, side: pet.x < 0.5 ? 'left' : 'right' }));
       } else {
         pet.entry = next;
+        pet.character = characterForEntry(next);
+        pet.foodSrc = characterFoodSrc(next);
         updatePetOwnership(pet);
         if (pet.label) {
           const name = pet.label.querySelector('.chibi-name');
@@ -1069,8 +1219,14 @@
       addPet(room, entry, options.entrance ? { entrance: true, side: options.side } : {});
     }
     if (room.pets.size > room.max) {
-      const extra = [...room.pets.values()].filter((pet) => !pet.exiting).slice(room.max);
-      extra.forEach((pet) => exitPet(room, pet));
+      const ownId = room.selfId || state.me?.user?.id;
+      const activePets = [...room.pets.values()].filter((pet) => !pet.exiting);
+      const keep = activePets.slice(0, room.max);
+      const own = ownId ? activePets.find((pet) => pet.id === ownId) : null;
+      if (own && !keep.includes(own)) {
+        keep[keep.length - 1] = own;
+      }
+      activePets.filter((pet) => !keep.includes(pet)).forEach((pet) => exitPet(room, pet));
     }
     updatePetOwnershipAll(room);
     updateRoomUi(room);
@@ -1154,42 +1310,69 @@
   }
 
   function syncClaimButtons() {
-    const label = state.me ? '更换爱莉服装' : '领取一个爱莉小人';
+    const character = characterForEntry(state.me);
+    const label = state.me ? `更换${character.name}服装` : '领取一个小人';
     ['#chibiClaimBtn', '#chibiPageClaim'].forEach((selector) => {
       const button = document.querySelector(selector);
       if (button) button.textContent = label;
     });
+    const pageChange = document.querySelector('#chibiPageChange');
+    if (pageChange) pageChange.textContent = state.me ? '更换当前服装' : '领取小人';
+    const mainSite = state.mode === 'home' || state.mode === 'page';
+    const hideForOther = Boolean(mainSite && state.me && !isAiriEntry(state.me));
+    ['#supportBtn', '#chibiFeedBtn', '#chibiPageChange', '#chibiPageClaim'].forEach((selector) => {
+      const node = document.querySelector(selector);
+      if (node) node.hidden = hideForOther;
+    });
+    const roomClaim = document.querySelector('#chibiClaimBtn');
+    if (roomClaim) {
+      const showRoomClaim = state.mode === 'home' && !state.me;
+      roomClaim.hidden = !showRoomClaim;
+      if (showRoomClaim) roomClaim.textContent = '领取一个爱莉小人';
+    }
+    const sekaiSelect = document.querySelector('#sekaiSelectCharacter');
+    if (sekaiSelect) sekaiSelect.hidden = Boolean(state.me);
+    const pageFeed = document.querySelector('#chibiFeedPageBtn');
+    if (pageFeed) pageFeed.hidden = false;
   }
 
   function renderOutfitCards(dialog) {
     const grid = dialog.querySelector('#chibiOutfitGrid');
     if (!grid) return;
     grid.textContent = '';
-    COSTUMES.forEach((costume) => {
+    const character = characterForEntry({ characterId: state.adoptCharacter });
+    const costumes = (character.costumes || []).map((costume) => ({
+      id: costume.spine,
+      label: costume.costume,
+      spine: costume.spine,
+      note: `${character.name}的${costume.costume}`,
+    }));
+    costumes.forEach((costume) => {
       const card = el('button', 'chibi-outfit-card');
       card.type = 'button';
-      card.dataset.costume = costume.id;
-      if (state.me?.costume === costume.id) card.classList.add('is-current');
+      card.dataset.costume = costume.spine;
+      if (state.me?.spine === costume.spine) card.classList.add('is-current');
       const image = el('img');
-      image.alt = `${costume.label}爱莉`;
+      image.alt = `${costume.label}${character.name}`;
       image.loading = 'lazy';
       card.appendChild(image);
       card.appendChild(el('strong', '', costume.label));
       card.appendChild(el('small', '', costume.note));
-      card.addEventListener('click', () => chooseCostume(costume.id, card));
+      card.addEventListener('click', () => chooseCostume(costume.spine, card));
       grid.appendChild(card);
     });
     updateThumbnails(dialog);
   }
 
   async function updateThumbnails(dialog) {
+    const character = characterForEntry({ characterId: state.adoptCharacter });
     const cards = [...dialog.querySelectorAll('.chibi-outfit-card')];
     for (const card of cards) {
-      const costume = COSTUME_BY_ID.get(card.dataset.costume);
+      const costume = (character.costumes || []).find((item) => item.spine === card.dataset.costume);
       const image = card.querySelector('img');
       if (!costume || !image) continue;
       try {
-        image.src = await renderThumbnail(costume);
+        image.src = await renderThumbnail({ spine: costume.spine });
       } catch {
         image.remove();
         card.classList.add('no-thumb');
@@ -1197,10 +1380,20 @@
     }
   }
 
-  function openAdoptDialog() {
-    if (!FA.auth || !FA.auth.requireUser('登录后就可以领取爱莉小人啦')) return;
-    state.selectedCostume = state.me?.costume || 'normal';
+  async function openAdoptDialog(targetCharacterId = null) {
+    if (targetCharacterId && typeof targetCharacterId === 'object') targetCharacterId = null;
+    if (!FA.auth || !FA.auth.requireUser('登录后就可以领取小人啦')) return;
+    await loadCharacters().catch(() => {});
+    state.adoptCharacter = targetCharacterId
+      ? Number(targetCharacterId)
+      : Number(state.me?.characterId) || AIRI_ID;
+    state.selectedCostume = state.me?.spine || '';
     const dialog = ensureDialog();
+    const title = dialog.querySelector('h2');
+    const lead = dialog.querySelector('.dialog-lead');
+    const character = characterForEntry({ characterId: state.adoptCharacter });
+    if (title) title.textContent = state.me ? `更换${character.name}服装` : '领取一个小人';
+    if (lead) lead.textContent = `选择${character.name}的服装，小人会住进你的小屋 `;
     renderOutfitCards(dialog);
     openDialog(dialog);
   }
@@ -1234,7 +1427,7 @@
     await loadPageChibi();
   }
 
-  async function chooseCostume(costume, card) {
+  async function chooseCostume(spine, card) {
     if (!FA.auth || !FA.auth.isLoggedIn()) {
       openAdoptDialog();
       return;
@@ -1245,18 +1438,31 @@
       button.disabled = true;
     });
     try {
-      const data = await FA.api.post('/api/chibi/adopt', { costume });
+      const data = await FA.api.post('/api/chibi/adopt', {
+        characterId: state.adoptCharacter,
+        spine,
+      });
       state.me = data.chibi;
-      state.selectedCostume = costume;
+      state.selectedCostume = data.chibi?.spine || spine;
       syncClaimButtons();
       closeDialog(document.querySelector('#chibiDialog'));
-      toast(`爱莉换上了${COSTUME_BY_ID.get(costume)?.label || '新衣服'}`, 'success');
-      // 服装切换时重建整个房间场景
-      if (state.mode === 'page') {
+      closeDialog(document.querySelector('#sekaiCharacterDialog'));
+      const character = characterForEntry(state.me);
+      const costume = (character.costumes || []).find((item) => item.spine === spine);
+      toast(`${character.name}换上了${costume?.costume || '新服装'}`, 'success');
+      if (state.mode === 'page' || state.mode === 'sekai-my') {
         await reloadPageScene();
+      } else if (state.mode === 'sekai') {
+        await reloadSekaiScene();
       } else {
         await reloadHomeScene();
       }
+      state.feedBusy = false;
+      document
+        .querySelectorAll('#chibiFeedBtn, #chibiFeedPageBtn, #sekaiFeedBtn, #sekaiFeedMyBtn')
+        .forEach((node) => {
+          node.disabled = false;
+        });
     } catch (error) {
       toast(error.message || '换装失败，请稍后再试', 'error');
     } finally {
@@ -1303,10 +1509,10 @@
   }
 
   async function feedOwnChibi(button) {
-    if (!FA.auth || !FA.auth.requireUser('登录后就可以给爱莉投喂食物啦')) return;
+    if (!FA.auth || !FA.auth.requireUser('登录后就可以给小人投喂食物啦')) return;
     if (state.feedBusy) return;
     state.feedBusy = true;
-    const buttons = [...document.querySelectorAll('#chibiFeedBtn, #chibiFeedPageBtn')];
+    const buttons = [...document.querySelectorAll('#chibiFeedBtn, #chibiFeedPageBtn, #sekaiFeedBtn, #sekaiFeedMyBtn')];
     buttons.forEach((node) => {
       node.disabled = true;
     });
@@ -1323,12 +1529,19 @@
       updateProfile();
       syncClaimButtons();
       reactToFeed();
-      toast('爱莉吃得很开心，好感度 +2', 'success');
+      const character = characterForEntry(state.me);
+      const toastName = isAiriEntry(state.me) ? '爱莉' : character.name;
+      toast(`${toastName}吃得很开心，好感度 +2`, 'success');
     } catch (error) {
       if (error?.code === 'chibi_not_found') {
         state.me = null;
         syncClaimButtons();
         openAdoptDialog();
+        return;
+      }
+      if (error?.code === 'rate_limited' && /吃饱/.test(error.message || '')) {
+        const character = characterForEntry(state.me);
+        toast(`${character.name}已经吃饱啦，一分钟后再来投喂吧`, 'error');
         return;
       }
       toast(error.message || '投喂失败，请稍后再试', 'error');
@@ -1348,11 +1561,12 @@
     if (content) content.hidden = !hasChibi;
     if (guest) guest.hidden = hasChibi;
     if (!hasChibi) return;
-    const costume = COSTUME_BY_ID.get(state.me.costume) || COSTUMES[0];
+    const character = characterForEntry(state.me);
+    const costume = costumeForEntry(state.me);
     const fields = {
-      '#chibiProfileTitle': `${state.me.user?.displayName || '爱莉'}的爱莉`,
+      '#chibiProfileTitle': `${state.me.user?.displayName || '我'}的${character.name}`,
       '#chibiProfileOwner': state.me.user?.displayName || '—',
-      '#chibiProfileCostume': costume.label,
+      '#chibiProfileCostume': costume.costume,
       '#chibiProfileAffection': String(state.me.affection || 0),
       '#chibiProfileInteractions': String(state.me.interactions || 0),
       '#chibiProfileSince': state.me.adoptedAt ? timeAgo(state.me.adoptedAt) : '—',
@@ -1362,6 +1576,8 @@
       const node = document.querySelector(selector);
       if (node) node.textContent = value;
     });
+    const profileEyebrow = document.querySelector('#chibiProfileContent .eyebrow');
+    if (profileEyebrow) profileEyebrow.textContent = `${character.unit || 'ADOPTED'} · ${character.name}`;
   }
 
   async function loadMe() {
@@ -1371,22 +1587,68 @@
       return null;
     }
     try {
+      await loadCharacters();
+    } catch {
+      /* 角色数据失败时回退爱莉数据 */
+    }
+    try {
       const data = await FA.api.get('/api/chibi/me');
       state.me = data?.chibi || null;
     } catch {
       state.me = null;
     }
     syncClaimButtons();
+    syncRoomLogo();
     return state.me;
+  }
+
+  function shuffleList(list) {
+    const copy = [...list];
+    for (let index = copy.length - 1; index > 0; index -= 1) {
+      const swap = Math.floor(Math.random() * (index + 1));
+      [copy[index], copy[swap]] = [copy[swap], copy[index]];
+    }
+    return copy;
   }
 
   async function refreshOnline() {
     if (!state.room) return;
     try {
       const data = await FA.api.get('/api/chibi/online');
-      const chibis = Array.isArray(data?.chibis) ? data.chibis : [];
-      if (state.me && !chibis.some((entry) => entry.user?.id === state.me.user?.id)) {
+      const all = Array.isArray(data?.chibis) ? data.chibis : [];
+      state.counts = {
+        airi: Number(data?.counts?.airi) || 0,
+        other: Number(data?.counts?.other) || 0,
+      };
+      let chibis = all;
+      if (state.mode === 'home') {
+        chibis = all.filter((entry) => isAiriEntry(entry));
+        if (state.me && isAiriEntry(state.me) && !chibis.some((entry) => entry.user?.id === state.me.user?.id)) {
+          chibis.unshift(state.me);
+        }
+      } else if (state.me && !chibis.some((entry) => entry.user?.id === state.me.user?.id)) {
         chibis.unshift(state.me);
+        if (state.mode === 'sekai') {
+          if (isAiriEntry(state.me)) state.counts.airi += 1;
+          else state.counts.other += 1;
+        }
+      }
+      const ownId = state.me?.user?.id;
+      if (ownId) {
+        const own = chibis.find((entry) => entry.user?.id === ownId);
+        if (own) {
+          chibis = [
+            own,
+            ...shuffleList(chibis.filter((entry) => entry.user?.id !== ownId)).slice(
+              0,
+              MAX_PETS - 1,
+            ),
+          ];
+        } else {
+          chibis = shuffleList(chibis).slice(0, MAX_PETS - 1);
+        }
+      } else {
+        chibis = shuffleList(chibis).slice(0, MAX_PETS - 1);
       }
       await syncRoom(state.room, chibis, {
         onUpdated: updateRoomUi,
@@ -1408,27 +1670,10 @@
     await refreshOnline();
   }
 
-  function showRoomClaimButton() {
-    const button = document.querySelector('#chibiClaimBtn');
-    if (button) button.hidden = false;
-  }
-
   function bindHomeActions() {
     if (state.bound) return;
     state.bound = true;
-    document.querySelector('#chibiClaimBtn')?.addEventListener('click', openAdoptDialog);
-    document.querySelector('#chibiSummonBtn')?.addEventListener('click', async () => {
-      if (!FA.auth || !FA.auth.isLoggedIn()) {
-        openAdoptDialog();
-        return;
-      }
-      if (!state.me) await loadMe();
-      if (!state.me) {
-        openAdoptDialog();
-        return;
-      }
-      await refreshOnline();
-    });
+    document.querySelector('#chibiClaimBtn')?.addEventListener('click', () => openAdoptDialog());
   }
 
   async function mountHome() {
@@ -1454,7 +1699,6 @@
           (entries) => {
             if (entries.some((entry) => entry.isIntersecting)) {
               section.classList.add('is-visible');
-              showRoomClaimButton();
               state.observer?.disconnect();
               state.observer = null;
             }
@@ -1464,7 +1708,6 @@
         state.observer.observe(section);
       } else {
         section.classList.add('is-visible');
-        showRoomClaimButton();
       }
     }
     if (state.authUnsub) state.authUnsub();
@@ -1502,8 +1745,12 @@
       emptyEl: document.querySelector('#chibiPageEmpty'),
       max: 1,
     });
-    document.querySelector('#chibiPageChange')?.addEventListener('click', openAdoptDialog);
-    document.querySelector('#chibiPageClaim')?.addEventListener('click', openAdoptDialog);
+    document.querySelector('#chibiPageChange')?.addEventListener('click', () => openAdoptDialog());
+    document.querySelector('#chibiPageClaim')?.addEventListener('click', () => openAdoptDialog());
+    document.querySelector('#chibiPageChangeCharacter')?.addEventListener('click', (event) => {
+      event.preventDefault();
+      openSekaiCharacterDialog().catch(() => {});
+    });
     await loadPageChibi();
     if (state.authUnsub) state.authUnsub();
     state.authUnsub = FA.auth.onChange(() => {
@@ -1519,6 +1766,207 @@
       }
       await loadPageChibi();
     }, 30000);
+  }
+
+  async function reloadSekaiScene() {
+    const stageEl = document.querySelector('#sekaiStage');
+    if (!stageEl) return;
+    if (state.room) destroyRoom(state.room);
+    state.mode = 'sekai';
+    state.room = createRoom({
+      stageEl,
+      labelsEl: document.querySelector('#sekaiLabels'),
+      bubblesEl: document.querySelector('#sekaiBubbles'),
+      emptyEl: document.querySelector('#sekaiRoomEmpty'),
+      max: MAX_PETS,
+      selfId: state.me?.user?.id || null,
+    });
+    await refreshOnline();
+  }
+
+  function ensureSekaiCharacterDialog() {
+    let dialog = document.querySelector('#sekaiCharacterDialog');
+    if (dialog) return dialog;
+    dialog = document.createElement('dialog');
+    dialog.className = 'dialog sekai-character-dialog';
+    dialog.id = 'sekaiCharacterDialog';
+    dialog.innerHTML = `
+      <div class="dialog-body">
+        <header class="dialog-head">
+          <h2>选择小人</h2>
+          <button class="dialog-close" type="button" data-sekai-close aria-label="关闭">×</button>
+        </header>
+        <p class="dialog-lead">按游戏内组合选择角色，点击角色后可切换该角色的服装</p>
+        <div id="sekaiCharacterGroups"></div>
+        <div id="sekaiCostumeChoices" hidden></div>
+      </div>`;
+    document.body.appendChild(dialog);
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog || event.target.closest('[data-sekai-close]')) {
+        closeDialog(dialog);
+      }
+    });
+    return dialog;
+  }
+
+  function renderSekaiCharacterGroups(dialog, selectedId) {
+    const groups = dialog.querySelector('#sekaiCharacterGroups');
+    const choices = dialog.querySelector('#sekaiCostumeChoices');
+    if (!groups || !choices) return;
+    groups.textContent = '';
+    choices.hidden = true;
+    choices.textContent = '';
+    const units = [];
+    state.characters.forEach((character) => {
+      if (!units.includes(character.unit)) units.push(character.unit);
+    });
+    units.forEach((unit) => {
+      const section = el('section', 'sekai-character-unit');
+      const logoPath = UNIT_LOGOS[unit];
+      if (logoPath) {
+        const logo = el('img', 'sekai-unit-logo');
+        logo.src = logoPath;
+        logo.alt = unit;
+        section.appendChild(logo);
+      } else {
+        section.appendChild(el('h3', '', unit));
+      }
+      const grid = el('div', 'sekai-character-grid');
+      state.characters
+        .filter((character) => character.unit === unit)
+        .forEach((character) => {
+          const card = el('button', 'sekai-character-card');
+          card.type = 'button';
+          card.dataset.characterId = String(character.id);
+          if (Number(character.id) === Number(selectedId)) card.classList.add('is-active');
+          const thumb = el('span', 'sekai-character-thumb');
+          thumb.appendChild(el('img'));
+          card.appendChild(thumb);
+          card.appendChild(el('strong', '', character.name));
+          card.appendChild(el('small', '', character.costumes?.[0]?.costume || '默认服装'));
+          card.addEventListener('click', () => {
+            state.adoptCharacter = Number(character.id);
+            closeDialog(dialog);
+            openAdoptDialog(character.id);
+          });
+          grid.appendChild(card);
+        });
+      section.appendChild(grid);
+      groups.appendChild(section);
+    });
+    const current = state.characterById.get(Number(selectedId));
+    if (current) renderSekaiCostumeChoices(dialog, current, false);
+    updateSekaiCharacterThumbnails(dialog);
+  }
+
+  async function updateSekaiCharacterThumbnails(dialog) {
+    const cards = [...dialog.querySelectorAll('.sekai-character-card')];
+    for (const card of cards) {
+      const character = state.characterById.get(Number(card.dataset.characterId));
+      const costume = character?.costumes?.[0];
+      const image = card.querySelector('.sekai-character-thumb img');
+      if (!character || !costume || !image) continue;
+      try {
+        image.src = await renderThumbnail({ spine: costume.spine });
+        image.alt = character.name;
+      } catch {
+        image.remove();
+      }
+    }
+  }
+
+  function renderSekaiCostumeChoices(dialog, character, show = true) {
+    const choices = dialog.querySelector('#sekaiCostumeChoices');
+    if (!choices) return;
+    choices.textContent = '';
+    choices.hidden = !show;
+    if (!show) return;
+    choices.appendChild(el('h3', '', `${character.name}的服装`));
+    const grid = el('div', 'sekai-costume-grid');
+    (character.costumes || []).forEach((costume, index) => {
+      const card = el('button', 'sekai-costume-choice');
+      card.type = 'button';
+      if (index === 0) card.classList.add('is-default');
+      if (state.me?.spine === costume.spine) card.classList.add('is-current');
+      card.appendChild(el('strong', '', costume.costume));
+      card.appendChild(el('small', '', index === 0 ? '默认服装' : '点击更换'));
+      card.addEventListener('click', () => chooseCostume(costume.spine, card));
+      grid.appendChild(card);
+    });
+    choices.appendChild(grid);
+  }
+
+  async function openSekaiCharacterDialog() {
+    if (!FA.auth || !FA.auth.isLoggedIn()) {
+      if (document.querySelector('#authDialog')) FA.auth.requireUser('登录后就可以选择小人啦');
+      else toast('请先前往主站登录后再选择小人', 'info');
+      return;
+    }
+    await loadCharacters().catch(() => {});
+    const dialog = ensureSekaiCharacterDialog();
+    state.adoptCharacter = Number(state.me?.characterId) || AIRI_ID;
+    renderSekaiCharacterGroups(dialog, state.adoptCharacter);
+    openDialog(dialog);
+  }
+
+  async function mountSekai() {
+    state.mode = 'sekai';
+    state.bound = true;
+    await loadCharacters().catch(() => {});
+    await loadMe();
+    await reloadSekaiScene();
+    const selectButton = document.querySelector('#sekaiSelectCharacter');
+    if (selectButton) selectButton.addEventListener('click', openSekaiCharacterDialog);
+    document.querySelector('#chibiPageChange')?.addEventListener('click', () => openAdoptDialog());
+    document.querySelector('#chibiPageClaim')?.addEventListener('click', () => openAdoptDialog());
+    document.querySelector('#chibiPageChangeCharacter')?.addEventListener('click', openSekaiCharacterDialog);
+    document.querySelector('#sekaiSelectCharacterMy')?.addEventListener('click', openSekaiCharacterDialog);
+    document.querySelectorAll('[data-sekai-tab]').forEach((tab) => {
+      tab.addEventListener('click', (event) => {
+        event.preventDefault();
+        setSekaiTab(tab.dataset.sekaiTab);
+      });
+    });
+    if (state.authUnsub) state.authUnsub();
+    state.authUnsub = FA.auth.onChange(() => {
+      if (state.mode === 'sekai') {
+        loadMe()
+          .then(() => refreshOnline())
+          .catch(() => {});
+      } else {
+        loadPageChibi().catch(() => {});
+      }
+    });
+    if (state.timer) clearInterval(state.timer);
+    state.timer = setInterval(() => {
+      if (state.mode === 'sekai') refreshOnline();
+    }, 25000);
+  }
+
+  async function setSekaiTab(tab) {
+    const isMy = tab === 'my';
+    document.querySelectorAll('[data-sekai-panel]').forEach((panel) => {
+      panel.hidden = panel.dataset.sekaiPanel !== tab;
+    });
+    document.querySelectorAll('[data-sekai-tab]').forEach((link) => {
+      link.classList.toggle('is-active', link.dataset.sekaiTab === tab);
+    });
+    if (isMy) {
+      state.mode = 'sekai-my';
+      const stageEl = document.querySelector('#chibiPageStage');
+      if (!stageEl) return;
+      if (state.room) destroyRoom(state.room);
+      state.room = createRoom({
+        stageEl,
+        labelsEl: document.querySelector('#chibiPageLabels'),
+        bubblesEl: document.querySelector('#chibiPageBubbles'),
+        emptyEl: document.querySelector('#chibiPageEmpty'),
+        max: 1,
+      });
+      await loadPageChibi();
+    } else {
+      await reloadSekaiScene();
+    }
   }
 
   function unmount() {
@@ -1538,8 +1986,54 @@
     state.bound = false;
   }
 
+  function chatBubbleText(value) {
+    const text = String(value || '').replace(/\s+/g, ' ').trim();
+    const chars = [...text];
+    return chars.length > CHAT_BUBBLE_LIMIT
+      ? `${chars.slice(0, CHAT_BUBBLE_LIMIT).join('')}…`
+      : text;
+  }
+
+  async function sendRoomChat(form) {
+    if (!FA.auth || !FA.auth.requireUser('登录后即可发送聊天室消息')) return;
+    const input = form.querySelector('input[name="message"]');
+    const button = form.querySelector('button[type="submit"]');
+    const body = String(input?.value || '').trim();
+    if (!body || button?.disabled) return;
+    if (button) {
+      button.disabled = true;
+      button.textContent = '发送中…';
+    }
+    try {
+      const data = await FA.api.post('/api/chat', { body });
+      const message = data?.message;
+      if (input) input.value = '';
+      if (message && state.room) {
+        const pet = state.room.pets.get(message.author?.id || state.me?.user?.id);
+        if (pet) {
+          speak(pet, chatBubbleText(message.body || body));
+          playAnim(pet, 'talk', false);
+        }
+      }
+    } catch (error) {
+      toast(error.message || '发送失败，请稍后再试', 'error');
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.textContent = '发送';
+      }
+    }
+  }
+
+  document.addEventListener('submit', (event) => {
+    const form = event.target.closest('[data-chibi-chat-form]');
+    if (!form) return;
+    event.preventDefault();
+    sendRoomChat(form);
+  });
+
   document.addEventListener('click', (event) => {
-    const button = event.target.closest('#chibiFeedBtn, #chibiFeedPageBtn');
+    const button = event.target.closest('#chibiFeedBtn, #chibiFeedPageBtn, #sekaiFeedBtn, #sekaiFeedMyBtn');
     if (!button) return;
     event.preventDefault();
     feedOwnChibi(button);
@@ -1566,5 +2060,20 @@
     else if (pet.nightAsleep) sleepPet(pet);
   });
 
-  FA.chibi = { mountHome, mountPage, unmount };
+  function syncSiteLinks() {
+    const production = /(^|\.)fanairi\.top$/i.test(window.location.hostname);
+    document.querySelectorAll('[data-sekai-home]').forEach((link) => {
+      link.href = production ? 'https://chibi.fanairi.top/sekai/home' : '/sekai/home';
+    });
+    document.querySelectorAll('[data-main-home]').forEach((link) => {
+      link.href = production ? 'https://fanairi.top/' : '/';
+    });
+    document.querySelectorAll('[data-main-forum]').forEach((link) => {
+      link.href = production ? 'https://fanairi.top/forum' : '/forum';
+    });
+  }
+
+  syncSiteLinks();
+
+  FA.chibi = { mountHome, mountPage, mountSekai, unmount };
 })();

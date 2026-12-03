@@ -137,6 +137,7 @@ import {
   addChibiAffection,
   listChibisForUsers,
 } from './lib/chibi.mjs';
+import { characterById } from './lib/sekai-characters.mjs';
 import { listMessages, createMessage, deleteMessage, searchMessages } from './lib/chat.mjs';
 import {
   listWorkComments,
@@ -563,19 +564,28 @@ router.get('/api/chibi/me', async (ctx) => {
 router.get('/api/chibi/online', async (ctx) => {
   const users = onlineUsers();
   const chibis = await listChibisForUsers(users.map((user) => user.id));
+  const entries = users
+    .filter((user) => chibis.has(user.id))
+    .map((user) => chibiView(chibis.get(user.id), user));
   sendJson(ctx.res, 200, {
-    chibis: users
-      .filter((user) => chibis.has(user.id))
-      .map((user) => chibiView(chibis.get(user.id), user)),
+    chibis: entries,
     costumes: CHIBI_COSTUMES,
+    counts: {
+      airi: entries.filter((entry) => Number(entry.characterId) === 7).length,
+      other: entries.filter((entry) => Number(entry.characterId) !== 7).length,
+    },
   });
 });
 
 router.post('/api/chibi/adopt', async (ctx) => {
   const user = requireUser(ctx);
-  enforce(`chibi-adopt:${user.id}`, 20, 60 * 60 * 1000, '换装太频繁啦，先让爱莉休息一下');
+  enforce(`chibi-adopt:${user.id}`, 30, 60 * 60 * 1000, '更换太频繁啦，先让小人休息一下');
   const body = await readJson(ctx.req, 4 * 1024);
-  const chibi = await adoptChibi(user.id, body.costume);
+  const chibi = await adoptChibi(user.id, {
+    characterId: body.characterId,
+    spine: body.spine,
+    costume: body.costume,
+  });
   sendJson(ctx.res, 200, { chibi: chibiView(chibi, user) });
 });
 
@@ -589,10 +599,17 @@ router.post('/api/chibi/interact', async (ctx) => {
 
 router.post('/api/chibi/feed', async (ctx) => {
   const user = requireUser(ctx);
-  enforce(`chibi-feed:user:${user.id}`, 1, 60 * 1000, '爱莉已经吃饱啦，一分钟后再来投喂吧');
+  const current = await getChibi(user.id);
+  const characterName = characterById(current?.characterId)?.name || '小人';
+  enforce(
+    `chibi-feed:user:${user.id}`,
+    1,
+    60 * 1000,
+    `${characterName}已经吃饱啦，一分钟后再来投喂吧`,
+  );
   await readJson(ctx.req, 4 * 1024);
   const chibi = await feedChibi(user.id);
-  if (!chibi) throw new HttpError(404, '这个用户还没有领养爱莉', 'chibi_not_found');
+  if (!chibi) throw new HttpError(404, '这个用户还没有领养小人', 'chibi_not_found');
   sendJson(ctx.res, 200, { chibi: chibiView(chibi, user) });
 });
 
@@ -1243,6 +1260,10 @@ const PAGE_ROUTES = new Map([
   ['/friends.html', 'friends.html'],
   ['/posts', 'posts.html'],
   ['/posts.html', 'posts.html'],
+  ['/sekai', 'sekai/home.html'],
+  ['/sekai/', 'sekai/home.html'],
+  ['/sekai/home', 'sekai/home.html'],
+  ['/sekai/home.html', 'sekai/home.html'],
   ['/docs', 'docs/privacy.html'],
   ['/docs/', 'docs/privacy.html'],
   ['/docs/index.html', 'docs/privacy.html'],
@@ -1302,6 +1323,12 @@ const STATIC_MOUNTS = [
     allowed: new Set([...ASSET_EXT, '.md', '.txt']),
     cache: 'no-cache',
   },
+  {
+    prefix: '/sekai/',
+    base: path.join(ROOT, 'sekai'),
+    allowed: new Set([...ASSET_EXT, '.json', '.skel', '.txt']),
+    cache: 'public, max-age=300',
+  },
   { prefix: '/admin/', base: ADMIN_DIR, allowed: ASSET_EXT, cache: 'no-cache' },
   {
     prefix: '/announcement-img/',
@@ -1328,6 +1355,12 @@ const STATIC_MOUNTS = [
 
 async function handleStatic(req, res, pathname) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+  const host = String(req.headers.host || '');
+  if (/^chibi\./i.test(host) && (pathname === '/' || pathname === '/index.html')) {
+    res.writeHead(302, { Location: '/sekai/home' });
+    res.end();
+    return true;
+  }
   if (pathname === '/' || pathname === '/index.html') {
     await serveFile(req, res, path.join(ROOT, 'index.html'));
     return true;

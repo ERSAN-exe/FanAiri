@@ -587,7 +587,7 @@
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
 
-    const links = $$('.nav-link');
+    const links = $$('.nav-link').filter((link) => !link.hasAttribute('data-sekai-tab'));
     const map = new Map();
     links.forEach((link) => {
       const id = (link.getAttribute('href') || '').replace('#', '');

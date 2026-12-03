@@ -39,6 +39,20 @@
     return particle;
   }
 
+  function supportCopy() {
+    const path = window.location.pathname.replace(/\/+$/, '') || '/';
+    const sekai = path === '/sekai' || path.startsWith('/sekai/');
+    return sekai
+      ? {
+          eyebrow: '以后也要继续支持大家哦！',
+          title: '大家收到你的应援啦！',
+        }
+      : {
+          eyebrow: '今后也要多多支持爱莉哦',
+          title: '爱莉收到你的应援了',
+        };
+  }
+
   function playEffect(count) {
     const effect = $('#supportEffect');
     if (!effect) return;
@@ -53,9 +67,10 @@
       effect.appendChild(makeParticle(index));
     }
 
+    const copy = supportCopy();
     const banner = el('div', 'support-effect-banner');
-    banner.appendChild(el('span', 'support-effect-eyebrow', '以后也要继续支持爱莉哦！'));
-    banner.appendChild(el('strong', '', '爱莉收到你的应援啦！'));
+    banner.appendChild(el('span', 'support-effect-eyebrow', copy.eyebrow));
+    banner.appendChild(el('strong', '', copy.title));
     banner.appendChild(el('span', 'support-effect-count', `第 ${count.toLocaleString('zh-CN')} 次应援`));
     effect.appendChild(banner);
     effect.classList.add('is-active');
