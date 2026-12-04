@@ -102,7 +102,8 @@
           <span class="brand-mark" aria-hidden="true"><img src="/assets/img/icon.svg" alt=""></span>
           <strong>桃井爱莉  FanAiri</strong>
           <p>桃井爱莉的非官方粉丝站</p>
-          <p>本站的信息是站长手动整理与更新维护的，若出现纰漏请通过QQ群或者邮箱联系站长</p>
+            <p>本站的信息是站长手动整理与更新维护的，若出现纰漏请通过QQ群或者邮箱联系站长</p>
+            <p>网站Q群：116348762</p>
         </div>
         <div class="footer-note">
           <p>本网站为非官方粉丝作品，与 SEGA / Colorful Palette / Crypton Future Media 无关</p>
