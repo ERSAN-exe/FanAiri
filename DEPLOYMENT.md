@@ -830,9 +830,9 @@ server {
 - 登录时除 host-only 的 `fa_session` 外，还会写入 `Domain=.fanairi.top` 的 `fa_site_session`；
 - `fanairi.top`、`www.fanairi.top` 与 `chibi.fanairi.top` 会共享 `fa_site_session`，因此主站登录后世界小屋也会保持登录；
 - 后台域名 `admin.fanairi.top` 不读取共享 Cookie，仍只使用自己的 host-only `fa_session`，后台需要在后台域名单独登录一次；
-- 共享 Cookie 的域名可以通过 `SHARED_COOKIE_DOMAIN` 调整，默认为 `.fanairi.top`。
+- 共享 Cookie 的域名可以通过 `SHARED_COOKIE_DOMAIN` 调整，默认为 `.fanairi.top`
 
-后台 Session 仍与主站隔离，避免主站共享会话直接获得后台权限。
+后台 Session 仍与主站隔离，避免主站共享会话直接获得后台权限
 
 ### 8.4 可选：限制后台来源 IP
 
@@ -1048,7 +1048,7 @@ curl -I https://admin.fanairi.top/admin/
 - 头像、插画、公告图片、音乐、视频正常；
 - 聊天室在线头像和消息正常刷新；
 - 帖子标题必填、正文可空；点击帖子卡片可打开详情弹窗；帖子 / 插画分享链接可自动打开对应详情；
-- 头像菜单“消息通知”可显示作品审核状态与他人评论；
+- 头像菜单“消息通知”可显示作品审核状态、他人评论与点赞；
 - 插画 / 公告 / 聊天室 / 帖子新内容可在顶部导航显示小圆点，进入板块后消失；
 - 后台子域名可独立登录；
 - 后台用户管理、图片审核、插画管理、帖子管理、聊天管理、公告发布、AI 审核正常；

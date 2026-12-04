@@ -166,26 +166,25 @@
       <dialog class="dialog auth-dialog" id="authDialog" aria-labelledby="authTitle">
         <div class="dialog-body">
           <header class="dialog-head">
-            <h2 id="authTitle">欢迎来到爱莉的粉丝站</h2>
+            <h2 id="authTitle">欢迎来到FanAiri</h2>
             <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
           </header>
           <p class="dialog-lead">登录后可使用本站的所有功能</p>
-          <div class="segmented segmented-auth" role="tablist" aria-label="登录、注册或找回密码">
+          <div class="segmented segmented-auth" role="tablist" aria-label="登录和注册">
             <button class="seg-btn is-active" type="button" data-auth-tab="login" role="tab" aria-selected="true">登录</button>
             <button class="seg-btn" type="button" data-auth-tab="register" role="tab" aria-selected="false">注册</button>
-            <button class="seg-btn" type="button" data-auth-tab="reset" role="tab" aria-selected="false">找回密码</button>
           </div>
 
           <form class="stack-form" id="loginForm" novalidate>
             <label class="field">
-              <span>用户名</span>
-              <input name="username" type="text" autocomplete="username" required maxlength="20" placeholder="请输入用户名">
+              <span>用户名 / 邮箱</span>
+              <input name="username" type="text" autocomplete="username" required maxlength="254" placeholder="请输入用户名或邮箱">
             </label>
             <label class="field">
               <span>密码</span>
               <input name="password" type="password" autocomplete="current-password" required maxlength="72" placeholder="请输入密码">
             </label>
-            <button class="auth-link" type="button" data-auth-tab="reset">忘记密码？</button>
+            <button class="auth-link" type="button" data-reset-open>找回账号</button>
             <p class="form-error" data-error hidden></p>
             <button class="btn btn-primary btn-block" type="submit">登录</button>
           </form>
@@ -221,9 +220,19 @@
             <p class="form-hint">若没有收到验证码，可能是被归类到垃圾邮件</p>
             <p class="form-error" data-error hidden></p>
             <button class="btn btn-primary btn-block" type="submit">注册并登录</button>
+            <p class="auth-agreement">注册即代表您同意本站 <a href="/docs/terms" data-main-doc>用户协议</a></p>
           </form>
+        </div>
+      </dialog>
 
-          <form class="stack-form" id="resetForm" novalidate hidden>
+      <dialog class="dialog auth-dialog" id="resetDialog" aria-labelledby="resetDialogTitle">
+        <div class="dialog-body">
+          <header class="dialog-head">
+            <h2 id="resetDialogTitle">找回账号</h2>
+            <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+          </header>
+          <p class="dialog-lead">通过注册邮箱验证码重置密码，重置后需要重新登录</p>
+          <form class="stack-form" id="resetForm" novalidate>
             <label class="field">
               <span>注册邮箱</span>
               <input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="请输入注册时使用的邮箱">
@@ -414,7 +423,7 @@
             <h2 id="notificationDialogTitle">消息通知</h2>
             <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
           </header>
-          <p class="dialog-lead">作品审核状态，以及其他人对你帖子和插画的评论</p>
+          <p class="dialog-lead">作品审核状态，以及其他人对你帖子和插画的评论与点赞</p>
           <div class="notification-list" id="notificationMount"></div>
         </div>
       </dialog>

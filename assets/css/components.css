@@ -342,6 +342,19 @@
   color: var(--pink-strong);
 }
 
+.auth-agreement {
+  color: var(--ink-mute);
+  font-size: 10.5px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.auth-agreement a {
+  color: var(--pink-deep);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .code-row {
   display: flex;
   align-items: center;

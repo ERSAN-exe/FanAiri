@@ -17,6 +17,7 @@
   };
   const AIRI_ID = 7;
   const CHAT_BUBBLE_LIMIT = 10;
+  const WORLD_CHAT_POLL_MS = 7000;
   const ANIM_PREFIX = 'm_happy_';
   const NIGHT_START_HOUR = 23;
   const NIGHT_END_HOUR = 7;
@@ -62,6 +63,10 @@
     weather: chooseWeather(),
     counts: { airi: 0, other: 0 },
     sekaiPopHandler: null,
+    chatTimer: null,
+    chatSeen: new Set(),
+    chatBusy: false,
+    chatReady: false,
   };
 
   let pixiPromise = null;
@@ -462,12 +467,15 @@
   }
 
   function randomQuote(pet) {
+    if (isAiriEntry(pet?.entry)) {
+      return QUOTES[Math.floor(Math.random() * QUOTES.length)];
+    }
+    const costume = pet?.character?.costumes?.find((item) => item.spine === pet.costume);
     const list =
-      !isAiriEntry(pet?.entry) &&
-      Array.isArray(pet?.character?.quotes) &&
-      pet.character.quotes.length
+      (Array.isArray(costume?.quotes) && costume.quotes.length && costume.quotes) ||
+      (Array.isArray(pet?.character?.quotes) && pet.character.quotes.length
         ? pet.character.quotes
-        : QUOTES;
+        : QUOTES);
     return list[Math.floor(Math.random() * list.length)];
   }
 
@@ -1965,6 +1973,7 @@
       setSekaiTab(tab).catch(() => {});
     };
     window.addEventListener('popstate', state.sekaiPopHandler);
+    startWorldChatFeed();
     if (state.authUnsub) state.authUnsub();
     state.authUnsub = FA.auth.onChange(() => {
       if (state.mode === 'sekai') {
@@ -2025,6 +2034,12 @@
       window.removeEventListener('popstate', state.sekaiPopHandler);
       state.sekaiPopHandler = null;
     }
+    if (state.chatTimer) {
+      clearInterval(state.chatTimer);
+      state.chatTimer = null;
+    }
+    state.chatReady = false;
+    state.chatSeen = new Set();
     if (state.timer) clearInterval(state.timer);
     state.timer = null;
     if (state.authUnsub) {
@@ -2047,6 +2062,52 @@
       : text;
   }
 
+  function speakChatMessage(pet, body) {
+    if (!pet || pet.exiting) return;
+    speak(pet, chatBubbleText(body));
+    playAnim(pet, 'talk', false);
+  }
+
+  function showWorldChatMessage(message) {
+    if (state.mode !== 'sekai' && state.mode !== 'sekai-my') return;
+    const userId = message?.author?.id;
+    if (!userId || !state.room) return;
+    const pet = state.room.pets.get(userId);
+    if (!pet) return;
+    speakChatMessage(pet, message.body);
+  }
+
+  async function refreshWorldChat({ initial = false } = {}) {
+    if (state.chatBusy || !state.room) return;
+    if (state.mode !== 'sekai' && state.mode !== 'sekai-my') return;
+    state.chatBusy = true;
+    try {
+      const data = await FA.api.get('/api/chat');
+      const messages = Array.isArray(data?.messages) ? data.messages : [];
+      const baseline = initial || !state.chatReady;
+      const fresh = [];
+      messages.forEach((message) => {
+        if (!message?.id || state.chatSeen.has(message.id)) return;
+        state.chatSeen.add(message.id);
+        if (!baseline) fresh.push(message);
+      });
+      state.chatReady = true;
+      fresh.forEach(showWorldChatMessage);
+    } catch {
+      /* 聊天室轮询失败时保持当前房间状态 */
+    } finally {
+      state.chatBusy = false;
+    }
+  }
+
+  function startWorldChatFeed() {
+    if (state.chatTimer) clearInterval(state.chatTimer);
+    state.chatSeen = new Set();
+    state.chatReady = false;
+    refreshWorldChat({ initial: true });
+    state.chatTimer = setInterval(() => refreshWorldChat(), WORLD_CHAT_POLL_MS);
+  }
+
   async function sendRoomChat(form) {
     if (!FA.auth || !FA.auth.requireUser('登录后即可发送聊天室消息')) return;
     const input = form.querySelector('input[name="message"]');
@@ -2061,12 +2122,11 @@
       const data = await FA.api.post('/api/chat', { body });
       const message = data?.message;
       if (input) input.value = '';
-      if (message && state.room) {
+      const alreadySeen = Boolean(message?.id && state.chatSeen.has(message.id));
+      if (message?.id) state.chatSeen.add(message.id);
+      if (message && state.room && !alreadySeen) {
         const pet = state.room.pets.get(message.author?.id || state.me?.user?.id);
-        if (pet) {
-          speak(pet, chatBubbleText(message.body || body));
-          playAnim(pet, 'talk', false);
-        }
+        if (pet) speakChatMessage(pet, message.body || body);
       }
     } catch (error) {
       toast(error.message || '发送失败，请稍后再试', 'error');

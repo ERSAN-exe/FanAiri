@@ -213,7 +213,7 @@
           if (button) button.textContent = FA.auth.isLoggedIn() ? '上传插画' : '去登录';
         } else {
           if (title) title.textContent = '还没有公开作品';
-          if (text) text.textContent = '成为第一个把爱莉画下来的人吧！投稿后需要审核通过才会公开 ';
+          if (text) text.textContent = '成为第一个上传插画的人吧！';
           if (button) button.textContent = '上传插画';
         }
       }
@@ -788,9 +788,12 @@
     const confirmed = await confirmAction({
       title: '发布前须知',
       message:
-        '1. 不要在插画中涉及任何敏感、暴力、血腥、侮辱性的内容 \n' +
-        '2. 本网站为爱莉粉丝向网站，如果插画中包含与其他角色的互动内容，请务必确保无 CP 向 \n' +
-        '3. 转载内容请务必添加出处链接 ',
+        '1. 不得发布违法违规、诈骗、恶意推广、垃圾广告或危险链接 \n' +
+        '2. 不得侵犯他人隐私、著作权或其他合法权益 \n' +
+        '3. 不得未经授权传播受版权保护的内容 \n' +
+        '4. 不得发布与站点主题明显无关且影响他人交流的内容 \n' +
+        '5. 转载内容请务必添加出处链接  \n' +
+        '插图在管理员审核通过前不会公开，请耐心等等！ ',
       okText: '我已知晓，继续发布',
       danger: false,
     });

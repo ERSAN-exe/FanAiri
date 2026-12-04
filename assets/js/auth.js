@@ -160,15 +160,16 @@
     } catch {
       return;
     }
+    const kind = String(item.type || '').replace(/-like$/, '');
     if (target.pathname === window.location.pathname) {
-      if (item.type === 'post' || item.type === 'post-image') {
+      if (kind === 'post' || kind === 'post-image') {
         const id = target.searchParams.get('post');
         if (id && FA.posts?.openPostById) {
           FA.posts.openPostById(id);
           return;
         }
       }
-      if (item.type === 'work') {
+      if (kind === 'work') {
         const id = target.searchParams.get('work');
         if (id && FA.works?.openWorkById) {
           FA.works.openWorkById(id);
@@ -194,10 +195,11 @@
     const works = Array.isArray(data?.works) ? data.works : [];
     const postImages = Array.isArray(data?.postImages) ? data.postImages : [];
     const comments = Array.isArray(data?.comments) ? data.comments : [];
-    if (!works.length && !postImages.length && !comments.length) {
+    const likes = Array.isArray(data?.likes) ? data.likes : [];
+    if (!works.length && !postImages.length && !comments.length && !likes.length) {
       const empty = el('div', 'notification-empty');
       empty.appendChild(el('strong', '', '暂时没有新消息'));
-      empty.appendChild(el('p', '', '作品、帖子图片审核结果和他人评论会显示在这里'));
+      empty.appendChild(el('p', '', '作品、帖子图片审核结果、他人评论和点赞会显示在这里'));
       mount.appendChild(empty);
       return;
     }
@@ -265,6 +267,33 @@
             el('span', 'notification-reason', `拒绝原因：${image.rejectionReason}`),
           );
         }
+        section.appendChild(button);
+      });
+      mount.appendChild(section);
+    }
+
+    if (likes.length) {
+      const section = el('section', 'notification-section');
+      section.appendChild(el('h3', 'notification-section-title', '最新点赞'));
+      likes.forEach((like) => {
+        const button = makeNotificationButton(like, 'notification-like');
+        const head = el('span', 'notification-item-head');
+        const isPost = like.type === 'post-like';
+        head.appendChild(el('span', `notification-type is-${isPost ? 'post' : 'work'}`, '点赞'));
+        if (like.author) {
+          const author = el('span', 'notification-author');
+          author.appendChild(avatar(like.author, 'avatar-xs'));
+          author.appendChild(el('strong', '', like.author.displayName || '匿名'));
+          head.appendChild(author);
+        }
+        button.appendChild(head);
+        button.appendChild(
+          el(
+            'span',
+            'notification-note',
+            `赞了你的${isPost ? '帖子' : '插画'}「${like.targetTitle || '内容'}」`,
+          ),
+        );
         section.appendChild(button);
       });
       mount.appendChild(section);
@@ -428,26 +457,43 @@
   function setTab(tab) {
     const dialog = $('#authDialog');
     if (!dialog) return;
+    const current = tab === 'register' ? 'register' : 'login';
     dialog.querySelectorAll('[data-auth-tab]').forEach((button) => {
-      const active = button.dataset.authTab === tab;
+      const active = button.dataset.authTab === current;
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-selected', String(active));
     });
     const loginForm = $('#loginForm');
     const registerForm = $('#registerForm');
-    const resetForm = $('#resetForm');
-    if (loginForm) loginForm.hidden = tab !== 'login';
-    if (registerForm) registerForm.hidden = tab !== 'register';
-    if (resetForm) resetForm.hidden = tab !== 'reset';
+    if (loginForm) loginForm.hidden = current !== 'login';
+    if (registerForm) registerForm.hidden = current !== 'register';
     dialog.querySelectorAll('[data-error]').forEach((node) => {
       node.hidden = true;
       node.textContent = '';
     });
-    const form = tab === 'register' ? registerForm : tab === 'reset' ? resetForm : loginForm;
+    const form = current === 'register' ? registerForm : loginForm;
+    window.setTimeout(() => form?.querySelector('input')?.focus(), 60);
+  }
+
+  function openResetDialog() {
+    const dialog = $('#resetDialog');
+    if (!dialog) return;
+    const form = $('#resetForm');
+    form?.reset();
+    form?.querySelectorAll('[data-error]').forEach((node) => {
+      node.hidden = true;
+      node.textContent = '';
+    });
+    closeDialog($('#authDialog'));
+    openDialog(dialog);
     window.setTimeout(() => form?.querySelector('input')?.focus(), 60);
   }
 
   function openAuth(tab = 'login') {
+    if (tab === 'reset') {
+      openResetDialog();
+      return;
+    }
     const dialog = $('#authDialog');
     if (!dialog) return;
     setTab(tab);
@@ -565,6 +611,7 @@
     dialog?.querySelectorAll('[data-auth-tab]').forEach((button) => {
       button.addEventListener('click', () => setTab(button.dataset.authTab));
     });
+    dialog?.querySelector('[data-reset-open]')?.addEventListener('click', openResetDialog);
 
     const loginForm = $('#loginForm');
     loginForm?.addEventListener('submit', (event) => {
@@ -573,10 +620,10 @@
       const username = String(data.get('username') || '').trim();
       const password = String(data.get('password') || '');
       if (!username || !password) {
-        showError(loginForm, '请填写用户名和密码');
+        showError(loginForm, '请填写用户名 / 邮箱和密码');
         return;
       }
-      submitAuth(loginForm, '/api/auth/login', { username, password }, `欢迎回来，${username}！`, '登录中…');
+      submitAuth(loginForm, '/api/auth/login', { username, password }, '登录成功，欢迎回来！', '登录中…');
     });
 
     const registerForm = $('#registerForm');
@@ -618,7 +665,7 @@
         registerForm,
         '/api/auth/register',
         { username, displayName, email, code, password, confirmPassword },
-        '注册成功，欢迎加入爱莉的粉丝站！',
+        '注册成功，欢迎加入FanAiri！',
         '注册中…',
       );
     });
@@ -660,7 +707,8 @@
         state.ready = true;
         render();
         notify();
-        setTab('login');
+        closeDialog($('#resetDialog'));
+        openAuth('login');
         toast('密码已重置，请使用新密码登录', 'success');
       } catch (error) {
         showError(resetForm, error.message || '密码重置失败，请稍后再试');
@@ -670,6 +718,9 @@
     });
 
     dialog?.querySelectorAll('[data-email-code]').forEach((button) => {
+      button.addEventListener('click', () => requestEmailCode(button));
+    });
+    $('#resetDialog')?.querySelectorAll('[data-email-code]').forEach((button) => {
       button.addEventListener('click', () => requestEmailCode(button));
     });
 

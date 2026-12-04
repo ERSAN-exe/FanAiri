@@ -4,18 +4,6 @@
     "name": "星乃一歌",
     "unit": "Leo/need",
     "personality": "cool",
-    "like": [
-      {
-        "name": "炒面面包",
-        "emoji": "🍞"
-      }
-    ],
-    "dislike": [
-      {
-        "name": "豌豆",
-        "emoji": "🫛"
-      }
-    ],
     "costumes": [
       {
         "spine": "sd_01ichika_normal",
@@ -28,35 +16,21 @@
     ],
     "quotes": [
       "大家的歌声，一定能传达到！",
-      "今天也一起练习吧。",
-      "咲希，今天也很有精神呢。",
-      "穗波，谢谢你一直照顾大家。",
-      "志步，刚才的演奏很棒。",
-      "最近又发现了好听的歌。",
-      "和大家一起演奏，真的很开心。",
-      "练习结束后，去买炒面面包吧。"
+      "今天也一起练习吧",
+      "咲希，今天也很有精神呢",
+      "穗波，谢谢你一直照顾大家",
+      "志步，刚才的演奏很棒",
+      "最近又发现了好听的歌",
+      "和大家一起演奏，真的很开心",
+      "练习结束后，去买炒面面包吧"
     ],
-    "english": "ichika",
-    "foodEmoji": "🍞",
-    "foodName": "炒面面包"
+    "english": "ichika"
   },
   {
     "id": 2,
     "name": "天马咲希",
     "unit": "Leo/need",
     "personality": "happy",
-    "like": [
-      {
-        "name": "零食糖果",
-        "emoji": "🍬"
-      }
-    ],
-    "dislike": [
-      {
-        "name": "稀饭",
-        "emoji": "🥣"
-      }
-    ],
     "costumes": [
       {
         "spine": "sd_02saki_normal",
@@ -75,29 +49,15 @@
       "志步，一起来练习吧！",
       "司哥又在练习登场台词吗？",
       "想把错过的时光补回来！",
-      "稀饭……还是不太习惯呢。"
+      "稀饭……还是不太习惯呢"
     ],
-    "english": "saki",
-    "foodEmoji": "🍬",
-    "foodName": "零食糖果"
+    "english": "saki"
   },
   {
     "id": 3,
     "name": "望月穗波",
     "unit": "Leo/need",
     "personality": "pure",
-    "like": [
-      {
-        "name": "苹果派",
-        "emoji": "🥧"
-      }
-    ],
-    "dislike": [
-      {
-        "name": "芝士",
-        "emoji": "🧀"
-      }
-    ],
     "costumes": [
       {
         "spine": "sd_03honami_normal",
@@ -109,40 +69,22 @@
       }
     ],
     "quotes": [
-      "大家能聚在一起真好呢。",
-      "一歌酱，别太勉强自己哦。",
-      "咲希酱今天也很有活力呢。",
+      "大家能聚在一起真好呢",
+      "一歌酱，别太勉强自己哦",
+      "咲希酱今天也很有活力呢",
       "志步酱，要一起喝茶吗？",
-      "偶尔也让我来依靠大家吧。",
-      "今天也要带小狗去散步。",
-      "和大家一起演奏很幸福。",
+      "偶尔也让我来依靠大家吧",
+      "今天也要带小狗去散步",
+      "和大家一起演奏很幸福",
       "苹果派刚烤好，要尝尝吗？"
     ],
-    "english": "honami",
-    "foodEmoji": "🥧",
-    "foodName": "苹果派"
+    "english": "honami"
   },
   {
     "id": 4,
     "name": "日野森志步",
     "unit": "Leo/need",
     "personality": "cool",
-    "like": [
-      {
-        "name": "拉面",
-        "emoji": "🍜"
-      },
-      {
-        "name": "汉堡",
-        "emoji": "🍔"
-      }
-    ],
-    "dislike": [
-      {
-        "name": "豆腐",
-        "emoji": "🍲"
-      }
-    ],
     "costumes": [
       {
         "spine": "sd_04shiho_normal",
@@ -154,36 +96,22 @@
       }
     ],
     "quotes": [
-      "……只是觉得合练更有效率。",
-      "一歌，刚才的吉他不错。",
-      "咲希，累了就先休息。",
-      "穗波，谢谢你的茶。",
-      "姐姐又迷路了吧……真是的。",
-      "贝斯要稳住整个乐队的节奏。",
-      "我只是还不太习惯热闹。",
-      "……今天的合奏还不错。"
+      "……只是觉得合练更有效率",
+      "一歌，刚才的吉他不错",
+      "咲希，累了就先休息",
+      "穗波，谢谢你的茶",
+      "姐姐又迷路了吧……真是的",
+      "贝斯要稳住整个乐队的节奏",
+      "我只是还不太习惯热闹",
+      "……今天的合奏还不错"
     ],
-    "english": "shiho",
-    "foodEmoji": "🍜",
-    "foodName": "拉面"
+    "english": "shiho"
   },
   {
     "id": 5,
     "name": "花里实乃里",
     "unit": "MORE MORE JUMP!",
     "personality": "pure",
-    "like": [
-      {
-        "name": "三文鱼",
-        "emoji": "🍣"
-      }
-    ],
-    "dislike": [
-      {
-        "name": "西兰花",
-        "emoji": "🥦"
-      }
-    ],
     "costumes": [
       {
         "spine": "sd_05minori_normal",
@@ -208,27 +136,13 @@
       "我也想成为大家的力量！",
       "遥酱，我会一直支持你的！"
     ],
-    "english": "minori",
-    "foodEmoji": "🍣",
-    "foodName": "三文鱼"
+    "english": "minori"
   },
   {
     "id": 6,
     "name": "桐谷遥",
     "unit": "MORE MORE JUMP!",
     "personality": "cool",
-    "like": [
-      {
-        "name": "甜食",
-        "emoji": "🍰"
-      }
-    ],
-    "dislike": [
-      {
-        "name": "芥末",
-        "emoji": "🌿"
-      }
-    ],
     "costumes": [
       {
         "spine": "sd_06haruka_normal",
@@ -244,36 +158,22 @@
       }
     ],
     "quotes": [
-      "每一次舞台，我都会认真对待。",
-      "实乃里，继续相信自己吧。",
-      "爱莉，谢谢你一直直率地提醒我。",
-      "雫，今天的练习也很顺利呢。",
-      "过去的经历，会成为我的力量。",
-      "企鹅新品……有机会想去看看。",
-      "要把心意好好传达给观众。",
-      "明天也和大家一起努力吧。"
+      "每一次舞台，我都会认真对待",
+      "实乃里，继续相信自己吧",
+      "爱莉，谢谢你一直直率地提醒我",
+      "雫，今天的练习也很顺利呢",
+      "过去的经历，会成为我的力量",
+      "企鹅新品……有机会想去看看",
+      "要把心意好好传达给观众",
+      "明天也和大家一起努力吧"
     ],
-    "english": "haruka",
-    "foodEmoji": "🍰",
-    "foodName": "甜食"
+    "english": "haruka"
   },
   {
     "id": 7,
     "name": "桃井爱莉",
     "unit": "MORE MORE JUMP!",
     "personality": "happy",
-    "like": [
-      {
-        "name": "日式点心",
-        "emoji": "🍡"
-      }
-    ],
-    "dislike": [
-      {
-        "name": "肝脏",
-        "emoji": "🥩"
-      }
-    ],
     "costumes": [
       {
         "spine": "sd_07airi_normal",
@@ -288,34 +188,14 @@
         "costume": "组合服装"
       }
     ],
-    "quotes": [
-
-    ],
-    "english": "airi",
-    "foodEmoji": "🍡",
-    "foodName": "日式点心"
+    "quotes": [],
+    "english": "airi"
   },
   {
     "id": 8,
     "name": "日野森雫",
     "unit": "MORE MORE JUMP!",
     "personality": "pure",
-    "like": [
-      {
-        "name": "乌冬面",
-        "emoji": "🍜"
-      },
-      {
-        "name": "豆皮",
-        "emoji": "🍘"
-      }
-    ],
-    "dislike": [
-      {
-        "name": "辣味食物",
-        "emoji": "🌶️"
-      }
-    ],
     "costumes": [
       {
         "spine": "sd_08shizuku_normal",
@@ -331,40 +211,22 @@
       }
     ],
     "quotes": [
-      "和大家一起练习真温暖呢。",
-      "志步今天也很认真呢。",
-      "爱莉酱，我会再练习一次的。",
-      "实乃里酱总能带给我活力。",
-      "遥酱的舞台真的很耀眼。",
+      "和大家一起练习真温暖呢",
+      "志步今天也很认真呢",
+      "爱莉酱，我会再练习一次的",
+      "实乃里酱总能带给我活力",
+      "遥酱的舞台真的很耀眼",
       "咦……我是不是又走错路了？",
-      "乌冬面要慢慢吃才好呢。",
-      "大家都有自己的闪光点呢。"
+      "乌冬面要慢慢吃才好呢",
+      "大家都有自己的闪光点呢"
     ],
-    "english": "shizuku",
-    "foodEmoji": "🍜",
-    "foodName": "乌冬面"
+    "english": "shizuku"
   },
   {
     "id": 9,
     "name": "小豆泽心羽",
     "unit": "Vivid BAD SQUAD",
     "personality": "happy",
-    "like": [
-      {
-        "name": "寿桃包",
-        "emoji": "🥟"
-      },
-      {
-        "name": "煎堆",
-        "emoji": "🍩"
-      }
-    ],
-    "dislike": [
-      {
-        "name": "醋拌凉菜",
-        "emoji": "🥗"
-      }
-    ],
     "costumes": [
       {
         "spine": "sd_09kohane_normal",
@@ -379,33 +241,19 @@
       "现在的我，想勇敢地唱出来！",
       "杏前辈，刚才真的好帅！",
       "彰人君，我会再练习一次！",
-      "冬弥君，谢谢你陪我练习。",
-      "和大家一起，我就能继续努力。",
+      "冬弥君，谢谢你陪我练习",
+      "和大家一起，我就能继续努力",
       "我们一定会超越RAD WEEKEND！",
       "这次我不会再退缩了！",
       "唱歌时，心情真的传达出去了！"
     ],
-    "english": "kohane",
-    "foodEmoji": "🥟",
-    "foodName": "寿桃包"
+    "english": "kohane"
   },
   {
     "id": 10,
     "name": "白石杏",
     "unit": "Vivid BAD SQUAD",
     "personality": "cool",
-    "like": [
-      {
-        "name": "朗姆葡萄干冰淇淋",
-        "emoji": "🍨"
-      }
-    ],
-    "dislike": [
-      {
-        "name": "番茄",
-        "emoji": "🍅"
-      }
-    ],
     "costumes": [
       {
         "spine": "sd_10an_normal",
@@ -426,31 +274,13 @@
       "练习后吃冰淇淋最合适了！",
       "心羽，我们一起面对吧！"
     ],
-    "english": "an",
-    "foodEmoji": "🍨",
-    "foodName": "朗姆葡萄干冰淇淋"
+    "english": "an"
   },
   {
     "id": 11,
     "name": "东云彰人",
     "unit": "Vivid BAD SQUAD",
     "personality": "cool",
-    "like": [
-      {
-        "name": "松饼",
-        "emoji": "🥞"
-      },
-      {
-        "name": "芝士蛋糕",
-        "emoji": "🍰"
-      }
-    ],
-    "dislike": [
-      {
-        "name": "胡萝卜",
-        "emoji": "🥕"
-      }
-    ],
     "costumes": [
       {
         "spine": "sd_11akito_normal",
@@ -462,40 +292,22 @@
       }
     ],
     "quotes": [
-      "想追上那个高度，就继续练。",
-      "杏，别擅自安排我的训练啊。",
-      "心羽，你已经进步很多了。",
-      "冬弥，刚才配合得不错。",
+      "想追上那个高度，就继续练",
+      "杏，别擅自安排我的训练啊",
+      "心羽，你已经进步很多了",
+      "冬弥，刚才配合得不错",
       "RAD WEEKEND，我一定会超越！",
-      "别拿我和姐姐比较啦。",
+      "别拿我和姐姐比较啦",
       "胡萝卜？能换成别的吗？",
-      "结果就在舞台上见分晓。"
+      "结果就在舞台上见分晓"
     ],
-    "english": "akito",
-    "foodEmoji": "🥞",
-    "foodName": "松饼"
+    "english": "akito"
   },
   {
     "id": 12,
     "name": "青柳冬弥",
     "unit": "Vivid BAD SQUAD",
     "personality": "cool",
-    "like": [
-      {
-        "name": "咖啡",
-        "emoji": "☕"
-      },
-      {
-        "name": "曲奇",
-        "emoji": "🍪"
-      }
-    ],
-    "dislike": [
-      {
-        "name": "鱿鱼",
-        "emoji": "🦑"
-      }
-    ],
     "costumes": [
       {
         "spine": "sd_12touya_normal",
@@ -507,40 +319,22 @@
       }
     ],
     "quotes": [
-      "彰人，刚才的合唱很顺畅。",
-      "心羽，按照自己的节奏来就好。",
-      "杏的热情总能带动大家。",
-      "我想自己选择喜欢的音乐。",
-      "我会认真面对自己的愿望。",
-      "司前辈的表演总让人佩服。",
-      "小时候在天马家很开心。",
-      "咖啡和曲奇很适合休息。"
+      "彰人，刚才的合唱很顺畅",
+      "心羽，按照自己的节奏来就好",
+      "杏的热情总能带动大家",
+      "我想自己选择喜欢的音乐",
+      "我会认真面对自己的愿望",
+      "司前辈的表演总让人佩服",
+      "小时候在天马家很开心",
+      "咖啡和曲奇很适合休息"
     ],
-    "english": "touya",
-    "foodEmoji": "☕",
-    "foodName": "咖啡"
+    "english": "touya"
   },
   {
     "id": 13,
     "name": "天马司",
     "unit": "Wonderlands×Showtime",
     "personality": "happy",
-    "like": [
-      {
-        "name": "意式水煮鱼",
-        "emoji": "🐟"
-      },
-      {
-        "name": "生姜烧肉",
-        "emoji": "🍖"
-      }
-    ],
-    "dislike": [
-      {
-        "name": "青椒",
-        "emoji": "🫑"
-      }
-    ],
     "costumes": [
       {
         "spine": "sd_13tsukasa_normal",
@@ -561,23 +355,13 @@
       "下一场演出要更加完美！",
       "青椒……我会努力克服的！"
     ],
-    "english": "tsukasa",
-    "foodEmoji": "🐟",
-    "foodName": "意式水煮鱼"
+    "english": "tsukasa"
   },
   {
     "id": 14,
     "name": "凤笑梦",
     "unit": "Wonderlands×Showtime",
     "personality": "happy",
-    "like": [
-      {
-        "name": "鲷鱼烧",
-        "emoji": "🐠",
-        "note": "（没有讨厌的食物！）"
-      }
-    ],
-    "dislike": [],
     "costumes": [
       {
         "spine": "sd_14emu_normal",
@@ -598,27 +382,13 @@
       "今天也要创造快乐回忆！",
       "鲷鱼烧最棒了的说☆"
     ],
-    "english": "emu",
-    "foodEmoji": "🐠",
-    "foodName": "鲷鱼烧"
+    "english": "emu"
   },
   {
     "id": 15,
     "name": "草薙宁宁",
     "unit": "Wonderlands×Showtime",
     "personality": "cool",
-    "like": [
-      {
-        "name": "葡萄柚",
-        "emoji": "🍊"
-      }
-    ],
-    "dislike": [
-      {
-        "name": "薄荷味食物",
-        "emoji": "🌿"
-      }
-    ],
     "costumes": [
       {
         "spine": "sd_15nene_normal",
@@ -630,36 +400,22 @@
       }
     ],
     "quotes": [
-      "……今天排练还算顺利。",
+      "……今天排练还算顺利",
       "司，你能不能小声一点？",
-      "笑梦，你精力也太充沛了。",
+      "笑梦，你精力也太充沛了",
       "类又在准备奇怪的装置？",
-      "我才没有不喜欢舞台剧。",
-      "我想靠自己的歌声登台。",
-      "宁宁机器人……还是算了。",
-      "葡萄柚汁，排练后正合适。"
+      "我才没有不喜欢舞台剧",
+      "我想靠自己的歌声登台",
+      "宁宁机器人……还是算了",
+      "葡萄柚汁，排练后正合适"
     ],
-    "english": "nene",
-    "foodEmoji": "🍊",
-    "foodName": "葡萄柚"
+    "english": "nene"
   },
   {
     "id": 16,
     "name": "神代类",
     "unit": "Wonderlands×Showtime",
     "personality": "cool",
-    "like": [
-      {
-        "name": "弹珠汽水糖",
-        "emoji": "🍬"
-      }
-    ],
-    "dislike": [
-      {
-        "name": "所有蔬菜",
-        "emoji": "🥬"
-      }
-    ],
     "costumes": [
       {
         "spine": "sd_16rui_normal",
@@ -671,41 +427,22 @@
       }
     ],
     "quotes": [
-      "呵呵，惊喜正是舞台的魅力。",
-      "司君，你的热情很有感染力。",
-      "笑梦君总能带来新点子。",
-      "宁宁，期待你的精彩歌声。",
-      "机关设计也需要周密准备。",
-      "舞台能让大家自由展现自我。",
-      "新的演出构想已经浮现了。",
-      "呵呵，真期待下一场演出。"
+      "呵呵，惊喜正是舞台的魅力",
+      "司君，你的热情很有感染力",
+      "笑梦君总能带来新点子",
+      "宁宁，期待你的精彩歌声",
+      "机关设计也需要周密准备",
+      "舞台能让大家自由展现自我",
+      "新的演出构想已经浮现了",
+      "呵呵，真期待下一场演出"
     ],
-    "english": "rui",
-    "foodEmoji": "🍬",
-    "foodName": "弹珠汽水糖"
+    "english": "rui"
   },
   {
     "id": 17,
     "name": "宵崎奏",
     "unit": "25点，NightCord见",
     "personality": "pure",
-    "like": [
-      {
-        "name": "杯面",
-        "emoji": "🍜"
-      },
-      {
-        "name": "罐头",
-        "emoji": "🥫"
-      }
-    ],
-    "dislike": [
-      {
-        "name": "气味独特的食物",
-        "emoji": "🧄",
-        "note": "（香菜、纳豆之类）"
-      }
-    ],
     "costumes": [
       {
         "spine": "sd_17kanade_normal",
@@ -713,36 +450,22 @@
       }
     ],
     "quotes": [
-      "我想创作能拯救某人的音乐。",
-      "真冬，累了就休息一会儿吧。",
-      "绘名的画为歌曲添上了色彩。",
-      "瑞希的视频让作品更易传达。",
-      "穗波提醒我要好好休息。",
+      "我想创作能拯救某人的音乐",
+      "真冬，累了就休息一会儿吧",
+      "绘名的画为歌曲添上了色彩",
+      "瑞希的视频让作品更易传达",
+      "穗波提醒我要好好休息",
       "先把这段旋律记录下来……",
-      "我们的歌，一定会传达到。",
-      "杯面准备起来很方便。"
+      "我们的歌，一定会传达到",
+      "杯面准备起来很方便"
     ],
-    "english": "kanade",
-    "foodEmoji": "🍜",
-    "foodName": "杯面"
+    "english": "kanade"
   },
   {
     "id": 18,
     "name": "朝比奈真冬",
     "unit": "25点，NightCord见",
     "personality": "pure",
-    "like": [
-      {
-        "name": "妈妈做的菜",
-        "emoji": "🍳"
-      },
-      {
-        "name": "鱿鱼",
-        "emoji": "🦑",
-        "note": "（讨厌的食物未知）"
-      }
-    ],
-    "dislike": [],
     "costumes": [
       {
         "spine": "sd_18mafuyu_normal",
@@ -754,40 +477,22 @@
       }
     ],
     "quotes": [
-      "我还在寻找真正的心情。",
-      "奏的音乐，总让我感到温柔。",
-      "绘名酱，谢谢你为我作画。",
-      "瑞希酱，总能发现有趣的事。",
-      "我也想知道自己真正的想法。",
-      "不必勉强自己马上回答。",
-      "今天……想和大家多待一会儿。",
-      "穗波同学，谢谢你的关心。"
+      "我还在寻找真正的心情",
+      "奏的音乐，总让我感到温柔",
+      "绘名酱，谢谢你为我作画",
+      "瑞希酱，总能发现有趣的事",
+      "我也想知道自己真正的想法",
+      "不必勉强自己马上回答",
+      "今天……想和大家多待一会儿",
+      "穗波同学，谢谢你的关心"
     ],
-    "english": "mafuyu",
-    "foodEmoji": "🍳",
-    "foodName": "妈妈做的菜"
+    "english": "mafuyu"
   },
   {
     "id": 19,
     "name": "东云绘名",
     "unit": "25点，NightCord见",
     "personality": "cool",
-    "like": [
-      {
-        "name": "薄煎饼",
-        "emoji": "🥞"
-      },
-      {
-        "name": "芝士蛋糕",
-        "emoji": "🍰"
-      }
-    ],
-    "dislike": [
-      {
-        "name": "胡萝卜",
-        "emoji": "🥕"
-      }
-    ],
     "costumes": [
       {
         "spine": "sd_19ena_normal",
@@ -801,38 +506,20 @@
     "quotes": [
       "想画出好作品，就得继续练习！",
       "瑞希！又推荐什么奇怪的东西？",
-      "奏的曲子很棒，我也要加油。",
-      "真冬的表情总有新的发现。",
+      "奏的曲子很棒，我也要加油",
+      "真冬的表情总有新的发现",
       "赞数涨了！果然我是天才！",
-      "彰人那家伙也挺努力的嘛。",
+      "彰人那家伙也挺努力的嘛",
       "光靠灵感可画不出好作品！",
       "我会把批评变成进步的动力！"
     ],
-    "english": "ena",
-    "foodEmoji": "🥞",
-    "foodName": "薄煎饼"
+    "english": "ena"
   },
   {
     "id": 20,
     "name": "晓山瑞希",
     "unit": "25点，NightCord见",
     "personality": "cool",
-    "like": [
-      {
-        "name": "咖喱饭",
-        "emoji": "🍛"
-      },
-      {
-        "name": "炸薯条",
-        "emoji": "🍟"
-      }
-    ],
-    "dislike": [
-      {
-        "name": "菌类",
-        "emoji": "🍄"
-      }
-    ],
     "costumes": [
       {
         "spine": "sd_20mizuki_normal",
@@ -846,328 +533,427 @@
     "quotes": [
       "呀嚯！今天也要开心一点♪",
       "绘名的插画真的很棒哦！",
-      "奏亲的音乐总是很温柔呢。",
-      "真冬亲，不用勉强自己哦。",
+      "奏亲的音乐总是很温柔呢",
+      "真冬亲，不用勉强自己哦",
       "作品当然要可爱又有趣♪",
       "类亲，下次交换点子吧？",
-      "按照自己的步调就好啦。",
+      "按照自己的步调就好啦",
       "今天也要做出心动的作品！"
     ],
-    "english": "mizuki",
-    "foodEmoji": "🍛",
-    "foodName": "咖喱饭"
+    "english": "mizuki"
   },
   {
     "id": 21,
     "name": "初音未来",
     "unit": "Virtual Singer",
     "personality": "normal",
-    "like": [
-      {
-        "name": "大葱",
-        "emoji": "🌿"
-      }
-    ],
-    "dislike": [],
     "costumes": [
       {
         "spine": "sd_21miku_normal",
-        "costume": "初始服装"
+        "costume": "初始服装",
+        "quotes": [
+          "今天也用歌声陪伴大家吧♪",
+          "一歌，来一起听音乐吧！",
+          "每个世界都有不同的音乐",
+          "下一首歌会是什么心情呢？"
+        ]
       },
       {
         "spine": "sd_21miku_band",
-        "costume": "教室的「SEKAI」服装"
+        "costume": "教室的「SEKAI」服装",
+        "quotes": [
+          "教室里的歌声，让人想起放学后的练习",
+          "一歌，吉他的音色今天也很温柔",
+          "和 Leo/need 一起唱歌，节奏刚刚好",
+          "要不要一起练习新曲？"
+        ]
       },
       {
         "spine": "sd_21miku_street",
-        "costume": "街头的「SEKAI」服装"
+        "costume": "街头的「SEKAI」服装",
+        "quotes": [
+          "街头的节拍，果然让人心跳加速！",
+          "杏的歌声很有力量，我也不能输",
+          "彰人和冬弥的配合越来越好了",
+          "在街头唱歌，连风都像在打拍子"
+        ]
       },
       {
         "spine": "sd_21miku_wonder",
-        "costume": "奇幻乐园的「SEKAI」服装"
+        "costume": "奇幻乐园的「SEKAI」服装",
+        "quotes": [
+          "奇幻乐园的舞台，总是充满惊喜！",
+          "司，今天的演出也很精彩哦",
+          "笑梦的笑容，比道具还要闪亮",
+          "类的机关，下次会变出什么呢？"
+        ]
       },
       {
         "spine": "sd_21miku_idol",
-        "costume": "舞台的「SEKAI」服装"
+        "costume": "舞台的「SEKAI」服装",
+        "quotes": [
+          "舞台灯光亮起时，就要把笑容送给大家！",
+          "爱莉，偶像的笑容果然最棒了！",
+          "遥，今天的舞步也很完美",
+          "和 MORE MORE JUMP! 一起，闪闪发光吧！"
+        ]
       },
       {
         "spine": "sd_21miku_night",
-        "costume": "空无一人的「SEKAI」服装"
+        "costume": "空无一人的「SEKAI」服装",
+        "quotes": [
+          "空无一人的世界，也有安静的旋律",
+          "奏，这段旋律听起来很温柔",
+          "真冬，偶尔也停下来听听歌吧",
+          "绘名和瑞希，今天也辛苦了"
+        ]
       }
     ],
-    "quotes": [
-      "今天也用歌声陪伴大家吧♪",
-      "一歌，来一起听音乐吧！",
-      "心羽，慢慢唱就好哦。",
-      "咲希，看到你笑我也开心。",
-      "舞台上也要尽情享受哦！",
-      "奏，你的旋律很温柔呢。",
-      "每个世界都有不同的音乐。",
-      "下一首歌会是什么心情呢？"
-    ],
-    "english": "miku",
-    "foodEmoji": "🌿",
-    "foodName": "大葱"
+    "english": "miku"
   },
   {
     "id": 22,
     "name": "镜音铃",
     "unit": "Virtual Singer",
     "personality": "happy",
-    "like": [
-      {
-        "name": "橘子",
-        "emoji": "🍊"
-      }
-    ],
-    "dislike": [],
     "costumes": [
       {
         "spine": "sd_22rin_normal",
-        "costume": "初始服装"
+        "costume": "初始服装",
+        "quotes": [
+          "今天也要元气满满地唱歌！",
+          "连！这次我一定先完成！",
+          "哼哼，别小看我的实力！",
+          "一起唱歌跳舞最开心了！"
+        ]
       },
       {
         "spine": "sd_22rin_band",
-        "costume": "教室的「SEKAI」服装"
+        "costume": "教室的「SEKAI」服装",
+        "quotes": [
+          "在教室里唱歌，声音会变得特别清晰",
+          "一歌，我们来比赛谁先记住歌词！",
+          "穗波的鼓点，让我忍不住想跳起来",
+          "志步，刚才的和声再来一次吧！"
+        ]
       },
       {
         "spine": "sd_22rin_street",
-        "costume": "街头的「SEKAI」服装"
+        "costume": "街头的「SEKAI」服装",
+        "quotes": [
+          "街头的节奏好快，我可不会落后！",
+          "杏，今天的即兴演唱很帅气嘛！",
+          "彰人，别只顾着耍酷，也看看我的表现！",
+          "冬弥，你的低音很适合街头呢"
+        ]
       },
       {
         "spine": "sd_22rin_wonder",
-        "costume": "奇幻乐园的「SEKAI」服装"
+        "costume": "奇幻乐园的「SEKAI」服装",
+        "quotes": [
+          "奇幻乐园里连唱歌都像在冒险！",
+          "司，我们来比比谁的声音更响亮！",
+          "笑梦，刚才的转圈我学会啦！",
+          "类的机关可以加一个麦克风吗？"
+        ]
       },
       {
         "spine": "sd_22rin_idol",
-        "costume": "舞台的「SEKAI」服装"
+        "costume": "舞台的「SEKAI」服装",
+        "quotes": [
+          "偶像舞台的灯光，比我想象中还耀眼！",
+          "爱莉，今天的笑容也很偶像哦！",
+          "遥，舞蹈动作再教教我吧！",
+          "和 MORE MORE JUMP! 一起唱最棒的歌！"
+        ]
       },
       {
         "spine": "sd_22rin_night",
-        "costume": "空无一人的「SEKAI」服装"
+        "costume": "空无一人的「SEKAI」服装",
+        "quotes": [
+          "安静一点也没关系，我会轻轻唱的",
+          "奏，你的曲子让我想起冬夜",
+          "真冬，偶尔笑一下也很好嘛",
+          "瑞希，今天也一起做点开心的事吧"
+        ]
       }
     ],
-    "quotes": [
-      "今天也要元气满满地唱歌！",
-      "连！这次我一定先完成！",
-      "哼哼，别小看我的实力！",
-      "一起唱歌跳舞最开心了！",
-      "MEIKO，教教我舞台诀窍吧！",
-      "不同世界的伙伴真有趣！",
-      "连，刚才配合得不错嘛！",
-      "把最有精神的歌声送给大家！"
-    ],
-    "english": "rin",
-    "foodEmoji": "🍊",
-    "foodName": "橘子"
+    "english": "rin"
   },
   {
     "id": 23,
     "name": "镜音连",
     "unit": "Virtual Singer",
     "personality": "happy",
-    "like": [
-      {
-        "name": "香蕉",
-        "emoji": "🍌"
-      }
-    ],
-    "dislike": [],
     "costumes": [
       {
         "spine": "sd_23len_normal",
-        "costume": "初始服装"
+        "costume": "初始服装",
+        "quotes": [
+          "今天的练习也要认真完成！",
+          "铃，香蕉皮别乱丢啦！",
+          "我也想成为可靠的歌手",
+          "下一次演出要做得更好！"
+        ]
       },
       {
         "spine": "sd_23len_band",
-        "costume": "教室的「SEKAI」服装"
+        "costume": "教室的「SEKAI」服装",
+        "quotes": [
+          "教室的音响，听起来还不错",
+          "一歌，这段吉他间奏交给我吧",
+          "穗波，练习结束后一起吃面包？",
+          "志步，我的节拍这次跟上了吧！"
+        ]
       },
       {
         "spine": "sd_23len_street",
-        "costume": "街头的「SEKAI」服装"
+        "costume": "街头的「SEKAI」服装",
+        "quotes": [
+          "街头的低音，果然很适合我",
+          "彰人，今天的说唱很有气势",
+          "杏，别把节拍拉得太快啦！",
+          "冬弥，刚才的配合很完美"
+        ]
       },
       {
         "spine": "sd_23len_wonder",
-        "costume": "奇幻乐园的「SEKAI」服装"
+        "costume": "奇幻乐园的「SEKAI」服装",
+        "quotes": [
+          "奇幻乐园的舞台，连台词都这么夸张！",
+          "司，这个角色我也可以演吗？",
+          "笑梦，刚才的杂技太厉害了",
+          "类，机关的声音会不会盖过歌声？"
+        ]
       },
       {
         "spine": "sd_23len_idol",
-        "costume": "舞台的「SEKAI」服装"
+        "costume": "舞台的「SEKAI」服装",
+        "quotes": [
+          "舞台上的每一步，都要认真对待",
+          "爱莉，偶像的台风真值得学习",
+          "遥，刚才的转身很漂亮",
+          "我会努力跟上大家的舞步！"
+        ]
       },
       {
         "spine": "sd_23len_night",
-        "costume": "空无一人的「SEKAI」服装"
+        "costume": "空无一人的「SEKAI」服装",
+        "quotes": [
+          "夜晚很适合慢慢练习",
+          "奏，这段旋律让我平静下来",
+          "真冬，今天也辛苦了",
+          "绘名，画完记得休息哦"
+        ]
       }
     ],
-    "quotes": [
-      "今天的练习也要认真完成！",
-      "铃，香蕉皮别乱丢啦！",
-      "我也想成为可靠的歌手。",
-      "MEIKO，谢谢你的指导！",
-      "和铃一起唱歌总是很开心。",
-      "真想体验更多不同的舞台。",
-      "我会用实力证明自己的！",
-      "下一次演出要做得更好！"
-    ],
-    "english": "len",
-    "foodEmoji": "🍌",
-    "foodName": "香蕉"
+    "english": "len"
   },
   {
     "id": 24,
     "name": "巡音流歌",
     "unit": "Virtual Singer",
     "personality": "cool",
-    "like": [
-      {
-        "name": "鲜鱼",
-        "emoji": "🐟"
-      }
-    ],
-    "dislike": [],
     "costumes": [
       {
         "spine": "sd_24luka_normal",
-        "costume": "初始服装"
+        "costume": "初始服装",
+        "quotes": [
+          "慢慢寻找适合自己的声音吧",
+          "先感受旋律本身就好",
+          "每一种歌声都有打动人的力量",
+          "期待下一次再一起唱歌"
+        ]
       },
       {
         "spine": "sd_24luka_band",
-        "costume": "教室的「SEKAI」服装"
+        "costume": "教室的「SEKAI」服装",
+        "quotes": [
+          "教室里的声音很干净，适合练习和声",
+          "一歌，你的歌声越来越有力量了",
+          "穗波，节奏可以再放松一点",
+          "和 Leo/need 一起，能听见成长的声音"
+        ]
       },
       {
         "spine": "sd_24luka_street",
-        "costume": "街头的「SEKAI」服装"
+        "costume": "街头的「SEKAI」服装",
+        "quotes": [
+          "街头的音乐很自由，我也很喜欢",
+          "杏，今天的歌声很有温度",
+          "彰人，低音部分交给你很安心",
+          "冬弥，你的节奏感很细腻"
+        ]
       },
       {
         "spine": "sd_24luka_wonder",
-        "costume": "奇幻乐园的「SEKAI」服装"
+        "costume": "奇幻乐园的「SEKAI」服装",
+        "quotes": [
+          "奇幻乐园的音乐，总是带着童话色彩",
+          "司，你的声音很适合舞台",
+          "笑梦，刚才的表演很可爱",
+          "类，这次的机关和音乐配合得真好"
+        ]
       },
       {
         "spine": "sd_24luka_idol",
-        "costume": "舞台的「SEKAI」服装"
+        "costume": "舞台的「SEKAI」服装",
+        "quotes": [
+          "偶像的歌声，要温柔又有力量",
+          "爱莉，今天也把笑容送给大家吧",
+          "遥，你的舞步很优雅",
+          "和 MORE MORE JUMP! 一起，唱出闪耀的旋律"
+        ]
       },
       {
         "spine": "sd_24luka_night",
-        "costume": "空无一人的「SEKAI」服装"
+        "costume": "空无一人的「SEKAI」服装",
+        "quotes": [
+          "安静的世界，也有属于它的歌",
+          "奏，你的旋律像夜晚的灯光",
+          "真冬，偶尔也听听自己的心声",
+          "绘名，瑞希，今天也辛苦了"
+        ]
       }
     ],
-    "quotes": [
-      "慢慢寻找适合自己的声音吧。",
-      "先感受旋律本身就好。",
-      "偶尔也要听听彼此的声音。",
-      "铃和连又在比赛了吗？",
-      "不妨喝杯茶，整理一下思绪。",
-      "每一种歌声都有打动人的力量。",
-      "我很乐意听大家分享想法。",
-      "期待下一次再一起唱歌。"
-    ],
-    "english": "luka",
-    "foodEmoji": "🐟",
-    "foodName": "鲜鱼"
+    "english": "luka"
   },
   {
     "id": 25,
     "name": "MEIKO",
     "unit": "Virtual Singer",
     "personality": "happy",
-    "like": [
-      {
-        "name": "美酒",
-        "emoji": "🍶",
-        "note": "（不能多喝哦！）"
-      }
-    ],
-    "dislike": [],
     "costumes": [
       {
         "spine": "sd_25meiko_normal",
-        "costume": "初始服装"
+        "costume": "初始服装",
+        "quotes": [
+          "练习辛苦了，先休息一会儿吧",
+          "大家为了音乐相聚，真好呢",
+          "料理和演出都需要耐心",
+          "有什么烦恼，我会认真听的"
+        ]
       },
       {
         "spine": "sd_25meiko_band",
-        "costume": "教室的「SEKAI」服装"
+        "costume": "教室的「SEKAI」服装",
+        "quotes": [
+          "教室里的练习，氛围很不错",
+          "一歌，记得让手腕放松一点",
+          "穗波，节奏稳住就很好了",
+          "志步，今天的贝斯很有存在感"
+        ]
       },
       {
         "spine": "sd_25meiko_street",
-        "costume": "街头的「SEKAI」服装"
+        "costume": "街头的「SEKAI」服装",
+        "quotes": [
+          "街头的舞台，最重要的是自信",
+          "杏，今天的声音很有感染力",
+          "彰人，别太逞强，注意休息",
+          "冬弥，你的低音越来越稳了"
+        ]
       },
       {
         "spine": "sd_25meiko_wonder",
-        "costume": "奇幻乐园的「SEKAI」服装"
+        "costume": "奇幻乐园的「SEKAI」服装",
+        "quotes": [
+          "奇幻乐园的演出，总是需要好体力呢",
+          "司，今天的舞台很热闹",
+          "笑梦，表演再开心也要注意安全",
+          "类，机关虽然有趣，也要照顾好大家"
+        ]
       },
       {
         "spine": "sd_25meiko_idol",
-        "costume": "舞台的「SEKAI」服装"
+        "costume": "舞台的「SEKAI」服装",
+        "quotes": [
+          "偶像的笑容背后，也有很多努力",
+          "爱莉，今天也辛苦了",
+          "遥，你的舞步依然很稳",
+          "和 MORE MORE JUMP! 一起，把快乐唱出来吧"
+        ]
       },
       {
         "spine": "sd_25meiko_night",
-        "costume": "空无一人的「SEKAI」服装"
+        "costume": "空无一人的「SEKAI」服装",
+        "quotes": [
+          "夜晚安静下来后，音乐会更清楚",
+          "奏，别忙到忘记吃饭哦",
+          "真冬，偶尔依靠一下大家也可以",
+          "绘名，瑞希，今天也早点休息吧"
+        ]
       }
     ],
-    "quotes": [
-      "练习辛苦了，先休息一会儿吧。",
-      "大家为了音乐相聚，真好呢。",
-      "铃、连，先把合唱练好哦。",
-      "心羽，慢慢找到自己的节奏。",
-      "杏，记得照顾好伙伴们。",
-      "料理和演出都需要耐心。",
-      "奏，别忙到忘记吃饭哦。",
-      "有什么烦恼，我会认真听的。"
-    ],
-    "english": "meiko",
-    "foodEmoji": "🍶",
-    "foodName": "美酒"
+    "english": "meiko"
   },
   {
     "id": 26,
     "name": "KAITO",
     "unit": "Virtual Singer",
     "personality": "normal",
-    "like": [
-      {
-        "name": "冰淇淋",
-        "emoji": "🍨"
-      }
-    ],
-    "dislike": [],
     "costumes": [
       {
         "spine": "sd_26kaito_normal",
-        "costume": "初始服装"
+        "costume": "初始服装",
+        "quotes": [
+          "冰淇淋很棒，正餐也要好好吃",
+          "找到一起前进的步调最重要",
+          "今天也用歌声为大家加油！",
+          "有什么想唱的，就大胆唱出来吧"
+        ]
       },
       {
         "spine": "sd_26kaito_band",
-        "costume": "教室的「SEKAI」服装"
+        "costume": "教室的「SEKAI」服装",
+        "quotes": [
+          "教室里的音乐，让人想起学生时代",
+          "一歌，今天的歌声很温暖",
+          "穗波，谢谢你一直照顾大家",
+          "志步，刚才的演奏很帅气"
+        ]
       },
       {
         "spine": "sd_26kaito_street",
-        "costume": "街头的「SEKAI」服装"
+        "costume": "街头的「SEKAI」服装",
+        "quotes": [
+          "街头的风，很适合唱一首快歌",
+          "杏，今天的舞台很有气势",
+          "彰人，别忘了照顾好嗓子",
+          "冬弥，刚才的低音很漂亮"
+        ]
       },
       {
         "spine": "sd_26kaito_wonder",
-        "costume": "奇幻乐园的「SEKAI」服装"
+        "costume": "奇幻乐园的「SEKAI」服装",
+        "quotes": [
+          "奇幻乐园的舞台，真让人兴奋！",
+          "司，今天的演出很有领导者的样子",
+          "笑梦，刚才的表演让人开心",
+          "类，下次机关也让我试试吧"
+        ]
       },
       {
         "spine": "sd_26kaito_idol",
-        "costume": "舞台的「SEKAI」服装"
+        "costume": "舞台的「SEKAI」服装",
+        "quotes": [
+          "偶像的舞台，要把快乐传递给大家",
+          "爱莉，今天的表现很闪亮",
+          "遥，你的舞步很有力量",
+          "和 MORE MORE JUMP! 一起，唱出最棒的歌吧"
+        ]
       },
       {
         "spine": "sd_26kaito_night",
-        "costume": "空无一人的「SEKAI」服装"
+        "costume": "空无一人的「SEKAI」服装",
+        "quotes": [
+          "安静的夜晚，也有温柔的音乐",
+          "奏，你的曲子很适合这个时间",
+          "真冬，偶尔停下来休息一下吧",
+          "绘名，瑞希，今天也辛苦了"
+        ]
       }
     ],
-    "quotes": [
-      "冰淇淋很棒，正餐也要好好吃。",
-      "司，别忘了留意伙伴们的状态。",
-      "笑梦的笑容很有感染力呢。",
-      "宁宁，你的歌声很有力量。",
-      "类的机关总是令人惊讶呢。",
-      "找到一起前进的步调最重要。",
-      "MEIKO，剩下的交给我吧。",
-      "今天也用歌声为大家加油！"
-    ],
-    "english": "kaito",
-    "foodEmoji": "🍨",
-    "foodName": "冰淇淋"
+    "english": "kaito"
   }
 ]

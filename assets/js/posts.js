@@ -769,6 +769,18 @@
         return;
       }
       if (state.submitting) return;
+      const confirmed = await FA.ui.confirmAction({
+        title: '发布前须知',
+        message:
+          '1. 不得发布违法违规、诈骗、恶意推广、垃圾广告或危险链接 \n' +
+          '2. 不得侵犯他人隐私、著作权或其他合法权益 \n' +
+          '3. 不得未经授权传播受版权保护的内容 \n' +
+          '4. 不得发布与站点主题明显无关且影响他人交流的内容 \n' +
+          '详细内容请查看社区规范 ',
+        okText: '我已知晓，继续发布',
+        danger: false,
+      });
+      if (!confirmed) return;
       state.submitting = true;
       submit.disabled = true;
       submit.textContent = '发布中…';
