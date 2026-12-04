@@ -274,8 +274,8 @@
       joy: ['joy01_f_v2', 'joy01_f'],
       angry: ['angry01_f_v2', 'angry01_f'],
       sad: ['sad01_f_v2', 'sad01_f'],
-      walk: ['n_general_walk_01_f_v2', 'n_general_walk_01_f'],
-      wait: ['n_general_wait_01_f_v2', 'n_general_wait_01_f'],
+      walk: ['walk01_f_v2', 'walk01_f'],
+      wait: ['wait01_f_v2', 'wait01_f'],
     }[key];
     if (!candidates) return null;
     const prefixes = prefix
@@ -283,8 +283,22 @@
       : [ANIM_PREFIX, 'm_cool_', 'm_pure_', 'm_normal_'];
     for (const currentPrefix of prefixes) {
       const names = candidates.map((name) => `${currentPrefix}${name}`);
-      if (key === 'walk' && currentPrefix === ANIM_PREFIX) names.push('n_general_walk_01_f');
-      if (key === 'wait' && currentPrefix === ANIM_PREFIX) names.push('n_general_wait_01_f');
+      if (key === 'walk') {
+        names.push(
+          'n_general_walk_01_f_v2',
+          'n_general_walk_01_f',
+          'w_normal_walk01_f_v2',
+          'w_normal_walk01_f',
+        );
+      }
+      if (key === 'wait') {
+        names.push(
+          'n_general_wait_01_f_v2',
+          'n_general_wait_01_f',
+          'w_normal_wait01_f_v2',
+          'w_normal_wait01_f',
+        );
+      }
       const found = names.find((name) => data.animations.some((animation) => animation.name === name));
       if (found) return found;
     }
@@ -1327,7 +1341,7 @@
       if (button) button.textContent = label;
     });
     const pageChange = document.querySelector('#chibiPageChange');
-    if (pageChange) pageChange.textContent = state.me ? '更换当前服装' : '领取小人';
+    if (pageChange) pageChange.textContent = state.me ? '更换角色服装' : '领取小人';
     const mainSite = state.mode === 'home' || state.mode === 'page';
     const hideForOther = Boolean(mainSite && state.me && !isAiriEntry(state.me));
     ['#supportBtn', '#chibiFeedBtn', '#chibiPageChange', '#chibiPageClaim'].forEach((selector) => {

@@ -3544,6 +3544,7 @@
   position: absolute;
   top: 13%;
   left: 6%;
+  z-index: 2;
   width: 210px;
   height: 132px;
   overflow: hidden;
