@@ -68,6 +68,7 @@ import {
   isOwner,
   verifyUserPassword,
   SESSION_COOKIE,
+  SITE_SESSION_COOKIE,
   SESSION_TTL_MS,
 } from './lib/auth.mjs';
 import {
@@ -357,7 +358,7 @@ router.post('/api/auth/register', async (ctx) => {
   });
   recordRegistrationSuccess();
   const token = createSession(user.id);
-  setCookie(ctx.res, SESSION_COOKIE, token, { maxAge: SESSION_TTL_MS / 1000 });
+  setSessionCookie(ctx.res, ctx.req, token);
   sendJson(ctx.res, 201, { user: accountUser(user) });
 });
 
@@ -386,13 +387,13 @@ router.post('/api/auth/login', async (ctx) => {
   const user = await login({ username: body.username, password: body.password });
   recordLoginSuccess();
   const token = createSession(user.id);
-  setCookie(ctx.res, SESSION_COOKIE, token, { maxAge: SESSION_TTL_MS / 1000 });
+  setSessionCookie(ctx.res, ctx.req, token);
   sendJson(ctx.res, 200, { user: accountUser(user) });
 });
 
 router.post('/api/auth/logout', (ctx) => {
   destroySession(ctx.token);
-  clearCookie(ctx.res, SESSION_COOKIE);
+  clearSessionCookie(ctx.res, ctx.req);
   sendJson(ctx.res, 200, { ok: true });
 });
 
@@ -505,7 +506,7 @@ router.post('/api/auth/profile/delete-account', async (ctx) => {
     code: body.code,
   });
   await deleteOwnAccount(user.id);
-  clearCookie(ctx.res, SESSION_COOKIE);
+  clearSessionCookie(ctx.res, ctx.req);
   sendJson(ctx.res, 200, { ok: true });
 });
 
@@ -1238,6 +1239,7 @@ const ADMIN_PAGES = new Map([
 ]);
 
 const CHIBI_ORIGIN = process.env.CHIBI_ORIGIN || 'https://chibi.fanairi.top';
+const SHARED_COOKIE_DOMAIN = process.env.SHARED_COOKIE_DOMAIN || '.fanairi.top';
 const WORLD_PAGE_ROUTES = new Map([
   ['/home', 'sekai/home.html'],
   ['/home/', 'sekai/home.html'],
@@ -1256,6 +1258,47 @@ const LEGACY_WORLD_PATHS = new Set([
 
 function worldPathFor(pathname) {
   return pathname.startsWith('/mychibi') ? '/mychibi' : '/home';
+}
+
+function requestHostname(req) {
+  return String(req.headers.host || '').split(':')[0].toLowerCase();
+}
+
+function isSiteAuthHost(hostname) {
+  return (
+    hostname === 'fanairi.top' ||
+    hostname === 'www.fanairi.top' ||
+    hostname === 'chibi.fanairi.top'
+  );
+}
+
+function sharedCookieDomain(req) {
+  return isSiteAuthHost(requestHostname(req)) ? SHARED_COOKIE_DOMAIN : '';
+}
+
+function readSessionToken(req) {
+  const cookies = parseCookies(req);
+  const hostname = requestHostname(req);
+  if (hostname.startsWith('admin.')) return cookies[SESSION_COOKIE] || '';
+  if (isSiteAuthHost(hostname)) return cookies[SITE_SESSION_COOKIE] || '';
+  return cookies[SESSION_COOKIE] || '';
+}
+
+function setSessionCookie(res, req, token) {
+  setCookie(res, SESSION_COOKIE, token, { maxAge: SESSION_TTL_MS / 1000 });
+  const domain = sharedCookieDomain(req);
+  if (domain) {
+    setCookie(res, SITE_SESSION_COOKIE, token, {
+      maxAge: SESSION_TTL_MS / 1000,
+      domain,
+    });
+  }
+}
+
+function clearSessionCookie(res, req) {
+  clearCookie(res, SESSION_COOKIE);
+  const domain = sharedCookieDomain(req);
+  if (domain) clearCookie(res, SITE_SESSION_COOKIE, { domain });
 }
 
 const PAGE_ROUTES = new Map([
@@ -1441,8 +1484,7 @@ async function handleRequest(req, res) {
 
   const adminView = ADMIN_PAGES.get(pathname);
   if (adminView && (req.method === 'GET' || req.method === 'HEAD')) {
-    const cookies = parseCookies(req);
-    const token = cookies[SESSION_COOKIE] || '';
+    const token = readSessionToken(req);
     const user = getSessionUserByToken(token);
     sendHtml(
       res,
@@ -1460,8 +1502,7 @@ async function handleRequest(req, res) {
   const matched = router.match(req.method, pathname);
   if (!matched) throw new HttpError(404, '接口不存在', 'not_found');
 
-  const cookies = parseCookies(req);
-  const token = cookies[SESSION_COOKIE] || '';
+  const token = readSessionToken(req);
   const user = getSessionUserByToken(token);
 
   await matched.handler({ req, res, url, params: matched.params, token, user });

@@ -825,13 +825,14 @@ server {
 
 ### 8.3 后台登录会话说明
 
-当前 Session Cookie 是 host-only：
+主站与「世界」小屋使用同一套登录状态：
 
-- 主站登录得到的 Cookie 不会自动发送到 `admin.fanairi.top`；
-- 在后台域名需要单独登录一次；
-- 这种隔离更安全，不建议为了省一次登录而把 Cookie 设置成 `.fanairi.top` 共享
+- 登录时除 host-only 的 `fa_session` 外，还会写入 `Domain=.fanairi.top` 的 `fa_site_session`；
+- `fanairi.top`、`www.fanairi.top` 与 `chibi.fanairi.top` 会共享 `fa_site_session`，因此主站登录后世界小屋也会保持登录；
+- 后台域名 `admin.fanairi.top` 不读取共享 Cookie，仍只使用自己的 host-only `fa_session`，后台需要在后台域名单独登录一次；
+- 共享 Cookie 的域名可以通过 `SHARED_COOKIE_DOMAIN` 调整，默认为 `.fanairi.top`。
 
-如果需要共享，必须明确接受主站和后台共享 Session 的风险；默认不推荐
+后台 Session 仍与主站隔离，避免主站共享会话直接获得后台权限。
 
 ### 8.4 可选：限制后台来源 IP
 

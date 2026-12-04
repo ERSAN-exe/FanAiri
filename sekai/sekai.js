@@ -38,6 +38,7 @@
       FA.auth.init();
       await FA.auth.refresh().catch(() => {});
     }
+    if (FA.ui && typeof FA.ui.initDialogs === 'function') FA.ui.initDialogs();
     if (FA.ui && typeof FA.ui.initNav === 'function') FA.ui.initNav();
     if (FA.support && typeof FA.support.mount === 'function') FA.support.mount();
     if (FA.chibi && typeof FA.chibi.mountSekai === 'function') {

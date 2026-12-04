@@ -127,7 +127,6 @@
           </div>
           <p class="footer-credit footer-legal"><a href="/docs/privacy">隐私政策</a> · <a href="/docs/terms">用户协议</a> · <a href="/docs/community-guidelines">社区规范</a> · <a href="/docs/copyright">版权投诉</a> · <a href="/docs/minor-protection">未成年人保护</a></p>
           <p class="footer-small">© <span id="footerYear">2026</span> 铃一贰叁 · FanAiri</p>
-          <p>Powered by DeepSeek</p>
           <p class="footer-credit">感谢 <a href="https://sekai.best/" target="_blank" rel="noopener noreferrer">SekaiViewer</a> 提供本站所需的资源</p>
           <p class="footer-credit">部分人物信息来自 <a href="https://moegirl.uk/%E6%A1%83%E4%BA%95%E7%88%B1%E8%8E%89" target="_blank" rel="noopener noreferrer">萌娘百科</a> </p>
         </div>
@@ -169,7 +168,7 @@
             <h2 id="authTitle">欢迎来到爱莉的粉丝站</h2>
             <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
           </header>
-          <p class="dialog-lead">登录后可以上传插画、加入聊天和点赞</p>
+          <p class="dialog-lead">登录后可使用本站的所有功能</p>
           <div class="segmented segmented-auth" role="tablist" aria-label="登录、注册或找回密码">
             <button class="seg-btn is-active" type="button" data-auth-tab="login" role="tab" aria-selected="true">登录</button>
             <button class="seg-btn" type="button" data-auth-tab="register" role="tab" aria-selected="false">注册</button>

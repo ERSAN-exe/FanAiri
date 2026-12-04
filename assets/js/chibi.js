@@ -753,8 +753,19 @@
     room.H = height;
     room.app.renderer.resize(width, height);
     room.pets.forEach((pet) => {
-      if (pet.spine) layoutPet(room, pet);
+      if (!pet.spine || !pet.bounds) return;
+      pet.fitScale = fitPetScale(room, pet);
+      layoutPet(room, pet);
     });
+  }
+
+  function fitPetScale(room, pet) {
+    const compact = window.matchMedia('(max-width: 640px)').matches || room.W < 560;
+    const heightRatio = compact ? 0.44 : 0.34;
+    const widthRatio = compact ? 0.28 : 0.18;
+    const heightScale = (room.H * heightRatio) / Math.max(1, pet.bounds.height);
+    const widthScale = (room.W * widthRatio) / Math.max(1, pet.bounds.width);
+    return Math.max(0.01, Math.min(heightScale, widthScale));
   }
 
   function destroyRoom(room) {
@@ -872,9 +883,7 @@
       pet.spine = spine;
       pet.data = data;
       pet.bounds = spine.getBounds();
-      const heightScale = (room.H * 0.34) / Math.max(1, pet.bounds.height);
-      const widthScale = (room.W * 0.18) / Math.max(1, pet.bounds.width);
-      pet.fitScale = Math.max(0.01, Math.min(heightScale, widthScale));
+      pet.fitScale = fitPetScale(room, pet);
       setupPetInteraction(room, pet);
       room.app.stage.addChild(spine);
       updatePetOwnership(pet);
@@ -1797,7 +1806,7 @@
           <h2>选择小人</h2>
           <button class="dialog-close" type="button" data-sekai-close aria-label="关闭">×</button>
         </header>
-        <p class="dialog-lead">按游戏内组合选择角色，点击角色后可切换该角色的服装</p>
+        <p class="dialog-lead">选择一个地图小人，点击可更换服装</p>
         <div id="sekaiCharacterGroups"></div>
         <div id="sekaiCostumeChoices" hidden></div>
       </div>`;
