@@ -1377,13 +1377,6 @@ const STATIC_MOUNTS = [
 async function handleStatic(req, res, pathname) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false;
   const host = String(req.headers.host || '');
-<<<<<<< HEAD
-  if (/^chibi\./i.test(host) && (pathname === '/' || pathname === '/index.html')) {
-    res.writeHead(302, { Location: '/sekai/home' });
-    res.end();
-    return true;
-  }
-=======
   const hostname = host.split(':')[0].toLowerCase();
   const chibiHost = hostname === 'chibi.fanairi.top';
   const fanairiHost = /(^|\.)fanairi\.top$/i.test(hostname);
@@ -1405,7 +1398,6 @@ async function handleStatic(req, res, pathname) {
     await serveFile(req, res, path.join(ROOT, worldFile));
     return true;
   }
->>>>>>> c2aac65 (域名修复)
   if (pathname === '/' || pathname === '/index.html') {
     await serveFile(req, res, path.join(ROOT, 'index.html'));
     return true;
