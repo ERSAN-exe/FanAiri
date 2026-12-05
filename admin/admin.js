@@ -309,6 +309,11 @@
     }
   }
 
+  function raiseToastsAboveDialog() {
+    const stack = $('#adminToasts');
+    if (stack && stack.children.length) raiseToastStack(stack);
+  }
+
   function toast(message, type = 'info') {
     const stack = $('#adminToasts');
     if (!stack) return;
@@ -373,6 +378,7 @@
       confirmResolver = resolve;
       if (typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();
       else if (!dialog.open) dialog.setAttribute('open', '');
+      raiseToastsAboveDialog();
     });
   }
 
@@ -426,6 +432,7 @@
       rejectReasonResolver = resolve;
       if (typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();
       else if (!dialog.open) dialog.setAttribute('open', '');
+      raiseToastsAboveDialog();
       window.setTimeout(() => input?.focus(), 40);
     });
   }
@@ -465,6 +472,7 @@
       ownerPasswordResolver = resolve;
       if (typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();
       else if (!dialog.open) dialog.setAttribute('open', '');
+      raiseToastsAboveDialog();
       window.setTimeout(() => input?.focus(), 40);
     });
   }
@@ -2076,6 +2084,7 @@
     if (dialog.open) return;
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
+    raiseToastsAboveDialog();
   }
 
   function closeDetail() {

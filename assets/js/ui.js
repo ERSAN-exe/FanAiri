@@ -410,6 +410,9 @@
     if (!dialog || dialog.open) return;
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
+    // 弹窗会进入浏览器顶层，重新提升已有 toast，避免被弹窗遮罩模糊。
+    const stack = $('#toastStack');
+    if (stack && stack.children.length) raiseToastStack(stack);
   }
 
   function closeDialog(dialog) {

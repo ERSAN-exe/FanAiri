@@ -100,7 +100,7 @@
       <div class="container footer-grid">
         <div class="footer-brand">
           <span class="brand-mark" aria-hidden="true"><img src="/assets/img/icon.svg" alt=""></span>
-          <strong>桃井爱莉  FanAiri</strong>
+          <strong>桃井爱莉 ｜ FanAiri</strong>
           <p>桃井爱莉的非官方粉丝站</p>
             <p>本站的信息是站长手动整理与更新维护的，若出现纰漏请通过QQ群或者邮箱联系站长</p>
             <p>网站Q群：116348762</p>
@@ -128,7 +128,7 @@
           </div>
           <p class="footer-credit footer-legal"><a href="/docs/privacy">隐私政策</a> · <a href="/docs/terms">用户协议</a> · <a href="/docs/community-guidelines">社区规范</a> · <a href="/docs/copyright">版权投诉</a> · <a href="/docs/minor-protection">未成年人保护</a></p>
           <p class="footer-small">© <span id="footerYear">2026</span> 铃一贰叁 · FanAiri</p>
-          <p class="footer-credit">感谢 <a href="https://sekai.best/" target="_blank" rel="noopener noreferrer">SekaiViewer</a> 提供本站所需的资源</p>
+          <p class="footer-credit"><a href="https://sekai.best/" target="_blank" rel="noopener noreferrer">SekaiViewer</a> 提供了本站所需的角色资源</p>
           <p class="footer-credit">部分人物信息来自 <a href="https://moegirl.uk/%E6%A1%83%E4%BA%95%E7%88%B1%E8%8E%89" target="_blank" rel="noopener noreferrer">萌娘百科</a> </p>
         </div>
       </div>
@@ -298,7 +298,7 @@
 
             <div class="profile-action-card">
               <h3>账号安全</h3>
-              <p>修改账号或密码注销账号后不可恢复，请谨慎操作</p>
+              <p>管理账号</p>
               <button class="btn btn-ghost btn-block" type="button" id="profilePasswordTrigger">修改密码</button>
               <button class="btn btn-ghost btn-block" type="button" id="profileEmailTrigger">修改邮箱</button>
               <button class="btn btn-danger btn-block" type="button" id="profileDeleteTrigger">删除账号</button>
@@ -375,9 +375,11 @@
             <h2 id="deleteAccountDialogTitle">删除账号</h2>
             <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
           </header>
-          <p class="dialog-lead">此操作不可恢复账号删除后，已发布内容会保留并显示为「已注销用户」</p>
+            <p class="dialog-lead">
+             <span style="color: #e53935;">此操作不可恢复！</span>当前账号的已发布内容会保留
+              </p>
           <form class="stack-form profile-form" id="profileDeleteForm" novalidate>
-            <p class="form-hint">当前邮箱：<strong id="profileDeleteEmailText">—</strong></p>
+            <p class="form-hint">账号邮箱：<strong id="profileDeleteEmailText">—</strong></p>
             <input name="email" type="hidden" id="profileDeleteEmail">
             <label class="field"><span>当前密码</span>
               <input name="password" type="password" autocomplete="current-password" required maxlength="72" placeholder="请输入当前登录密码">
@@ -388,9 +390,9 @@
                 <button class="btn btn-ghost btn-code" type="button" data-email-code="delete-account">获取验证码</button>
               </div>
             </label>
-            <p class="form-hint">需要同时验证当前密码和邮箱验证码验证码会发送到当前邮箱，若没有收到，可能是被归类到垃圾邮件</p>
+            <p class="form-hint">若没有收到验证码，可能是被归类到垃圾邮件</p>
             <p class="form-error" data-error hidden></p>
-            <button class="btn btn-danger btn-block" type="submit">永久删除账号</button>
+            <button class="btn btn-danger btn-block" type="submit">删除账号</button>
           </form>
         </div>
       </dialog>
@@ -423,7 +425,7 @@
             <h2 id="notificationDialogTitle">消息通知</h2>
             <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
           </header>
-          <p class="dialog-lead">作品审核状态，以及其他人对你帖子和插画的评论与点赞</p>
+          <p class="dialog-lead">审核状态，点赞与评论</p>
           <div class="notification-list" id="notificationMount"></div>
         </div>
       </dialog>

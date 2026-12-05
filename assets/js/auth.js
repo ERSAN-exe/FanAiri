@@ -3,7 +3,13 @@
   const { $, el, avatar, closeDialog, openDialog, toast, timeAgo } = FA.ui;
   const $$ = (selector) => Array.from(document.querySelectorAll(selector));
 
-  const state = { user: null, ready: false, notificationToken: 0 };
+  const state = {
+    user: null,
+    ready: false,
+    notificationToken: 0,
+    notificationDot: null,
+    notificationTimer: null,
+  };
   const listeners = new Set();
 
   function notify() {
@@ -26,6 +32,7 @@
     const slot = $('#authSlot');
     if (!slot) return;
     slot.textContent = '';
+    state.notificationDot = null;
 
     if (!state.user) {
       const button = el('button', 'login-btn', '登录 / 注册');
@@ -55,6 +62,10 @@
 
     const notifications = el('button', '', '消息通知');
     notifications.type = 'button';
+    const notificationDot = el('span', 'menu-dot');
+    notificationDot.hidden = true;
+    notifications.appendChild(notificationDot);
+    state.notificationDot = notificationDot;
     notifications.addEventListener('click', () => {
       menu.classList.remove('is-open');
       chip.setAttribute('aria-expanded', 'false');
@@ -76,6 +87,7 @@
 
     const logout = el('button', '', '退出登录');
     logout.type = 'button';
+    logout.style.color = '#ffaacc';
     logout.addEventListener('click', async () => {
       menu.classList.remove('is-open');
       try {
@@ -100,12 +112,6 @@
     menu.appendChild(logout);
     chip.addEventListener('click', (event) => {
       event.stopPropagation();
-      if (event.target.closest('.avatar')) {
-        menu.classList.remove('is-open');
-        chip.setAttribute('aria-expanded', 'false');
-        openProfile();
-        return;
-      }
       const open = menu.classList.toggle('is-open');
       chip.setAttribute('aria-expanded', String(open));
     });
@@ -119,6 +125,7 @@
     render();
     notify();
     renderProfileSummary();
+    refreshNotificationDot();
   }
 
   function renderProfileSummary() {
@@ -149,6 +156,59 @@
   }
 
   const NOTIFICATION_STATUS = { pending: '审核中', approved: '已通过', rejected: '未通过' };
+  const NOTIFICATION_SEEN_KEY = 'fanairi:notifications:seen';
+
+  function notificationSignature(data) {
+    const works = (data?.works || []).map((item) => `${item.id}:${item.status}`);
+    const postImages = (data?.postImages || []).map((item) => `${item.id}:${item.status}`);
+    const likes = (data?.likes || []).map((item) => item.id);
+    const comments = (data?.comments || []).map((item) => item.id);
+    return [...works, ...postImages, ...likes, ...comments].join('|');
+  }
+
+  function readNotificationSeen() {
+    try {
+      const raw = window.localStorage.getItem(NOTIFICATION_SEEN_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function writeNotificationSeen(value) {
+    try {
+      window.localStorage.setItem(NOTIFICATION_SEEN_KEY, JSON.stringify(value));
+    } catch {
+      /* 隐私模式下忽略存储失败 */
+    }
+  }
+
+  function markNotificationsSeen(data) {
+    if (!state.user) return;
+    const seen = { ...readNotificationSeen(), [state.user.id]: notificationSignature(data) };
+    writeNotificationSeen(seen);
+    if (state.notificationDot) state.notificationDot.hidden = true;
+  }
+
+  async function refreshNotificationDot() {
+    if (!state.user) {
+      if (state.notificationDot) state.notificationDot.hidden = true;
+      return;
+    }
+    const userId = state.user.id;
+    try {
+      const data = await FA.api.get('/api/notifications');
+      if (!state.user || state.user.id !== userId) return;
+      const signature = notificationSignature(data);
+      const seen = readNotificationSeen();
+      if (state.notificationDot) {
+        state.notificationDot.hidden = !signature || seen[userId] === signature;
+      }
+    } catch {
+      /* 通知拉取失败时保持当前圆点状态 */
+    }
+  }
 
   function openNotificationTarget(item) {
     const url = item?.url;
@@ -188,6 +248,21 @@
     return button;
   }
 
+  function createNotificationSection(title) {
+    const section = el('section', 'notification-section');
+    const toggle = el('button', 'notification-section-title', title);
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', 'true');
+    const body = el('div', 'notification-section-body');
+    toggle.addEventListener('click', () => {
+      const collapsed = !body.classList.contains('is-collapsed');
+      body.classList.toggle('is-collapsed', collapsed);
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+    });
+    section.append(toggle, body);
+    return { section, body };
+  }
+
   function renderNotifications(data) {
     const mount = $('#notificationMount');
     if (!mount) return;
@@ -196,17 +271,21 @@
     const postImages = Array.isArray(data?.postImages) ? data.postImages : [];
     const comments = Array.isArray(data?.comments) ? data.comments : [];
     const likes = Array.isArray(data?.likes) ? data.likes : [];
+    const summary = $('#notificationSummary');
+    if (summary) {
+      summary.textContent = `${likes.length}个点赞，${comments.length}个评论，${
+        works.length + postImages.length
+      }条审核通知`;
+    }
     if (!works.length && !postImages.length && !comments.length && !likes.length) {
       const empty = el('div', 'notification-empty');
       empty.appendChild(el('strong', '', '暂时没有新消息'));
-      empty.appendChild(el('p', '', '作品、帖子图片审核结果、他人评论和点赞会显示在这里'));
       mount.appendChild(empty);
       return;
     }
 
     if (works.length) {
-      const section = el('section', 'notification-section');
-      section.appendChild(el('h3', 'notification-section-title', `作品审核状态`));
+      const { section, body } = createNotificationSection('作品审核状态');
       works.forEach((work) => {
         const item = { ...work, type: 'work' };
         const button = makeNotificationButton(item, 'notification-work');
@@ -233,14 +312,13 @@
             el('span', 'notification-reason', `拒绝原因：${work.rejectionReason}`),
           );
         }
-        section.appendChild(button);
+        body.appendChild(button);
       });
       mount.appendChild(section);
     }
 
     if (postImages.length) {
-      const section = el('section', 'notification-section');
-      section.appendChild(el('h3', 'notification-section-title', '帖子图片审核状态'));
+      const { section, body } = createNotificationSection('帖子图片审核状态');
       postImages.forEach((image) => {
         const item = { ...image, type: 'post-image' };
         const button = makeNotificationButton(item, 'notification-work');
@@ -267,14 +345,13 @@
             el('span', 'notification-reason', `拒绝原因：${image.rejectionReason}`),
           );
         }
-        section.appendChild(button);
+        body.appendChild(button);
       });
       mount.appendChild(section);
     }
 
     if (likes.length) {
-      const section = el('section', 'notification-section');
-      section.appendChild(el('h3', 'notification-section-title', '最新点赞'));
+      const { section, body } = createNotificationSection('最新点赞');
       likes.forEach((like) => {
         const button = makeNotificationButton(like, 'notification-like');
         const head = el('span', 'notification-item-head');
@@ -294,14 +371,20 @@
             `赞了你的${isPost ? '帖子' : '插画'}「${like.targetTitle || '内容'}」`,
           ),
         );
-        section.appendChild(button);
+        const likeTimeSource = like.createdAt || like.likedAt || like.author?.likedAt;
+        const likeTime = likeTimeSource ? timeAgo(likeTimeSource) : '';
+        if (likeTime) {
+          const timeNode = el('time', 'notification-like-time', likeTime);
+          timeNode.title = likeTimeSource;
+          button.appendChild(timeNode);
+        }
+        body.appendChild(button);
       });
       mount.appendChild(section);
     }
 
     if (comments.length) {
-      const section = el('section', 'notification-section');
-      section.appendChild(el('h3', 'notification-section-title', `最新评论`));
+      const { section, body } = createNotificationSection('最新评论');
       comments.forEach((comment) => {
         const button = makeNotificationButton(comment, 'notification-comment');
         const head = el('span', 'notification-item-head');
@@ -319,11 +402,11 @@
         button.appendChild(
           el('span', 'notification-note', `评论了「${comment.targetTitle || '内容'}」`),
         );
-        const body = el('span', 'notification-body');
-        if (FA.reactions) FA.reactions.renderInto(body, comment.body);
-        else body.textContent = comment.body;
-        button.appendChild(body);
-        section.appendChild(button);
+        const commentBody = el('span', 'notification-body');
+        if (FA.reactions) FA.reactions.renderInto(commentBody, comment.body);
+        else commentBody.textContent = comment.body;
+        button.appendChild(commentBody);
+        body.appendChild(button);
       });
       mount.appendChild(section);
     }
@@ -337,6 +420,8 @@
     const dialog = $('#notificationDialog');
     const mount = $('#notificationMount');
     if (!dialog || !mount) return;
+    const summary = $('#notificationSummary');
+    if (summary) summary.textContent = '正在加载消息…';
     mount.textContent = '';
     mount.appendChild(el('p', 'notification-loading', '正在加载消息…'));
     openDialog(dialog);
@@ -345,8 +430,10 @@
       const data = await FA.api.get('/api/notifications');
       if (token !== state.notificationToken || !state.user) return;
       renderNotifications(data);
+      markNotificationsSeen(data);
     } catch (error) {
       if (token !== state.notificationToken) return;
+      if (summary) summary.textContent = '消息加载失败';
       mount.textContent = '';
       const failed = el('div', 'notification-empty is-error');
       failed.appendChild(el('strong', '', error.message || '消息加载失败'));
@@ -571,6 +658,7 @@
       state.ready = true;
       render();
       notify();
+      refreshNotificationDot();
       closeDialog($('#authDialog'));
       form.reset();
       toast(successMessage, 'success');
@@ -600,6 +688,7 @@
     state.ready = true;
     render();
     notify();
+    refreshNotificationDot();
   }
 
   function getUser() {
@@ -942,6 +1031,11 @@
         $$('.user-chip[aria-expanded="true"]').forEach((chip) => chip.setAttribute('aria-expanded', 'false'));
       }
     });
+
+    if (state.notificationTimer) clearInterval(state.notificationTimer);
+    state.notificationTimer = window.setInterval(() => {
+      if (!document.hidden) refreshNotificationDot();
+    }, 30000);
 
     render();
   }

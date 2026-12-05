@@ -536,6 +536,7 @@
 }
 
 .user-menu button {
+  position: relative;
   display: block;
   width: 100%;
   padding: 9px 12px;
@@ -548,6 +549,22 @@
 .user-menu button:hover {
   background: rgba(255, 170, 204, 0.16);
   color: var(--pink-deep);
+}
+
+.menu-dot {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffaacc;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.92);
+  pointer-events: none;
+}
+
+.menu-dot[hidden] {
+  display: none;
 }
 
 .menu-note {
@@ -578,9 +595,48 @@
 }
 
 .notification-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--ink);
+  font: inherit;
   font-size: 14px;
+  font-weight: 700;
   letter-spacing: 0.02em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notification-section-title::after {
+  content: "⌃";
+  color: var(--ink-mute);
+  font-size: 12px;
+  font-weight: 400;
+  transition: transform 0.2s var(--ease);
+}
+
+.notification-section-title[aria-expanded="false"]::after {
+  transform: rotate(180deg);
+}
+
+.notification-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 10000px;
+  overflow: hidden;
+  opacity: 1;
+  transition: max-height 0.3s var(--ease), opacity 0.22s var(--ease);
+}
+
+.notification-section-body.is-collapsed {
+  max-height: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .notification-item {
@@ -687,6 +743,13 @@
   font-size: 11px;
   line-height: 1.65;
   overflow-wrap: anywhere;
+}
+
+.notification-like-time {
+  align-self: flex-start;
+  color: var(--ink-mute);
+  font-size: 10px;
+  line-height: 1.5;
 }
 
 .notification-body {
@@ -2536,9 +2599,11 @@
 /* ---------- Toast ---------- */
 .toast-stack {
   position: fixed;
-  left: 50%;
+  top: auto;
+  right: auto;
   bottom: 26px;
-  z-index: 130;
+  left: 50%;
+  z-index: 1000;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2546,11 +2611,14 @@
   width: min(92vw, 430px);
   transform: translateX(-50%);
   pointer-events: none;
+  isolation: isolate;
 }
 
 .toast-stack[popover] {
   top: auto;
   right: auto;
+  bottom: 26px;
+  left: 50%;
   margin: 0;
   padding: 0;
   border: 0;
@@ -3460,8 +3528,10 @@
     gap: 10px;
   }
 
-  .toast-stack {
-    bottom: 88px;
+  .toast-stack,
+  .toast-stack[popover] {
+    top: auto;
+    bottom: 18px;
   }
 
   .back-to-top {

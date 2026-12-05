@@ -1975,9 +1975,11 @@ img {
 /* ---------- Toast ---------- */
 .admin-toasts {
   position: fixed;
-  left: 50%;
+  top: auto;
+  right: auto;
   bottom: 24px;
-  z-index: 120;
+  left: 50%;
+  z-index: 1000;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1985,11 +1987,14 @@ img {
   width: min(92vw, 420px);
   transform: translateX(-50%);
   pointer-events: none;
+  isolation: isolate;
 }
 
 .admin-toasts[popover] {
   top: auto;
   right: auto;
+  bottom: 24px;
+  left: 50%;
   margin: 0;
   padding: 0;
   border: 0;
