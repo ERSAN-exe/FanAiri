@@ -133,7 +133,7 @@
   async function loadCharacters() {
     if (state.characters.length) return state.characters;
     if (!state.charactersPromise) {
-      state.charactersPromise = fetch(SEKAI_DATA_URL, { cache: 'force-cache' })
+      state.charactersPromise = fetch(SEKAI_DATA_URL, { cache: 'no-cache' })
         .then((response) => {
           if (!response.ok) throw new Error(`角色数据加载失败（${response.status}）`);
           return response.json();
@@ -467,16 +467,19 @@
   }
 
   function randomQuote(pet) {
+    let text;
     if (isAiriEntry(pet?.entry)) {
-      return QUOTES[Math.floor(Math.random() * QUOTES.length)];
+      text = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+    } else {
+      const costume = pet?.character?.costumes?.find((item) => item.spine === pet.costume);
+      const list =
+        (Array.isArray(costume?.quotes) && costume.quotes.length && costume.quotes) ||
+        (Array.isArray(pet?.character?.quotes) && pet.character.quotes.length
+          ? pet.character.quotes
+          : QUOTES);
+      text = list[Math.floor(Math.random() * list.length)];
     }
-    const costume = pet?.character?.costumes?.find((item) => item.spine === pet.costume);
-    const list =
-      (Array.isArray(costume?.quotes) && costume.quotes.length && costume.quotes) ||
-      (Array.isArray(pet?.character?.quotes) && pet.character.quotes.length
-        ? pet.character.quotes
-        : QUOTES);
-    return list[Math.floor(Math.random() * list.length)];
+    return String(text || '').replace(/。\s*$/, '').trim();
   }
 
   function isNightNow() {
