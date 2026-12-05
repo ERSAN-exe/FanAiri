@@ -851,10 +851,13 @@
     if (!id || room.destroyed || room.pets.has(id) || room.exiting.has(id)) return;
     const character = characterForEntry(entry);
     const costume = costumeForEntry(entry);
-    const count = room.pets.size;
-    const selfPet = id === room.selfId || id === state.me?.user?.id;
-    const initialX = selfPet ? 0.5 : 0.5 + ((count % 3) - 1) * 0.08;
-    const entranceTarget = selfPet ? 0.5 : Math.min(0.92, 0.08 + count * 0.085);
+    const randomX = 0.1 + Math.random() * 0.8;
+    const initialX = options.entrance
+      ? options.side === 'right'
+        ? 1.05
+        : -0.05
+      : randomX;
+    const entranceTarget = Math.min(0.9, Math.max(0.1, randomX + (Math.random() - 0.5) * 0.18));
     const pet = {
       id,
       entry,
