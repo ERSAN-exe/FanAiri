@@ -10,6 +10,18 @@
     });
   }
 
+  function syncMainLinks() {
+    const production = /(^|\.)fanairi\.top$/i.test(window.location.hostname);
+    document.querySelectorAll('[data-main-home]').forEach((link) => {
+      link.href = production ? 'https://fanairi.top/' : '/';
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-main-forum]').forEach((link) => {
+      link.href = production ? 'https://fanairi.top/forum' : '/forum';
+      link.dataset.externalConfirm = 'false';
+    });
+  }
+
   async function loadFooter() {
     const mount = document.getElementById('sekaiFooterMount');
     if (!mount) return;
@@ -20,6 +32,7 @@
       const year = document.getElementById('sekaiFooterYear');
       if (year) year.textContent = String(new Date().getFullYear());
       syncDocsLinks();
+      syncMainLinks();
     } catch (error) {
       console.error('[sekai] footer', error);
     }
