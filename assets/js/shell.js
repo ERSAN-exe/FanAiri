@@ -1,5 +1,6 @@
 (function () {
   const page = document.body.dataset.page || 'home';
+  const production = /(^|\.)fanairi\.top$/i.test(window.location.hostname);
   const shellMode = document.body.dataset.shell || 'full';
   const authOnly = shellMode === 'auth-only';
   const skipFooter = shellMode === 'sekai';
@@ -16,6 +17,11 @@
     { id: 'activities', href: '/activities', label: '活动' },
     { id: 'comic', href: '/comic', label: '四格漫画' },
     { id: 'chibi', href: '/chibi', label: '我的小人' },
+    {
+      id: 'sekai',
+      href: production ? 'https://chibi.fanairi.top/home' : '/home',
+      label: '「世界」小屋 ↗',
+    },
     { id: 'friends', href: '/friends', label: '友情链接' },
   ];
 
