@@ -1537,6 +1537,9 @@ async function handleStatic(req, res, pathname) {
   }
 
   if (navHost) {
+    // 导航域名的 API 请求交给后续 Router 处理，不进行页面域名跳转
+    if (pathname.startsWith('/api/')) return false;
+
     if (pathname === '/' || pathname === '/index.html' || pathname === '/nav' || pathname === '/nav.html') {
       await serveFile(req, res, path.join(ROOT, 'nav.html'));
       return true;

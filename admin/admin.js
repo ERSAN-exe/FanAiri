@@ -3145,7 +3145,7 @@
 
   const siteLink = $('.admin-site-link');
   if (siteLink && /(^|\.)fanairi\.top$/i.test(window.location.hostname)) {
-    siteLink.href = 'https://airi.fanairi.top/';
+    siteLink.href = 'https://fanairi.top/';
   }
 
   boot();
