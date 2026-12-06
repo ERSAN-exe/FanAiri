@@ -214,13 +214,21 @@ function publicBaseUrl(ctx) {
     .trim();
   const protocol = forwarded || (process.env.COOKIE_SECURE === '1' ? 'https' : 'http');
   const host = String(ctx.req.headers.host || '').trim();
-  if (!host) return 'https://fanairi.top';
+  if (!host) return 'https://airi.fanairi.top';
   const publicHost = /^admin\./i.test(host) ? host.replace(/^admin\./i, '') : host;
   return `${protocol}://${publicHost}`;
 }
 
 function absoluteSiteUrl(ctx, pathname) {
   return `${publicBaseUrl(ctx)}${pathname.startsWith('/') ? pathname : `/${pathname}`}`;
+}
+
+function absoluteCommunityUrl(pathname) {
+  const origin = String(process.env.COMMUNITY_ORIGIN || 'https://community.fanairi.top').replace(
+    /\/+$/,
+    '',
+  );
+  return `${origin}${pathname.startsWith('/') ? pathname : `/${pathname}`}`;
 }
 
 async function requireOwnerPassword(ctx, password) {
@@ -1076,8 +1084,7 @@ router.post('/api/admin/works/:id/status', async (ctx) => {
           status: work.status,
           reason: work.rejectionReason,
           operator: operatorLabel(user),
-          url: absoluteSiteUrl(
-            ctx,
+          url: absoluteCommunityUrl(
             `/illustrations?work=${encodeURIComponent(work.id)}`,
           ),
         }),
@@ -1132,8 +1139,8 @@ router.post('/api/admin/post-images/:id/status', async (ctx) => {
           reason: image.rejectionReason,
           operator: operatorLabel(user),
           url: image.postId
-            ? absoluteSiteUrl(ctx, `/posts?post=${encodeURIComponent(image.postId)}`)
-            : absoluteSiteUrl(ctx, '/posts'),
+            ? absoluteCommunityUrl(`/posts?post=${encodeURIComponent(image.postId)}`)
+            : absoluteCommunityUrl('/posts'),
         }),
       );
     }
@@ -1239,6 +1246,9 @@ const ADMIN_PAGES = new Map([
 ]);
 
 const CHIBI_ORIGIN = process.env.CHIBI_ORIGIN || 'https://chibi.fanairi.top';
+const COMMUNITY_ORIGIN = process.env.COMMUNITY_ORIGIN || 'https://community.fanairi.top';
+const MAIN_ORIGIN = process.env.MAIN_ORIGIN || 'https://airi.fanairi.top';
+const NAV_ORIGIN = process.env.NAV_ORIGIN || 'https://fanairi.top';
 const SHARED_COOKIE_DOMAIN = process.env.SHARED_COOKIE_DOMAIN || '.fanairi.top';
 const WORLD_PAGE_ROUTES = new Map([
   ['/home', 'sekai/home.html'],
@@ -1248,6 +1258,34 @@ const WORLD_PAGE_ROUTES = new Map([
   ['/mychibi/', 'sekai/home.html'],
   ['/mychibi.html', 'sekai/home.html'],
 ]);
+const COMMUNITY_PAGE_ROUTES = new Map([
+  ['/community', 'community/illustrations.html'],
+  ['/community/', 'community/illustrations.html'],
+  ['/community/illustrations', 'community/illustrations.html'],
+  ['/community/illustrations.html', 'community/illustrations.html'],
+  ['/community/posts', 'community/posts.html'],
+  ['/community/posts.html', 'community/posts.html'],
+  ['/community/forum', 'community/forum.html'],
+  ['/community/forum.html', 'community/forum.html'],
+  ['/community/news', 'community/news.html'],
+  ['/community/news.html', 'community/news.html'],
+  ['/illustrations', 'community/illustrations.html'],
+  ['/illustrations.html', 'community/illustrations.html'],
+  ['/posts', 'community/posts.html'],
+  ['/posts.html', 'community/posts.html'],
+  ['/forum', 'community/forum.html'],
+  ['/forum.html', 'community/forum.html'],
+  ['/news', 'community/news.html'],
+  ['/news.html', 'community/news.html'],
+]);
+const LEGACY_COMMUNITY_PATHS = new Map([
+  ['/illustrations', '/illustrations'],
+  ['/illustrations.html', '/illustrations'],
+  ['/posts', '/posts'],
+  ['/posts.html', '/posts'],
+  ['/forum', '/forum'],
+  ['/forum.html', '/forum'],
+]);
 const LEGACY_WORLD_PATHS = new Set([
   '/sekai',
   '/sekai/',
@@ -1255,6 +1293,7 @@ const LEGACY_WORLD_PATHS = new Set([
   '/sekai/home/',
   '/sekai/home.html',
 ]);
+const LEGACY_CHIBI_PATHS = new Set(['/chibi', '/chibi/', '/chibi.html']);
 
 function worldPathFor(pathname) {
   return pathname.startsWith('/mychibi') ? '/mychibi' : '/home';
@@ -1268,6 +1307,8 @@ function isSiteAuthHost(hostname) {
   return (
     hostname === 'fanairi.top' ||
     hostname === 'www.fanairi.top' ||
+    hostname === 'airi.fanairi.top' ||
+    hostname === 'community.fanairi.top' ||
     hostname === 'chibi.fanairi.top'
   );
 }
@@ -1308,22 +1349,16 @@ const PAGE_ROUTES = new Map([
   ['/cards.html', 'cards.html'],
   ['/music', 'music.html'],
   ['/music.html', 'music.html'],
-  ['/illustrations', 'illustrations.html'],
-  ['/illustrations.html', 'illustrations.html'],
-  ['/forum', 'forum.html'],
-  ['/forum.html', 'forum.html'],
   ['/news', 'news.html'],
   ['/news.html', 'news.html'],
   ['/activities', 'activities.html'],
   ['/activities.html', 'activities.html'],
   ['/comic', 'comic.html'],
   ['/comic.html', 'comic.html'],
-  ['/chibi', 'chibi.html'],
-  ['/chibi.html', 'chibi.html'],
   ['/friends', 'friends.html'],
   ['/friends.html', 'friends.html'],
-  ['/posts', 'posts.html'],
-  ['/posts.html', 'posts.html'],
+  ['/nav', 'nav.html'],
+  ['/nav.html', 'nav.html'],
   ['/sekai', 'sekai/home.html'],
   ['/sekai/', 'sekai/home.html'],
   ['/sekai/home', 'sekai/home.html'],
@@ -1345,6 +1380,12 @@ const PAGE_ROUTES = new Map([
 
 const STATIC_MOUNTS = [
   { prefix: '/assets/', base: path.join(ROOT, 'assets'), allowed: ASSET_EXT, cache: 'no-cache' },
+  {
+    prefix: '/community/',
+    base: path.join(ROOT, 'community'),
+    allowed: ASSET_EXT,
+    cache: 'no-cache',
+  },
   {
     prefix: '/admin/res/',
     base: RES_DIR,
@@ -1421,49 +1462,37 @@ async function handleStatic(req, res, pathname) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false;
   const host = String(req.headers.host || '');
   const hostname = host.split(':')[0].toLowerCase();
+  const localHost =
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '::1' ||
+    hostname.endsWith('.localhost');
+  const navHost = hostname === 'fanairi.top' || hostname === 'www.fanairi.top';
+  const mainHost = hostname === 'airi.fanairi.top' || localHost;
+  const communityHost = hostname === 'community.fanairi.top';
   const chibiHost = hostname === 'chibi.fanairi.top';
-  const fanairiHost = /(^|\.)fanairi\.top$/i.test(hostname);
   const worldFile = WORLD_PAGE_ROUTES.get(pathname);
+  const communityFile = COMMUNITY_PAGE_ROUTES.get(pathname);
 
-  if (chibiHost && (pathname === '/' || pathname === '/index.html')) {
-    res.writeHead(302, { Location: '/home' });
-    res.end();
-    return true;
-  }
-  if (LEGACY_WORLD_PATHS.has(pathname) || (worldFile && fanairiHost && !chibiHost)) {
-    const target = worldPathFor(pathname);
-    const location = fanairiHost && !chibiHost ? `${CHIBI_ORIGIN}${target}` : target;
+  const redirect = (location) => {
     res.writeHead(302, { Location: location });
     res.end();
     return true;
+  };
+
+  // 静态资源优先匹配；没有扩展名的页面路径留给下面的页面路由
+  if ((hostname === 'airi.fanairi.top' || navHost) && (worldFile || LEGACY_WORLD_PATHS.has(pathname))) {
+    return redirect(`${CHIBI_ORIGIN}${worldPathFor(pathname)}`);
   }
-  if (worldFile) {
-    await serveFile(req, res, path.join(ROOT, worldFile));
-    return true;
+  if (localHost && LEGACY_WORLD_PATHS.has(pathname)) {
+    return redirect(worldPathFor(pathname));
   }
-  if (pathname === '/' || pathname === '/index.html') {
-    await serveFile(req, res, path.join(ROOT, 'index.html'));
-    return true;
-  }
-  const pageFile = PAGE_ROUTES.get(pathname);
-  if (pageFile) {
-    await serveFile(req, res, path.join(ROOT, pageFile));
-    return true;
-  }
-  if (pathname === '/favicon.ico') {
-    await serveFile(req, res, path.join(ROOT, 'assets/img/icon.svg'), {
-      cacheControl: 'public, max-age=86400',
-      contentType: 'image/svg+xml',
-    });
-    return true;
-  }
+
   for (const mount of STATIC_MOUNTS) {
     if (!pathname.startsWith(mount.prefix)) continue;
     const relative = pathname.slice(mount.prefix.length);
     const target = safeResolve(mount.base, relative);
-    if (!target || !mount.allowed.has(extOf(target))) {
-      throw new HttpError(404, '文件不存在', 'not_found');
-    }
+    if (!target || !mount.allowed.has(extOf(target))) continue;
     const contentType =
       mount.prefix === '/res/' && relative.startsWith('videos/')
         ? VIDEO_MIME[extOf(target)]
@@ -1471,6 +1500,110 @@ async function handleStatic(req, res, pathname) {
     await serveFile(req, res, target, { cacheControl: mount.cache, contentType });
     return true;
   }
+
+  if (pathname === '/footer.html') {
+    await serveFile(req, res, path.join(ROOT, 'footer.html'));
+    return true;
+  }
+
+  if (pathname === '/favicon.ico') {
+    await serveFile(req, res, path.join(ROOT, 'assets/img/icon.svg'), {
+      cacheControl: 'public, max-age=86400',
+      contentType: 'image/svg+xml',
+    });
+    return true;
+  }
+
+  if (hostname === 'www.fanairi.top' && pathname === '/') {
+    return redirect(`${NAV_ORIGIN}/`);
+  }
+
+  if (communityHost) {
+    if (pathname === '/' || pathname === '/index.html') return redirect('/illustrations');
+    if (communityFile) {
+      await serveFile(req, res, path.join(ROOT, communityFile));
+      return true;
+    }
+    if (pathname === '/community' || pathname === '/community/') return redirect('/illustrations');
+    if (pathname.startsWith('/docs/')) return redirect(`${MAIN_ORIGIN}${pathname}`);
+    return false;
+  }
+
+  if (navHost) {
+    if (pathname === '/' || pathname === '/index.html' || pathname === '/nav' || pathname === '/nav.html') {
+      await serveFile(req, res, path.join(ROOT, 'nav.html'));
+      return true;
+    }
+    if (LEGACY_COMMUNITY_PATHS.has(pathname)) {
+      return redirect(`${COMMUNITY_ORIGIN}${LEGACY_COMMUNITY_PATHS.get(pathname)}`);
+    }
+    if (LEGACY_CHIBI_PATHS.has(pathname)) {
+      return redirect(`${CHIBI_ORIGIN}/mychibi`);
+    }
+    if (LEGACY_WORLD_PATHS.has(pathname) || worldFile) {
+      return redirect(`${CHIBI_ORIGIN}${worldPathFor(pathname)}`);
+    }
+    const suffix = req.url.includes('?') ? `?${req.url.split('?')[1]}` : '';
+    return redirect(`${MAIN_ORIGIN}${pathname}${suffix}`);
+  }
+
+  if (chibiHost) {
+    if (pathname === '/' || pathname === '/index.html') return redirect('/home');
+    if (pathname === '/news' || pathname === '/news/' || pathname === '/news.html') {
+      await serveFile(req, res, path.join(ROOT, 'sekai/news.html'));
+      return true;
+    }
+    if (worldFile) {
+      await serveFile(req, res, path.join(ROOT, worldFile));
+      return true;
+    }
+    if (pathname.startsWith('/docs/')) return redirect(`${MAIN_ORIGIN}${pathname}`);
+    return false;
+  }
+
+  if (localHost && pathname.startsWith('/community') && communityFile) {
+    await serveFile(req, res, path.join(ROOT, communityFile));
+    return true;
+  }
+
+  if (mainHost) {
+    if (LEGACY_COMMUNITY_PATHS.has(pathname)) {
+      const target = LEGACY_COMMUNITY_PATHS.get(pathname);
+      return redirect(localHost ? `/community${target}` : `${COMMUNITY_ORIGIN}${target}`);
+    }
+    if (LEGACY_CHIBI_PATHS.has(pathname)) {
+      return redirect(localHost ? '/mychibi' : `${CHIBI_ORIGIN}/mychibi`);
+    }
+    if (worldFile) {
+      if (localHost) {
+        await serveFile(req, res, path.join(ROOT, worldFile));
+        return true;
+      }
+      return redirect(`${CHIBI_ORIGIN}${worldPathFor(pathname)}`);
+    }
+    if (LEGACY_WORLD_PATHS.has(pathname)) {
+      return redirect(localHost ? worldPathFor(pathname) : `${CHIBI_ORIGIN}${worldPathFor(pathname)}`);
+    }
+    if (pathname === '/sekai/news' || pathname === '/sekai/news/') {
+      await serveFile(req, res, path.join(ROOT, 'sekai/news.html'));
+      return true;
+    }
+    if (pathname === '/nav' || pathname === '/nav.html') {
+      await serveFile(req, res, path.join(ROOT, 'nav.html'));
+      return true;
+    }
+    if (pathname === '/') {
+      await serveFile(req, res, path.join(ROOT, 'index.html'));
+      return true;
+    }
+    const pageFile = PAGE_ROUTES.get(pathname);
+    if (pageFile) {
+      await serveFile(req, res, path.join(ROOT, pageFile));
+      return true;
+    }
+    return false;
+  }
+
   return false;
 }
 
@@ -1554,7 +1687,7 @@ async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`\n收到 ${signal}，正在保存会话与统计数据…`);
-  recordLog('info', `收到 ${signal}，服务正在关闭，运行日志将完整保存`);
+  recordLog('info', `收到 ${signal}，服务正在关闭，正在保存运行日志`);
   server.close();
   try {
     await Promise.all([
@@ -1582,11 +1715,7 @@ async function main() {
   await initSystemHistory();
   await getLibrary();
   server.listen(PORT, HOST, () => {
-    console.log('');
-    console.log('  ✿  桃井爱莉  FanAiri  ✿');
-    console.log(`  → http://localhost:${PORT}`);
-    console.log(`  → 控制后台：http://localhost:${PORT}/admin/`);
-    console.log('');
+    console.log('爱莉！');
   });
 }
 

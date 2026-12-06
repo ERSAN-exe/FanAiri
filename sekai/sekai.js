@@ -1,23 +1,59 @@
 (function () {
   const FA = window.FA || {};
+  const production = /(^|\.)fanairi\.top$/i.test(window.location.hostname);
+  const mainOrigin = 'https://airi.fanairi.top';
+  const communityOrigin = 'https://community.fanairi.top';
+  const chibiOrigin = 'https://chibi.fanairi.top';
+  const navOrigin = 'https://fanairi.top';
+  const mainUrl = (path = '/') => (production ? `${mainOrigin}${path}` : path);
+  const communityUrl = (path = '/illustrations') =>
+    production ? `${communityOrigin}${path}` : `/community${path}`;
+  const chibiUrl = (path = '/home') => (production ? `${chibiOrigin}${path}` : path);
+  const navUrl = () => (production ? `${navOrigin}/` : '/nav');
+  const sekaiNewsUrl = () => (production ? `${chibiOrigin}/news` : '/sekai/news');
 
   function syncDocsLinks() {
-    const production = /(^|\.)fanairi\.top$/i.test(window.location.hostname);
-    if (!production) return;
     document.querySelectorAll('[data-main-doc]').forEach((link) => {
-      const path = link.getAttribute('href') || '';
-      link.href = `https://fanairi.top${path}`;
+      const path = link.getAttribute('href') || '/docs/privacy';
+      link.href = production ? `${mainOrigin}${path}` : path;
     });
   }
 
   function syncMainLinks() {
-    const production = /(^|\.)fanairi\.top$/i.test(window.location.hostname);
+    document.querySelectorAll('[data-nav-home]').forEach((link) => {
+      link.href = navUrl();
+      link.dataset.externalConfirm = 'false';
+    });
     document.querySelectorAll('[data-main-home]').forEach((link) => {
-      link.href = production ? 'https://fanairi.top/' : '/';
+      link.href = mainUrl('/');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-main-page]').forEach((link) => {
+      link.href = mainUrl(link.dataset.mainPage || '/');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-community-home]').forEach((link) => {
+      link.href = communityUrl('/illustrations');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-community-page]').forEach((link) => {
+      link.href = communityUrl(link.dataset.communityPage || '/illustrations');
       link.dataset.externalConfirm = 'false';
     });
     document.querySelectorAll('[data-main-forum]').forEach((link) => {
-      link.href = production ? 'https://fanairi.top/forum' : '/forum';
+      link.href = communityUrl('/forum');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-sekai-home]').forEach((link) => {
+      link.href = chibiUrl('/home');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-sekai-my]').forEach((link) => {
+      link.href = chibiUrl('/mychibi');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-sekai-news]').forEach((link) => {
+      link.href = sekaiNewsUrl();
       link.dataset.externalConfirm = 'false';
     });
   }
@@ -53,6 +89,9 @@
     }
     if (FA.ui && typeof FA.ui.initDialogs === 'function') FA.ui.initDialogs();
     if (FA.ui && typeof FA.ui.initNav === 'function') FA.ui.initNav();
+    if (FA.announcements && document.getElementById('announcementList')) {
+      await FA.announcements.mount();
+    }
     if (FA.support && typeof FA.support.mount === 'function') FA.support.mount();
     if (FA.chibi && typeof FA.chibi.mountSekai === 'function') {
       await FA.chibi.mountSekai();

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FanAiri 起始页</title>
+  <meta name="description" content="FanAiri有三个页面！选择一个你想要的功能吧">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <script src="/assets/js/boot.js"></script>
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/nav.css">
+</head>
+<body data-page="nav" data-shell="auth-only">
+  <div class="bg-decor" aria-hidden="true">
+    <span class="bg-blob blob-a"></span>
+    <span class="bg-blob blob-b"></span>
+    <span class="bg-blob blob-c"></span>
+    <span class="bg-dots"></span>
+  </div>
+
+  <header class="site-header" id="siteHeader">
+    <div class="container header-inner">
+      <a class="brand" href="/" aria-label="FanAiri 导航">
+        <span class="brand-mark" aria-hidden="true"><img src="/assets/img/icon.svg" alt=""></span>
+        <span class="brand-text">
+          <strong>桃井爱莉</strong>
+          <small>FanAiri</small>
+        </span>
+      </a>
+      <div class="header-actions">
+        <div id="authSlot" class="auth-slot"></div>
+      </div>
+    </div>
+  </header>
+
+  <main id="mainContent">
+    <section class="section nav-portal">
+      <div class="container">
+        <header class="portal-head">
+          <span class="eyebrow">FANAIRI PORTAL</span>
+          <h1>选择一个页面</h1>
+          <p>FanAiri有三个页面！选择一个你想要的功能吧</p>
+        </header>
+
+        <section class="portal-announcement" id="navAnnouncement" aria-live="polite" hidden>
+          <div class="portal-announcement-main">
+            <span class="portal-announcement-label">LATEST NEWS</span>
+            <h2 id="navAnnouncementTitle">—</h2>
+            <p id="navAnnouncementExcerpt"></p>
+          </div>
+          <div class="portal-announcement-meta">
+            <time id="navAnnouncementTime"></time>
+            <a href="/news" data-main-page="/news" id="navAnnouncementLink">查看公告 ↗</a>
+          </div>
+        </section>
+
+        <div class="portal-grid">
+          <a class="portal-card" href="/" data-main-home>
+            <span class="portal-icon"><img src="/assets/img/icon.svg" alt=""></span>
+            <span class="portal-kicker">MAIN SITE</span>
+            <h2>主站</h2>
+            <p>角色资料、卡面、音乐、活动与四格漫画</p>
+            <span class="portal-link">airi.fanairi.top ↗</span>
+          </a>
+
+          <a class="portal-card" href="/home" data-sekai-home>
+            <span class="portal-icon portal-icon-world"><img src="/assets/img/icon.svg" alt=""></span>
+            <span class="portal-kicker">SEKAI ROOM</span>
+            <h2>「世界」小屋</h2>
+            <p>与地图小人互动</p>
+            <span class="portal-link">chibi.fanairi.top ↗</span>
+          </a>
+
+          <a class="portal-card" href="/community/illustrations" data-community-home>
+            <span class="portal-icon portal-icon-community"><img src="/assets/img/icon.svg" alt=""></span>
+            <span class="portal-kicker">COMMUNITY</span>
+            <h2>社区</h2>
+            <p>插画、帖子与聊天室</p>
+            <span class="portal-link">community.fanairi.top ↗</span>
+          </a>
+        </div>
+
+        <section class="portal-links" aria-labelledby="portalLinksTitle">
+          <header class="portal-links-head">
+            <span class="eyebrow">Extra</span>
+            <h2 id="portalLinksTitle">友情链接</h2>
+          </header>
+
+          <div class="friend-links-grid">
+            <a class="friend-link-card" href="https://sekai.best/" target="_blank" rel="noopener noreferrer">
+              <img class="friend-link-icon" src="/res/pictures/sekai-viewer.png" alt="SekaiViewer 图标" loading="lazy">
+              <div>
+                <h3>SekaiViewer</h3>
+                <p>pjsk资产全收集</p>
+                <span>访问网站 ↗</span>
+              </div>
+            </a>
+
+            <a class="friend-link-card" href="https://pjsk.moe/" target="_blank" rel="noopener noreferrer">
+              <img class="friend-link-icon" src="/res/pictures/moesekai.png" alt="MoeSekai 图标" loading="lazy">
+              <div>
+                <h3>MoeSekai</h3>
+                <p>新兴的pjsk百科</p>
+                <span>访问网站 ↗</span>
+              </div>
+            </a>
+
+            <a class="friend-link-card" href="https://haruki.seiunx.com/" target="_blank" rel="noopener noreferrer">
+              <img class="friend-link-icon" src="/res/pictures/haruki.png" alt="Haruki工具箱图标" loading="lazy">
+              <div>
+                <h3>Haruki工具箱</h3>
+                <p>烤批必备超强Bot</p>
+                <span>访问网站 ↗</span>
+              </div>
+            </a>
+          </div>
+
+          <div class="friend-extra-grid">
+            <article class="friend-link-card friend-group-card">
+              <img class="friend-link-icon" src="/assets/img/icon.svg" alt="FanAiri 站点图标" loading="lazy">
+              <div>
+                <h3>FanAiri网站官方群</h3>
+                <p>欢迎加入官方交流群！你的加入就是对本网站的大力支持！</p>
+                <div class="friend-group-line">
+                  <strong>QQ 群：116348762</strong>
+                  <button class="btn btn-ghost" type="button" id="copyQQGroupBtn">复制群号</button>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="portal-sponsors" id="navSponsors" hidden>
+          <header class="portal-sponsors-head">
+            <span class="eyebrow">SPONSORS</span>
+            <h2>赞助者名单</h2>
+            <p>感谢每一位支持 FanAiri 的赞助者</p>
+          </header>
+          <div class="sponsor-list" id="navSponsorList" aria-live="polite"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <div id="navFooterMount"></div>
+
+  <script src="/assets/js/shell.js?v=20261206-5"></script>
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js?v=20261205-3"></script>
+  <script src="/assets/js/auth.js?v=20261205-3"></script>
+  <script src="/assets/js/nav.js?v=20261206-4"></script>
+</body>
+</html>

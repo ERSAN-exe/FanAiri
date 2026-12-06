@@ -30,21 +30,17 @@
     '/assets/js/player.js',
     '/assets/js/app.js',
   ]);
-  const SITE_PAGES = new Set(['/', '/index.html', '/trivia', '/cards', '/music', '/illustrations', '/forum', '/news', '/activities', '/comic', '/chibi', '/friends', '/posts']);
+  const SITE_PAGES = new Set(['/', '/index.html', '/trivia', '/cards', '/music', '/news', '/activities', '/comic', '/friends']);
   const PATH_PAGE = {
     '/': 'home',
     '/index.html': 'home',
     '/trivia': 'trivia',
     '/cards': 'cards',
     '/music': 'music',
-    '/illustrations': 'illustrations',
-    '/forum': 'forum',
     '/news': 'news',
     '/activities': 'activities',
     '/comic': 'comic',
-    '/chibi': 'chibi',
     '/friends': 'friends',
-    '/posts': 'posts',
   };
   const UPDATE_PAGE_KEY = {
     illustrations: 'illustrations',

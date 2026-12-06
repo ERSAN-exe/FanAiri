@@ -44,7 +44,8 @@
   }
 
   function workSharePath(work) {
-    return `/illustrations?work=${encodeURIComponent(work.id)}`;
+    const base = window.location.pathname.startsWith('/community') ? '/community' : '';
+    return `${base}/illustrations?work=${encodeURIComponent(work.id)}`;
   }
 
   function makeShareButton(work, className, label = '分享') {

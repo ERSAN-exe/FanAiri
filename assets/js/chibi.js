@@ -2181,15 +2181,31 @@
 
   function syncSiteLinks() {
     const production = /(^|\.)fanairi\.top$/i.test(window.location.hostname);
+    const mainOrigin = 'https://airi.fanairi.top';
+    const communityOrigin = 'https://community.fanairi.top';
+    const communityUrl = (path) =>
+      production ? `${communityOrigin}${path}` : `/community${path}`;
     document.querySelectorAll('[data-sekai-home]').forEach((link) => {
       link.href = production ? 'https://chibi.fanairi.top/home' : '/home';
       link.dataset.externalConfirm = 'false';
     });
+    document.querySelectorAll('[data-sekai-my]').forEach((link) => {
+      link.href = production ? 'https://chibi.fanairi.top/mychibi' : '/mychibi';
+      link.dataset.externalConfirm = 'false';
+    });
     document.querySelectorAll('[data-main-home]').forEach((link) => {
-      link.href = production ? 'https://fanairi.top/' : '/';
+      link.href = production ? `${mainOrigin}/` : '/';
     });
     document.querySelectorAll('[data-main-forum]').forEach((link) => {
-      link.href = production ? 'https://fanairi.top/forum' : '/forum';
+      link.href = communityUrl('/forum');
+    });
+    document.querySelectorAll('[data-community-home]').forEach((link) => {
+      link.href = communityUrl('/illustrations');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-community-page]').forEach((link) => {
+      link.href = communityUrl(link.dataset.communityPage || '/illustrations');
+      link.dataset.externalConfirm = 'false';
     });
   }
 

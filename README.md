@@ -53,7 +53,6 @@
 - **聊天室**：此页面提供即时信息聊天功能，用户发送的内容可在2 分钟内撤回
 支持发送表情包 以及查找聊天记录
 - **帖子**：用户可在此发布帖子，帖子内容可使用MarkDown格式
-- **公告页**：公告与赞助者名单
 - **消息通知**：消息通知窗口会显示作品审核状态、评论、点赞
 - **账号**：昵称/简介/头像 与 账号安全的管理功能
 - **友情链接**：[SekaiViewer](https://sekai.best/) [MoeSekai](https://pjsk.moe/zh-cn/) [Haruki 工具箱](https://haruki.seiunx.com/) QQ 群和爱莉 GIF表情 下载
@@ -81,7 +80,11 @@
 
 ### 网站链接：
 
-[![主站](https://img.shields.io/badge/主站-fanairi.top-FFAACC?style=for-the-badge&logo=googlechrome&logoColor=white)](https://fanairi.top)
+[![导航](https://img.shields.io/badge/导航-fanairi.top-FFAACC?style=for-the-badge&logo=googlechrome&logoColor=white)](https://fanairi.top)
+
+[![主站](https://img.shields.io/badge/主站-airi.fanairi.top-FFAACC?style=for-the-badge&logo=googlechrome&logoColor=white)](https://airi.fanairi.top)
+
+[![社区](https://img.shields.io/badge/社区-community.fanairi.top-99CCFF?style=for-the-badge&logo=googlechrome&logoColor=white)](https://community.fanairi.top)
 
 [![世界小屋](https://img.shields.io/badge/世界小屋-chibi.fanairi.top-33CCBB?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chibi.fanairi.top/home)
 
@@ -98,8 +101,6 @@
 [![Pull Request](https://img.shields.io/badge/Pull%20Request-提交代码-green?style=for-the-badge&logo=github)](https://github.com/ERSAN-exe/FanAiri/pulls)
 
 [![Feature Request](https://img.shields.io/badge/Feature%20Request-新功能建议-blue?style=for-the-badge&logo=lightbulb)](https://github.com/ERSAN-exe/FanAiri/discussions)
-
-
 
 # 说明
 

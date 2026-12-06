@@ -16,21 +16,27 @@
 
 ```text
 FanAiri/
+├─ nav.html                   导航页
 ├─ index.html                 主站主页
 ├─ trivia.html                小知识 / 角色资料
 ├─ cards.html                 卡面一览
 ├─ music.html                 音乐
-├─ illustrations.html         插画
-├─ forum.html                 聊天室
 ├─ news.html                  公告
-├─ posts.html                 帖子
 ├─ activities.html            活动
 ├─ comic.html                 四格漫画
-├─ chibi.html                 我的小人
 ├─ friends.html               友情链接
+├─ footer.html                主站页脚
+├─ community/                 社区
+│  ├─ illustrations.html      插画
+│  ├─ posts.html              帖子
+│  ├─ forum.html              聊天室
+│  ├─ news.html               公告
+│  ├─ community.js
+│  └─ footer.html             社区页脚
 ├─ docs/                      隐私政策、用户协议、社区规范等
 ├─ sekai/                     「世界」小屋
 │  ├─ home.html               /home 与 /mychibi 共用页面
+│  ├─ news.html               公告
 │  ├─ sekai.css
 │  ├─ sekai.js
 │  ├─ footer.html
@@ -42,8 +48,8 @@ FanAiri/
 │     └─ …                    其他世界小屋素材
 ├─ admin/                     后台 CSS / JS
 ├─ assets/
-│  ├─ css/                    tokens.css · layout.css · components.css
-│  ├─ js/                     boot · shell · config · api · ui · auth · …
+│  ├─ css/                    tokens.css · layout.css · components.css · nav.css
+│  ├─ js/                     boot · shell · config · api · ui · auth · nav · …
 │  ├─ chibi/                  主站爱莉 Spine、Pixi 运行时
 │  └─ img/
 ├─ lib/                       服务端模块（auth、http、posts、chibi、admin…）
@@ -96,7 +102,17 @@ res/
 
 # 页面与路由
 
+## 导航页
+
+`fanairi.top` 只提供导航页，顶部保留站点图标、标题和用户头像。
+
+| 路径 | 页面 |
+| --- | --- |
+| `/` | 主站、社区、「世界」小屋卡片与友情链接 |
+
 ## 主站
+
+`airi.fanairi.top`
 
 | 路径 | 页面 |
 | --- | --- |
@@ -104,38 +120,48 @@ res/
 | `/trivia` | 小知识与角色资料 |
 | `/cards` | 卡面一览与卡面详情 |
 | `/music` | 音乐播放与跨页迷你播放器 |
-| `/illustrations` | 插画画廊、投稿、评论与点赞 |
-| `/forum` | 聊天室 |
 | `/news` | 公告 |
-| `/posts` | 帖子、评论、点赞、分享 |
 | `/activities` | 活动列表与箱曲 |
 | `/comic` | 四格漫画 |
-| `/chibi` | 我的小人、服装、好感度与互动统计 |
 | `/friends` | 友情链接、QQ 群与爱莉动图 |
 | `/docs/*` | 隐私政策、用户协议、社区规范等 |
 | `/admin/` | 仅在 `admin.fanairi.top` 或本地开发中提供 |
+
+## 社区
+
+`community.fanairi.top`；本地开发使用 `/community/*`。
+
+| 路径 | 页面 |
+| --- | --- |
+| `/illustrations` | 插画画廊、投稿、评论与点赞 |
+| `/posts` | 帖子、评论、点赞、分享 |
+| `/forum` | 聊天室 |
+| `/news` | 公告与赞助者名单 |
 
 ## 「世界」小屋
 
 | 路径 | 说明 |
 | --- | --- |
 | `/home` | 世界小屋公共房间 |
-| `/mychibi` | 我的小屋 |
+| `/mychibi` | 我的小屋、服装与好感度 |
+| `/news` | 公告与赞助者名单 |
 
 > - 主站的 `/sekai/home`、`/sekai/`、`/home`、`/mychibi` 会跳转到 `chibi.fanairi.top` 对应路径
 > - `chibi.fanairi.top/` 跳转到 `chibi.fanairi.top/home`
 > - `chibi.fanairi.top/sekai/home` 跳转到 `chibi.fanairi.top/home`
-> - 本地开发时 `/sekai/home` 跳转到 `/home`，`/home` 与 `/mychibi` 
+> - 本地开发时 `/sekai/home` 跳转到 `/home`，`/home` 与 `/mychibi` 直接由同一进程提供
 
 ---
 
 # 架构
 
-生产环境使用三个域名，由**同一个 Node.js 进程**提供服务：
+生产环境使用五个域名，由**同一个 Node.js 进程**提供服务：
 
 ```text
-https://fanairi.top          主站
+https://fanairi.top          导航页
 https://www.fanairi.top      跳转到 fanairi.top
+https://airi.fanairi.top     主站
+https://community.fanairi.top 社区
 https://admin.fanairi.top    独立管理后台
 https://chibi.fanairi.top    「世界」小屋
 ```
@@ -143,9 +169,10 @@ https://chibi.fanairi.top    「世界」小屋
 ```text
 浏览器
   ├─ fanairi.top ───────────┐
-  ├─ admin.fanairi.top ─────┼─ Nginx ─ 127.0.0.1:3000 ─ server.mjs
-  └─ chibi.fanairi.top ─────┘                         ├─ /api/*
-                                                      ├─ /assets/*
+  ├─ airi.fanairi.top ──────┤
+  ├─ community.fanairi.top ─┼─ Nginx ─ 127.0.0.1:3000 ─ server.mjs
+  ├─ admin.fanairi.top ─────┤                         ├─ /api/*
+  └─ chibi.fanairi.top ─────┘                         ├─ /assets/*
                                                       ├─ /sekai/*
                                                       └─ UsrContent/*
 ```
@@ -257,8 +284,14 @@ npm run thumbs     # 批量预生成缩略图（需要 Python 3 + Pillow）
 
 ```text
 http://localhost:3000/                     主站
+http://localhost:3000/nav                  导航页
+http://localhost:3000/community/illustrations  社区 · 插画
+http://localhost:3000/community/posts      社区 · 帖子
+http://localhost:3000/community/forum      社区 · 聊天室
+http://localhost:3000/community/news       社区 · 公告
 http://localhost:3000/home                 「世界」小屋
 http://localhost:3000/mychibi              世界小屋 · 我的小屋
+http://localhost:3000/sekai/news           世界小屋 · 公告
 http://localhost:3000/admin/               控制后台
 http://localhost:3000/docs/privacy         用户政策
 ```
@@ -277,13 +310,15 @@ EMAIL_DEV_MODE=1 npm start #临时启用开发验证码
 Ubuntu 22.04 / 24.04 LTS，至少 2 核 CPU、2GB 内存,10G 磁盘用于容纳代码、`res/` 素材、`UsrContent/` 数据、备份和日志
 
 ```text
-fanairi.top          主站
-www.fanairi.top      跳转到主域名
+fanairi.top          导航页
+www.fanairi.top      跳转到 fanairi.top
+airi.fanairi.top     主站
+community.fanairi.top 社区
 admin.fanairi.top    独立后台
 chibi.fanairi.top    「世界」小屋
 ```
 
-所有域名解析到同一台服务器；Node 只监听 `127.0.0.1:3000`，Nginx 根据 Host 区分主站、后台和「世界」小屋
+所有域名解析到同一台服务器；Node 只监听 `127.0.0.1:3000`，Nginx 根据 Host 区分导航页、主站、社区、后台和「世界」小屋
 
 ## 服务器初始化
 
@@ -327,9 +362,10 @@ rsync -av --progress ./res/ user@server:/opt/fanairi/res/
 | `TZ` | 系统时区 |  `Asia/Shanghai` |
 | `TRUST_PROXY` | 空 | 设为 `1` 后仅信任本机 Nginx 的 `X-Real-IP` |
 | `COOKIE_SECURE` | 空 | 设为 `1` 后 Cookie 带 `Secure`，必须配合 HTTPS |
-| `PUBLIC_SITE_URL` | 自动推断 | 邮件中的公开主站地址，例如 `https://fanairi.top` |
+| `PUBLIC_SITE_URL` | 自动推断 | 邮件中的公开主站地址，例如 `https://airi.fanairi.top` |
+| `COMMUNITY_ORIGIN` | `https://community.fanairi.top` | 社区生产域名 |
 | `CHIBI_ORIGIN` | `https://chibi.fanairi.top` | 「世界」小屋生产域名 |
-| `SHARED_COOKIE_DOMAIN` | `.fanairi.top` | 主站与世界小屋共享登录 Cookie 的域名 |
+| `SHARED_COOKIE_DOMAIN` | `.fanairi.top` | 主站、社区与世界小屋共享登录 Cookie 的域名 |
 | `ADMIN_USER` | 空 | 可选的额外管理员用户名站长账号由种子数据内置 |
 | `EMAIL_CODE_SECRET` | 内置本地值 | 验证码哈希密钥，生产必须改成随机长字符串 |
 | `EMAIL_DEV_MODE` | 空 | 本地开发验证码模式生产自动忽略 |
@@ -360,7 +396,8 @@ TZ=Asia/Shanghai
 TRUST_PROXY=1
 COOKIE_SECURE=1
 
-PUBLIC_SITE_URL=https://fanairi.top
+PUBLIC_SITE_URL=https://airi.fanairi.top
+COMMUNITY_ORIGIN=https://community.fanairi.top
 CHIBI_ORIGIN=https://chibi.fanairi.top
 SHARED_COOKIE_DOMAIN=.fanairi.top
 
@@ -434,6 +471,8 @@ sudo systemctl status fanairi
 sudo certbot --nginx \
   -d fanairi.top \
   -d www.fanairi.top \
+  -d airi.fanairi.top \
+  -d community.fanairi.top \
   -d admin.fanairi.top \
   -d chibi.fanairi.top
 ```
@@ -445,7 +484,7 @@ sudo certbot renew --dry-run
 sudo systemctl status certbot.timer
 ```
 
-## Nginx：主站
+## Nginx：导航页
 
 ```nginx
 server {
@@ -457,6 +496,84 @@ server {
 server {
     listen 443 ssl http2;
     server_name fanairi.top www.fanairi.top;
+
+    ssl_certificate     /etc/letsencrypt/live/fanairi.top/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/fanairi.top/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    client_max_body_size 16m;
+    server_tokens off;
+
+    location = /admin { return 404; }
+    location ^~ /admin/ { return 404; }
+    location ^~ /api/admin/ { return 404; }
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }
+}
+```
+
+## Nginx：主站
+
+```nginx
+server {
+    listen 80;
+    server_name airi.fanairi.top;
+    return 301 https://airi.fanairi.top$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name airi.fanairi.top;
+
+    ssl_certificate     /etc/letsencrypt/live/fanairi.top/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/fanairi.top/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    client_max_body_size 16m;
+    server_tokens off;
+
+    location = /admin { return 404; }
+    location ^~ /admin/ { return 404; }
+    location ^~ /api/admin/ { return 404; }
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }
+}
+```
+
+## Nginx：社区
+
+```nginx
+server {
+    listen 80;
+    server_name community.fanairi.top;
+    return 301 https://community.fanairi.top$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name community.fanairi.top;
 
     ssl_certificate     /etc/letsencrypt/live/fanairi.top/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/fanairi.top/privkey.pem;
@@ -551,7 +668,7 @@ server {
 }
 ```
 
-## Nginx：「世界」小屋子域名
+## Nginx：「世界」小屋
 
 ```nginx
 server {

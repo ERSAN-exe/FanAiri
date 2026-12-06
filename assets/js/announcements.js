@@ -178,7 +178,7 @@
       icon.src = '/assets/img/icon.svg';
       icon.alt = '';
       icon.loading = 'lazy';
-      emptyNode.append(icon, el('p', '', '暂时没有公告，先去看看爱莉吧'));
+      emptyNode.append(icon, el('p', '', '暂时没有公告'));
       list.appendChild(emptyNode);
       renderSponsors();
       return;

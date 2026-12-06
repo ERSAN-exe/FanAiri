@@ -1052,6 +1052,27 @@ body.nav-open {
   flex-shrink: 0;
 }
 
+.footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 14px 0 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+}
+
+.footer-nav a {
+  color: var(--ink-soft);
+  font-size: 11px;
+  text-decoration: none;
+}
+
+.footer-nav a:hover {
+  color: var(--pink-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .footer-small {
   font-family: var(--font-display);
   letter-spacing: 0.06em;

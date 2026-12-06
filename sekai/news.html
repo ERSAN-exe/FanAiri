@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>公告 ｜ 「世界」小屋 FanAiri</title>
+  <meta name="description" content="「世界」小屋公告与赞助者名单">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/sekai/sekai.css?v=20261204-2">
+</head>
+<body class="sekai-page" data-page="sekai-news" data-shell="auth-only">
+  <header class="site-header" id="siteHeader">
+    <div class="container header-inner">
+      <a class="brand" href="/home" aria-label="「世界」小屋">
+        <span class="brand-mark" aria-hidden="true"><img src="/assets/img/icon.svg" alt=""></span>
+        <span class="brand-text">
+          <strong>「世界」小屋</strong>
+          <small>桃井爱莉 · FanAiri</small>
+        </span>
+      </a>
+      <nav class="main-nav" id="mainNav" aria-label="「世界」小屋导航">
+        <a href="/home" class="nav-link">「世界」小屋</a>
+        <a href="/mychibi" class="nav-link">我的小屋</a>
+        <a href="/news" class="nav-link is-active" aria-current="page" data-sekai-news>公告</a>
+        <a href="/" class="nav-link" data-main-home>前往主站 ↗</a>
+        <a href="/community/illustrations" class="nav-link" data-community-home>社区 ↗</a>
+      </nav>
+      <div class="header-actions">
+        <div id="authSlot" class="auth-slot"></div>
+        <button class="nav-toggle" id="navToggle" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="navDrawer">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+  <aside class="nav-drawer" id="navDrawer" aria-label="「世界」小屋导航" aria-hidden="true">
+    <div class="nav-drawer-head">
+      <div class="nav-drawer-title">
+        <span class="nav-drawer-eyebrow">SEKAI ROOM</span>
+        <strong>「世界」小屋</strong>
+      </div>
+    </div>
+    <a href="/home" class="nav-link">「世界」小屋</a>
+    <a href="/mychibi" class="nav-link">我的小屋</a>
+    <a href="/news" class="nav-link is-active" aria-current="page" data-sekai-news>公告</a>
+    <a href="/" class="nav-link" data-main-home>前往主站↗</a>
+    <a href="/community/illustrations" class="nav-link" data-community-home>社区 ↗</a>
+    <div class="nav-drawer-foot">
+      <span>桃井爱莉 · FanAiri</span>
+    </div>
+  </aside>
+  <div class="nav-backdrop" id="navBackdrop" aria-hidden="true" hidden></div>
+
+  <main class="container sekai-main" id="mainContent">
+    <section class="sekai-panel" id="sekai-news">
+      <header class="sekai-section-head">
+        <div>
+          <span class="eyebrow">NEWS</span>
+          <h1>公告</h1>
+          <p class="section-sub">公告会显示在这里</p>
+        </div>
+      </header>
+
+      <div class="announcement-list" id="announcementList" aria-live="polite"></div>
+      <div class="empty-state empty-compact" id="announcementEmpty" hidden>
+        <img class="empty-icon-img" src="/assets/img/icon.svg" alt="">
+        <p>暂时没有公告</p>
+      </div>
+
+      <section class="sponsor-section" id="sponsors">
+        <header class="sekai-section-head">
+          <div>
+            <span class="eyebrow">SPONSORS</span>
+            <h2>赞助者名单</h2>
+            <p class="section-sub">衷心感谢每一位赞助者！！</p>
+          </div>
+        </header>
+        <div class="sponsor-list" id="sponsorList" aria-live="polite">
+          <p class="sponsor-empty">赞助者名单暂时为空</p>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div id="sekaiFooterMount"></div>
+
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js?v=20261205-3"></script>
+  <script src="/assets/js/shell.js?v=20261206-5"></script>
+  <script src="/assets/js/auth.js?v=20261205-3"></script>
+  <script src="/assets/js/reactions.js"></script>
+  <script src="/assets/js/markdown.js"></script>
+  <script src="/assets/js/announcements.js"></script>
+  <script src="/sekai/sekai.js?v=20261206-2"></script>
+</body>
+</html>

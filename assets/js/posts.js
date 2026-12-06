@@ -82,7 +82,8 @@
   }
 
   function postSharePath(post) {
-    return `/posts?post=${encodeURIComponent(post.id)}`;
+    const base = window.location.pathname.startsWith('/community') ? '/community' : '';
+    return `${base}/posts?post=${encodeURIComponent(post.id)}`;
   }
 
   function makeShareButton(post, className) {

@@ -1,0 +1,77 @@
+(function () {
+  const FA = (window.FA = window.FA || {});
+  const production = /(^|\.)fanairi\.top$/i.test(window.location.hostname);
+  const mainOrigin = 'https://airi.fanairi.top';
+  const communityOrigin = 'https://community.fanairi.top';
+  const chibiOrigin = 'https://chibi.fanairi.top';
+  const navOrigin = 'https://fanairi.top';
+
+  const mainUrl = (path = '/') => (production ? `${mainOrigin}${path}` : path);
+  const communityUrl = (path = '/illustrations') =>
+    production ? `${communityOrigin}${path}` : `/community${path}`;
+  const chibiUrl = (path = '/home') => (production ? `${chibiOrigin}${path}` : path);
+  const navUrl = () => (production ? `${navOrigin}/` : '/nav');
+
+  function syncSiteLinks() {
+    document.querySelectorAll('[data-nav-home]').forEach((link) => {
+      link.href = navUrl();
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-main-home]').forEach((link) => {
+      link.href = mainUrl('/');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-main-page]').forEach((link) => {
+      link.href = mainUrl(link.dataset.mainPage || '/');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-main-doc]').forEach((link) => {
+      const path = link.getAttribute('href') || '/docs/privacy';
+      link.href = production ? `${mainOrigin}${path}` : path;
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-sekai-home]').forEach((link) => {
+      link.href = chibiUrl('/home');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-sekai-my]').forEach((link) => {
+      link.href = chibiUrl('/mychibi');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-community-home]').forEach((link) => {
+      link.href = communityUrl('/illustrations');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-community-page]').forEach((link) => {
+      link.href = communityUrl(link.dataset.communityPage || '/illustrations');
+      link.dataset.externalConfirm = 'false';
+    });
+  }
+
+  async function start() {
+    FA.ui.initDialogs();
+    FA.ui.initNav();
+    syncSiteLinks();
+
+    FA.auth.init();
+    await FA.auth.refresh().catch(() => {});
+
+    const page = document.body.dataset.page || '';
+    if (page === 'illustrations' && FA.works) await FA.works.mount();
+    if (page === 'posts' && FA.posts) await FA.posts.mount();
+    if (page === 'forum') {
+      if (FA.chat) FA.chat.mount();
+      if (FA.online) FA.online.init();
+    }
+    if (page === 'news' && FA.announcements) await FA.announcements.mount();
+
+    FA.ui.initReveal();
+    FA.ui.replayPageEntrance?.();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => start().catch((error) => console.error('[community]', error)));
+  } else {
+    start().catch((error) => console.error('[community]', error));
+  }
+})();

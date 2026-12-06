@@ -3,27 +3,42 @@
   const production = /(^|\.)fanairi\.top$/i.test(window.location.hostname);
   const shellMode = document.body.dataset.shell || 'full';
   const authOnly = shellMode === 'auth-only';
+  const communityMode = shellMode === 'community';
   const skipFooter = shellMode === 'sekai';
   const compactAtLoad = window.matchMedia('(max-width: 960px)').matches;
-  const navItems = [
-    { id: 'home', href: '/', label: '主页' },
-    { id: 'trivia', href: '/trivia', label: '小知识' },
-    { id: 'cards', href: '/cards', label: '卡面一览' },
-    { id: 'music', href: '/music', label: '音乐' },
-    { id: 'illustrations', href: '/illustrations', label: '插画', updateKey: 'illustrations' },
-    { id: 'forum', href: '/forum', label: '聊天室', updateKey: 'chat' },
-    { id: 'posts', href: '/posts', label: '帖子', updateKey: 'posts' },
-    { id: 'news', href: '/news', label: '公告', updateKey: 'announcements' },
-    { id: 'activities', href: '/activities', label: '活动' },
-    { id: 'comic', href: '/comic', label: '四格漫画' },
-    { id: 'chibi', href: '/chibi', label: '我的小人' },
-    { id: 'friends', href: '/friends', label: '友情链接' },
-    {
-      id: 'sekai',
-      href: production ? 'https://chibi.fanairi.top/home' : '/home',
-      label: '「世界」小屋 ↗',
-    },
-  ];
+  const mainOrigin = 'https://airi.fanairi.top';
+  const communityOrigin = 'https://community.fanairi.top';
+  const chibiOrigin = 'https://chibi.fanairi.top';
+  const navOrigin = 'https://fanairi.top';
+  const navUrl = () => (production ? `${navOrigin}/` : '/nav');
+  const mainUrl = (path = '/') => (production ? `${mainOrigin}${path}` : path);
+  const communityUrl = (path = '/illustrations') =>
+    production ? `${communityOrigin}${path}` : `/community${path}`;
+  const chibiUrl = (path = '/home') => (production ? `${chibiOrigin}${path}` : path);
+  const brandTitle = communityMode ? 'FanAiri社区' : 'FanAiri';
+  const brandSubtitle = communityMode ? '桃井爱莉 · FanAiri' : '桃井爱莉 · FanAiri';
+  const brandHref = communityMode ? communityUrl('/illustrations') : mainUrl('/');
+  const navItems = communityMode
+    ? [
+        { id: 'illustrations', href: communityUrl('/illustrations'), label: '插画' },
+        { id: 'posts', href: communityUrl('/posts'), label: '帖子' },
+        { id: 'forum', href: communityUrl('/forum'), label: '聊天室' },
+        { id: 'news', href: communityUrl('/news'), label: '公告' },
+        { id: 'main', href: mainUrl('/'), label: '主站 ↗' },
+        { id: 'sekai', href: chibiUrl('/home'), label: '「世界」小屋 ↗' },
+      ]
+    : [
+        { id: 'home', href: '/', label: '主页' },
+        { id: 'trivia', href: '/trivia', label: '小知识' },
+        { id: 'cards', href: '/cards', label: '卡面一览' },
+        { id: 'music', href: '/music', label: '音乐' },
+        { id: 'news', href: '/news', label: '公告', updateKey: 'announcements' },
+        { id: 'activities', href: '/activities', label: '活动' },
+        { id: 'comic', href: '/comic', label: '四格漫画' },
+        { id: 'friends', href: '/friends', label: '友情链接' },
+        { id: 'community', href: communityUrl('/illustrations'), label: '社区 ↗' },
+        { id: 'sekai', href: chibiUrl('/home'), label: '「世界」小屋 ↗' },
+      ];
 
   const navLinks = navItems
     .map(
@@ -49,11 +64,11 @@
     <a class="skip-link" href="#mainContent">跳到主要内容</a>
     <header class="site-header${compactAtLoad ? ' is-nav-compact' : ''}" id="siteHeader">
       <div class="container header-inner">
-        <a class="brand" href="/" aria-label="回到首页">
+        <a class="brand" href="${brandHref}" aria-label="${communityMode ? '回到社区首页' : '回到首页'}">
           <span class="brand-mark" aria-hidden="true"><img src="/assets/img/icon.svg" alt=""></span>
           <span class="brand-text">
-            <strong>桃井爱莉</strong>
-            <small> FanAiri</small>
+            <strong>${brandTitle}</strong>
+            <small>${brandSubtitle}</small>
           </span>
         </a>
         <nav class="main-nav" id="mainNav" aria-label="主导航">${navLinks}</nav>
@@ -74,7 +89,7 @@
       </div>
       ${navLinks}
       <div class="nav-drawer-foot">
-        <span>桃井爱莉 · FanAiri</span>
+        <span>${communityMode ? 'FanAiri社区' : '桃井爱莉 · FanAiri'}</span>
       </div>
     </aside>
     <div class="nav-backdrop" id="navBackdrop" aria-hidden="true" hidden></div>`;
@@ -106,7 +121,7 @@
       <div class="container footer-grid">
         <div class="footer-brand">
           <span class="brand-mark" aria-hidden="true"><img src="/assets/img/icon.svg" alt=""></span>
-          <strong>桃井爱莉 ｜ FanAiri</strong>
+          <strong>桃井爱莉 ·  FanAiri</strong>
           <p>桃井爱莉的非官方粉丝站</p>
             <p>本站的信息是站长手动整理与更新维护的，若出现纰漏请通过QQ群或者邮箱联系站长</p>
             <p>网站Q群：116348762</p>
@@ -132,13 +147,71 @@
               <span>爱发电</span>
             </a>
           </div>
-          <p class="footer-credit footer-legal"><a href="/docs/privacy">隐私政策</a> · <a href="/docs/terms">用户协议</a> · <a href="/docs/community-guidelines">社区规范</a> · <a href="/docs/copyright">版权投诉</a> · <a href="/docs/minor-protection">未成年人保护</a></p>
+          <p class="footer-credit footer-legal"><a data-main-doc href="/docs/privacy">隐私政策</a> · <a data-main-doc href="/docs/terms">用户协议</a> · <a data-main-doc href="/docs/community-guidelines">社区规范</a> · <a data-main-doc href="/docs/copyright">版权投诉</a> · <a data-main-doc href="/docs/minor-protection">未成年人保护</a></p>
           <p class="footer-small">© <span id="footerYear">2026</span> 铃一贰叁 · FanAiri</p>
           <p class="footer-credit"><a href="https://sekai.best/" target="_blank" rel="noopener noreferrer">SekaiViewer</a> 提供了本站所需的角色资源</p>
           <p class="footer-credit">部分人物信息来自 <a href="https://moegirl.uk/%E6%A1%83%E4%BA%95%E7%88%B1%E8%8E%89" target="_blank" rel="noopener noreferrer">萌娘百科</a> </p>
         </div>
       </div>
     </footer>`;
+
+  const footerUrl = communityMode ? '/community/footer.html' : '';
+
+  function syncSiteLinks() {
+    document.querySelectorAll('[data-nav-home]').forEach((link) => {
+      link.href = navUrl();
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-main-home]').forEach((link) => {
+      link.href = mainUrl('/');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-main-page]').forEach((link) => {
+      link.href = mainUrl(link.dataset.mainPage || '/');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-sekai-home]').forEach((link) => {
+      link.href = chibiUrl('/home');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-sekai-my]').forEach((link) => {
+      link.href = chibiUrl('/mychibi');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-community-home]').forEach((link) => {
+      link.href = communityUrl('/illustrations');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-community-page]').forEach((link) => {
+      link.href = communityUrl(link.dataset.communityPage || '/illustrations');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-main-doc]').forEach((link) => {
+      const path = link.getAttribute('href') || '/docs/privacy';
+      link.href = production ? `${mainOrigin}${path}` : path;
+      link.dataset.externalConfirm = 'false';
+    });
+  }
+
+  function setFooterYear(root = document) {
+    const year = root.querySelector('#footerYear');
+    if (year) year.textContent = String(new Date().getFullYear());
+  }
+
+  async function loadFooterFile() {
+    try {
+      const response = await fetch(footerUrl, { cache: 'no-cache' });
+      if (!response.ok) throw new Error(`页脚加载失败（${response.status}）`);
+      const html = await response.text();
+      const current = document.getElementById('siteFooter');
+      if (current) current.outerHTML = html;
+      else document.body.insertAdjacentHTML('beforeend', html);
+      setFooterYear();
+      syncSiteLinks();
+    } catch (error) {
+      console.error('[shell] footer', error);
+    }
+  }
 
   if (!authOnly) {
     document.body.insertAdjacentHTML('afterbegin', background);
@@ -149,6 +222,9 @@
       const footerMount = document.getElementById('siteFooterMount');
       if (footerMount) footerMount.outerHTML = footer;
       else document.body.insertAdjacentHTML('beforeend', footer);
+      setFooterYear();
+      syncSiteLinks();
+      if (footerUrl) loadFooterFile();
     }
 
     if (!document.getElementById('miniPlayer')) {
