@@ -159,11 +159,16 @@
   const NOTIFICATION_SEEN_KEY = 'fanairi:notifications:seen';
 
   function notificationSignature(data) {
+    if (typeof data?.signature === 'string') return data.signature;
     const works = (data?.works || []).map((item) => `${item.id}:${item.status}`);
     const postImages = (data?.postImages || []).map((item) => `${item.id}:${item.status}`);
     const likes = (data?.likes || []).map((item) => item.id);
     const comments = (data?.comments || []).map((item) => item.id);
     return [...works, ...postImages, ...likes, ...comments].join('|');
+  }
+
+  function notificationDotNode() {
+    return state.notificationDot || document.querySelector('.menu-dot');
   }
 
   function readNotificationSeen() {
@@ -184,16 +189,24 @@
     }
   }
 
-  function markNotificationsSeen(data) {
+  async function markNotificationsSeen(data) {
     if (!state.user) return;
-    const seen = { ...readNotificationSeen(), [state.user.id]: notificationSignature(data) };
+    const signature = notificationSignature(data);
+    const seen = { ...readNotificationSeen(), [state.user.id]: signature };
     writeNotificationSeen(seen);
-    if (state.notificationDot) state.notificationDot.hidden = true;
+    const dot = notificationDotNode();
+    if (dot) dot.hidden = true;
+    try {
+      await FA.api.post('/api/notifications/seen', { signature });
+    } catch {
+      /* 本地记录仍然生效，服务端恢复后再同步 */
+    }
   }
 
   async function refreshNotificationDot() {
     if (!state.user) {
-      if (state.notificationDot) state.notificationDot.hidden = true;
+      const dot = notificationDotNode();
+      if (dot) dot.hidden = true;
       return;
     }
     const userId = state.user.id;
@@ -201,10 +214,14 @@
       const data = await FA.api.get('/api/notifications');
       if (!state.user || state.user.id !== userId) return;
       const signature = notificationSignature(data);
-      const seen = readNotificationSeen();
-      if (state.notificationDot) {
-        state.notificationDot.hidden = !signature || seen[userId] === signature;
+      const dot = notificationDotNode();
+      if (!dot) return;
+      if (typeof data?.unread === 'boolean') {
+        dot.hidden = !data.unread;
+        return;
       }
+      const seen = readNotificationSeen();
+      dot.hidden = !signature || seen[userId] === signature;
     } catch {
       /* 通知拉取失败时保持当前圆点状态 */
     }
@@ -248,8 +265,17 @@
     return button;
   }
 
-  function createNotificationSection(title) {
+  function notificationTime(item) {
+    return Date.parse(item?.createdAt || item?.likedAt || '') || 0;
+  }
+
+  function newestFirst(items) {
+    return [...items].sort((a, b) => notificationTime(b) - notificationTime(a));
+  }
+
+  function createNotificationSection(title, items = []) {
     const section = el('section', 'notification-section');
+    section.dataset.latest = String(Math.max(0, ...items.map(notificationTime)));
     const toggle = el('button', 'notification-section-title', title);
     toggle.type = 'button';
     toggle.setAttribute('aria-expanded', 'true');
@@ -267,10 +293,10 @@
     const mount = $('#notificationMount');
     if (!mount) return;
     mount.textContent = '';
-    const works = Array.isArray(data?.works) ? data.works : [];
-    const postImages = Array.isArray(data?.postImages) ? data.postImages : [];
-    const comments = Array.isArray(data?.comments) ? data.comments : [];
-    const likes = Array.isArray(data?.likes) ? data.likes : [];
+    const works = newestFirst(Array.isArray(data?.works) ? data.works : []);
+    const postImages = newestFirst(Array.isArray(data?.postImages) ? data.postImages : []);
+    const comments = newestFirst(Array.isArray(data?.comments) ? data.comments : []);
+    const likes = newestFirst(Array.isArray(data?.likes) ? data.likes : []);
     const summary = $('#notificationSummary');
     if (summary) {
       summary.textContent = `${likes.length}个点赞，${comments.length}个评论，${
@@ -285,7 +311,7 @@
     }
 
     if (works.length) {
-      const { section, body } = createNotificationSection('作品审核状态');
+      const { section, body } = createNotificationSection('作品审核状态', works);
       works.forEach((work) => {
         const item = { ...work, type: 'work' };
         const button = makeNotificationButton(item, 'notification-work');
@@ -318,7 +344,7 @@
     }
 
     if (postImages.length) {
-      const { section, body } = createNotificationSection('帖子图片审核状态');
+      const { section, body } = createNotificationSection('帖子图片审核状态', postImages);
       postImages.forEach((image) => {
         const item = { ...image, type: 'post-image' };
         const button = makeNotificationButton(item, 'notification-work');
@@ -351,7 +377,7 @@
     }
 
     if (likes.length) {
-      const { section, body } = createNotificationSection('最新点赞');
+      const { section, body } = createNotificationSection('最新点赞', likes);
       likes.forEach((like) => {
         const button = makeNotificationButton(like, 'notification-like');
         const head = el('span', 'notification-item-head');
@@ -384,7 +410,7 @@
     }
 
     if (comments.length) {
-      const { section, body } = createNotificationSection('最新评论');
+      const { section, body } = createNotificationSection('最新评论', comments);
       comments.forEach((comment) => {
         const button = makeNotificationButton(comment, 'notification-comment');
         const head = el('span', 'notification-item-head');
@@ -410,6 +436,11 @@
       });
       mount.appendChild(section);
     }
+
+    const orderedSections = [...mount.querySelectorAll('.notification-section')].sort(
+      (a, b) => Number(b.dataset.latest || 0) - Number(a.dataset.latest || 0),
+    );
+    orderedSections.forEach((section) => mount.appendChild(section));
   }
 
   async function openNotifications() {
@@ -430,7 +461,7 @@
       const data = await FA.api.get('/api/notifications');
       if (token !== state.notificationToken || !state.user) return;
       renderNotifications(data);
-      markNotificationsSeen(data);
+      await markNotificationsSeen(data);
     } catch (error) {
       if (token !== state.notificationToken) return;
       if (summary) summary.textContent = '消息加载失败';
@@ -1036,6 +1067,10 @@
     state.notificationTimer = window.setInterval(() => {
       if (!document.hidden) refreshNotificationDot();
     }, 30000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshNotificationDot();
+    });
+    window.addEventListener('focus', () => refreshNotificationDot());
 
     render();
   }

@@ -93,7 +93,7 @@ import {
   setWorkStatus,
 } from './lib/works.mjs';
 import { listReactionIds } from './lib/reactions.mjs';
-import { getNotifications } from './lib/notifications.mjs';
+import { getNotifications, markNotificationsSeen } from './lib/notifications.mjs';
 import { getContentUpdates } from './lib/updates.mjs';
 import {
   initMetrics,
@@ -639,6 +639,13 @@ router.get('/api/updates', async (ctx) => {
 router.get('/api/notifications', async (ctx) => {
   const user = requireUser(ctx);
   sendJson(ctx.res, 200, await getNotifications(user));
+});
+
+router.post('/api/notifications/seen', async (ctx) => {
+  const user = requireUser(ctx);
+  const body = await readJson(ctx.req, 64 * 1024);
+  await markNotificationsSeen(user.id, body.signature);
+  sendJson(ctx.res, 200, { ok: true });
 });
 
 router.get('/api/comics', async (ctx) => {
