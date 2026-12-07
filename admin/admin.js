@@ -1054,6 +1054,116 @@
     return node;
   }
 
+  function bindChartTooltip(chart, svg, options) {
+    const { width, height, left, right, top, bottom, points, xFor, titleFor, rowsFor } = options;
+    if (!points.length) return;
+    const plotWidth = width - left - right;
+    const plotHeight = height - top - bottom;
+    if (plotWidth <= 0 || plotHeight <= 0) return;
+
+    // 透明命中层覆盖整个绘图区，悬停时按最近的横坐标显示数据。
+    const hit = svgNode('rect', {
+      x: left,
+      y: top,
+      width: plotWidth,
+      height: plotHeight,
+      class: 'admin-line-hit',
+    });
+    const guide = svgNode('line', {
+      y1: top,
+      y2: top + plotHeight,
+      class: 'admin-chart-guide',
+      visibility: 'hidden',
+    });
+    const active = svgNode('g', { class: 'admin-chart-active', 'aria-hidden': 'true' });
+    svg.append(hit, guide, active);
+
+    const tooltip = el('div', 'admin-chart-tooltip');
+    tooltip.hidden = true;
+    chart.appendChild(tooltip);
+
+    const hide = () => {
+      tooltip.hidden = true;
+      guide.setAttribute('visibility', 'hidden');
+      active.textContent = '';
+    };
+
+    const show = (event) => {
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width) return;
+      const viewX = ((event.clientX - rect.left) / rect.width) * width;
+      let bestIndex = 0;
+      let bestDistance = Infinity;
+      points.forEach((point, index) => {
+        const distance = Math.abs(xFor(index) - viewX);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          bestIndex = index;
+        }
+      });
+      const point = points[bestIndex];
+      const rows = rowsFor(bestIndex, point).filter(Boolean);
+      if (!rows.length) {
+        hide();
+        return;
+      }
+
+      const x = xFor(bestIndex);
+      guide.setAttribute('x1', x);
+      guide.setAttribute('x2', x);
+      guide.setAttribute('visibility', 'visible');
+      active.textContent = '';
+      rows.forEach((row) => {
+        if (!Number.isFinite(row.y)) return;
+        const dot = svgNode('circle', {
+          cx: x,
+          cy: row.y,
+          r: 3.4,
+          class: 'admin-chart-active-point',
+        });
+        dot.style.stroke = row.color;
+        active.appendChild(dot);
+      });
+
+      tooltip.textContent = '';
+      tooltip.appendChild(el('strong', 'admin-chart-tooltip-title', titleFor(bestIndex, point)));
+      rows.forEach((row) => {
+        const item = el('div', 'admin-chart-tooltip-row');
+        const dot = el('i', 'admin-chart-tooltip-dot');
+        dot.style.background = row.color;
+        item.append(
+          dot,
+          el('span', 'admin-chart-tooltip-label', row.label),
+          el('b', 'admin-chart-tooltip-value', row.value),
+        );
+        tooltip.appendChild(item);
+      });
+      tooltip.hidden = false;
+
+      const chartRect = chart.getBoundingClientRect();
+      const svgRect = svg.getBoundingClientRect();
+      const anchorX = svgRect.left - chartRect.left + (x / width) * svgRect.width;
+      const anchorY = event.clientY - chartRect.top;
+      const maxLeft = Math.max(8, chartRect.width - tooltip.offsetWidth - 8);
+      let tooltipLeft = anchorX + 12;
+      if (tooltipLeft > maxLeft) tooltipLeft = anchorX - tooltip.offsetWidth - 12;
+      tooltipLeft = Math.max(8, Math.min(tooltipLeft, maxLeft));
+
+      const maxTop = Math.max(8, chartRect.height - tooltip.offsetHeight - 8);
+      let tooltipTop = anchorY - tooltip.offsetHeight - 14;
+      if (tooltipTop < 8) tooltipTop = anchorY + 16;
+      tooltipTop = Math.max(8, Math.min(tooltipTop, maxTop));
+
+      tooltip.style.left = `${tooltipLeft}px`;
+      tooltip.style.top = `${tooltipTop}px`;
+    };
+
+    hit.addEventListener('pointerenter', show);
+    hit.addEventListener('pointermove', show);
+    hit.addEventListener('pointerleave', hide);
+    hit.addEventListener('pointercancel', hide);
+  }
+
   function renderTrafficChart(days) {
     const chart = el('div', 'admin-line-chart');
     const values = days.map((day) => Math.max(0, Number(day.pageViews) || 0));
@@ -1145,6 +1255,30 @@
       labels.appendChild(label);
     });
     chart.append(svg, labels);
+    bindChartTooltip(chart, svg, {
+      width,
+      height,
+      left: paddingX,
+      right: paddingX,
+      top: paddingTop,
+      bottom: paddingBottom,
+      points: days,
+      xFor: (index) => points[index][0],
+      titleFor: (index) => days[index].date || '',
+      rowsFor: (index) => [
+        {
+          label: '访问量',
+          color: '#ff6fa8',
+          value: `${fmtNumber(values[index])} 次`,
+          y: points[index][1],
+        },
+        {
+          label: '独立访客',
+          color: '#8565d9',
+          value: `${fmtNumber(days[index].uniqueVisitors)} 位`,
+        },
+      ],
+    });
     return chart;
   }
 
@@ -1285,6 +1419,30 @@
       labels.appendChild(label);
     }
     chart.append(svg, labels);
+    bindChartTooltip(chart, svg, {
+      width,
+      height,
+      left,
+      right,
+      top,
+      bottom,
+      points,
+      xFor,
+      titleFor: (index) => formatHistoryTime(points[index].t, range),
+      rowsFor: (index, point) =>
+        series
+          .map((item) => {
+            const value = historyValue(point[item.key]);
+            if (value === null) return null;
+            return {
+              label: item.label,
+              color: item.color,
+              value: options.formatValue ? options.formatValue(value) : String(value),
+              y: yFor(value),
+            };
+          })
+          .filter(Boolean),
+    });
     return chart;
   }
 

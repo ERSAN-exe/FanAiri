@@ -1478,6 +1478,7 @@ async function handleStatic(req, res, pathname) {
   const mainHost = hostname === 'airi.fanairi.top' || localHost;
   const communityHost = hostname === 'community.fanairi.top';
   const chibiHost = hostname === 'chibi.fanairi.top';
+  const searchSuffix = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
   const worldFile = WORLD_PAGE_ROUTES.get(pathname);
   const communityFile = COMMUNITY_PAGE_ROUTES.get(pathname);
 
@@ -1545,7 +1546,7 @@ async function handleStatic(req, res, pathname) {
       return true;
     }
     if (LEGACY_COMMUNITY_PATHS.has(pathname)) {
-      return redirect(`${COMMUNITY_ORIGIN}${LEGACY_COMMUNITY_PATHS.get(pathname)}`);
+      return redirect(`${COMMUNITY_ORIGIN}${LEGACY_COMMUNITY_PATHS.get(pathname)}${searchSuffix}`);
     }
     if (LEGACY_CHIBI_PATHS.has(pathname)) {
       return redirect(`${CHIBI_ORIGIN}/mychibi`);
@@ -1553,12 +1554,14 @@ async function handleStatic(req, res, pathname) {
     if (LEGACY_WORLD_PATHS.has(pathname) || worldFile) {
       return redirect(`${CHIBI_ORIGIN}${worldPathFor(pathname)}`);
     }
-    const suffix = req.url.includes('?') ? `?${req.url.split('?')[1]}` : '';
-    return redirect(`${MAIN_ORIGIN}${pathname}${suffix}`);
+    return redirect(`${MAIN_ORIGIN}${pathname}${searchSuffix}`);
   }
 
   if (chibiHost) {
     if (pathname === '/' || pathname === '/index.html') return redirect('/home');
+    if (LEGACY_COMMUNITY_PATHS.has(pathname)) {
+      return redirect(`${COMMUNITY_ORIGIN}${LEGACY_COMMUNITY_PATHS.get(pathname)}${searchSuffix}`);
+    }
     if (pathname === '/news' || pathname === '/news/' || pathname === '/news.html') {
       await serveFile(req, res, path.join(ROOT, 'sekai/news.html'));
       return true;
@@ -1579,7 +1582,11 @@ async function handleStatic(req, res, pathname) {
   if (mainHost) {
     if (LEGACY_COMMUNITY_PATHS.has(pathname)) {
       const target = LEGACY_COMMUNITY_PATHS.get(pathname);
-      return redirect(localHost ? `/community${target}` : `${COMMUNITY_ORIGIN}${target}`);
+      return redirect(
+        localHost
+          ? `/community${target}${searchSuffix}`
+          : `${COMMUNITY_ORIGIN}${target}${searchSuffix}`,
+      );
     }
     if (LEGACY_CHIBI_PATHS.has(pathname)) {
       return redirect(localHost ? '/mychibi' : `${CHIBI_ORIGIN}/mychibi`);

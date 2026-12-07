@@ -971,7 +971,81 @@ img {
 
 /* ---------- 14 日访问量折线图 ---------- */
 .admin-line-chart {
+  position: relative;
   padding-top: 8px;
+}
+
+.admin-line-hit {
+  fill: transparent;
+  cursor: crosshair;
+  pointer-events: all;
+  touch-action: pan-y;
+}
+
+.admin-chart-guide {
+  stroke: rgba(180, 65, 111, 0.42);
+  stroke-dasharray: 3 4;
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+.admin-chart-active-point {
+  fill: #fff;
+  stroke-width: 2.2;
+  pointer-events: none;
+}
+
+.admin-chart-tooltip {
+  position: absolute;
+  z-index: 4;
+  min-width: 128px;
+  max-width: 230px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: var(--shadow-md);
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.admin-chart-tooltip-title {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--pink-deep);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.admin-chart-tooltip-row {
+  display: grid;
+  grid-template-columns: 7px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.6;
+}
+
+.admin-chart-tooltip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.admin-chart-tooltip-label {
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-chart-tooltip-value {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .admin-line-svg {

@@ -227,18 +227,41 @@
     }
   }
 
+  function notificationTargetUrl(raw) {
+    let target;
+    try {
+      target = new URL(raw, window.location.origin);
+    } catch {
+      return null;
+    }
+    // 通知里的帖子 / 插画链接是社区站内路径；从主站或「世界」小屋点击时，
+    // 必须补上社区域名，否则会被跳到当前站的 404 页面。
+    const communityPath = target.pathname.replace(/^\/community(?=\/|$)/, '') || '/';
+    if (communityPath === '/posts' || communityPath === '/illustrations') {
+      const suffix = `${target.search}${target.hash}`;
+      return new URL(
+        /(^|\.)fanairi\.top$/i.test(window.location.hostname)
+          ? `https://community.fanairi.top${communityPath}${suffix}`
+          : `/community${communityPath}${suffix}`,
+        window.location.origin,
+      );
+    }
+    return target;
+  }
+
+  function currentNotificationPath() {
+    return window.location.pathname.replace(/^\/community(?=\/|$)/, '') || '/';
+  }
+
   function openNotificationTarget(item) {
     const url = item?.url;
     if (!url) return;
     closeDialog($('#notificationDialog'));
-    let target;
-    try {
-      target = new URL(url, window.location.origin);
-    } catch {
-      return;
-    }
+    const target = notificationTargetUrl(url);
+    if (!target) return;
     const kind = String(item.type || '').replace(/-like$/, '');
-    if (target.pathname === window.location.pathname) {
+    const targetPath = target.pathname.replace(/^\/community(?=\/|$)/, '');
+    if (target.origin === window.location.origin && targetPath === currentNotificationPath()) {
       if (kind === 'post' || kind === 'post-image') {
         const id = target.searchParams.get('post');
         if (id && FA.posts?.openPostById) {
