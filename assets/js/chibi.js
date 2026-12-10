@@ -21,6 +21,9 @@
   const ANIM_PREFIX = 'm_happy_';
   const NIGHT_START_HOUR = 23;
   const NIGHT_END_HOUR = 7;
+  const NIGHTCORD_WAKE_START_HOUR = 1;
+  const NIGHTCORD_WAKE_END_HOUR = 3;
+  const NIGHTCORD_CHARACTER_IDS = new Set([17, 18, 19, 20]);
   const NIGHT_WAKE_MS = 60 * 1000;
   const WAKE_STORAGE_KEY = 'fanairi:chibi:wakeUntil';
   const FOOD_SRC = '/res/pictures/food.png';
@@ -487,6 +490,15 @@
     return hour >= NIGHT_START_HOUR || hour < NIGHT_END_HOUR;
   }
 
+  function isNightcordWakeNow() {
+    const hour = new Date().getHours();
+    return hour >= NIGHTCORD_WAKE_START_HOUR && hour < NIGHTCORD_WAKE_END_HOUR;
+  }
+
+  function isNightcordWakePet(pet) {
+    return isNightcordWakeNow() && NIGHTCORD_CHARACTER_IDS.has(Number(pet?.character?.id));
+  }
+
   function isWinter(date = new Date()) {
     const month = date.getMonth();
     return month === 11 || month === 0 || month === 1;
@@ -611,6 +623,19 @@
 
   function sleepPet(pet) {
     if (!pet?.spine || pet.exiting) return;
+    if (isNightcordWakePet(pet)) {
+      pet.nightAsleep = false;
+      pet.nightAwakeUntil = 0;
+      clearWakeUntil(pet.id);
+      if (pet.nightWakeTimer) {
+        clearTimeout(pet.nightWakeTimer);
+        pet.nightWakeTimer = null;
+      }
+      syncSleepIndicator(pet);
+      playIdle(pet);
+      scheduleAction(pet.room, pet, 2500 + Math.random() * 2500);
+      return;
+    }
     if (pet.nightAsleep) {
       syncSleepIndicator(pet);
       return;
@@ -663,7 +688,7 @@
     if (pet.bubbleTimer) clearTimeout(pet.bubbleTimer);
     closeEyes(pet.spine, false);
     playIdle(pet);
-    if (!pet.room?.isNight) scheduleAction(pet.room, pet);
+    if (!pet.room?.isNight || isNightcordWakePet(pet)) scheduleAction(pet.room, pet);
     syncSleepIndicator(pet);
   }
 
@@ -691,14 +716,24 @@
   function applyNightMode(room) {
     if (!room || room.destroyed) return;
     const night = isNightNow();
-    if (room.isNight === night && room.nightClassApplied) return;
+    const nightcordWake = isNightcordWakeNow();
+    if (
+      room.isNight === night &&
+      room.nightcordWake === nightcordWake &&
+      room.nightClassApplied
+    ) {
+      return;
+    }
     room.isNight = night;
+    room.nightcordWake = nightcordWake;
     room.nightClassApplied = true;
     room.stageEl.closest('.chibi-room')?.classList.toggle('is-night', night);
     room.pets.forEach((pet) => {
       if (!pet.spine) return;
-      if (night) sleepPet(pet);
-      else wakePet(pet);
+      if (night) {
+        if (isNightcordWakePet(pet)) wakePet(pet);
+        else sleepPet(pet);
+      } else wakePet(pet);
     });
   }
 
@@ -733,6 +768,7 @@
       nightTimer: null,
       atmosphereTimer: null,
       isNight: false,
+      nightcordWake: false,
       nightClassApplied: false,
     };
     applyRoomAtmosphere(room);
@@ -917,11 +953,12 @@
       updatePetOwnership(pet);
       layoutPet(room, pet);
       if (pet.entering) spine.alpha = 0;
-      const wakeUntil = room.isNight ? readWakeUntil(id) : 0;
-      if (room.isNight) sleepPet(pet);
+      const nightcordAwake = isNightcordWakePet(pet);
+      const wakeUntil = room.isNight && !nightcordAwake ? readWakeUntil(id) : 0;
+      if (room.isNight && !nightcordAwake) sleepPet(pet);
       else scheduleAction(room, pet, 1800 + Math.random() * 3500);
-     
-      if (room.isNight && wakeUntil > Date.now()) {
+
+      if (room.isNight && !nightcordAwake && wakeUntil > Date.now()) {
         wakePetFor(pet, wakeUntil - Date.now(), true);
       }
     } catch (error) {
@@ -1036,7 +1073,8 @@
   }
 
   function scheduleAction(room, pet, delay) {
-    if (!pet || pet.exiting || room.destroyed || room.isNight) return;
+    if (!pet || pet.exiting || room.destroyed) return;
+    if (room.isNight && !isNightcordWakePet(pet)) return;
     if (pet.actionTimer) clearTimeout(pet.actionTimer);
     pet.actionTimer = setTimeout(() => {
       pet.actionTimer = null;
@@ -1072,7 +1110,7 @@
     if (!pet || pet.exiting || !pet.spine) return;
     if (!isOwnPet(pet)) return;
     const wasAsleep = room.isNight && pet.nightAsleep;
-    if (room.isNight) {
+    if (room.isNight && !isNightcordWakePet(pet)) {
       wakePetForMinute(pet);
     }
     stopPetMovement(pet);
@@ -1081,7 +1119,7 @@
     pet.actionPlayTimer = window.setTimeout(() => {
       pet.actionPlayTimer = null;
       if (room.pets.get(pet.id) !== pet || pet.exiting) return;
-      if (room.isNight && !pet.nightAwakeUntil) sleepPet(pet);
+      if (room.isNight && !pet.nightAwakeUntil && !isNightcordWakePet(pet)) sleepPet(pet);
       else {
         playIdle(pet);
         scheduleAction(room, pet, 2500 + Math.random() * 2500);
@@ -1314,7 +1352,7 @@
       pet.actionPlayTimer = window.setTimeout(() => {
         pet.actionPlayTimer = null;
         if (room.pets.get(pet.id) !== pet || pet.exiting) return;
-        if (room.isNight && !holdAwake) sleepPet(pet);
+        if (room.isNight && !holdAwake && !isNightcordWakePet(pet)) sleepPet(pet);
         else {
           playIdle(pet);
           scheduleAction(room, pet, 2500 + Math.random() * 2500);
@@ -1523,7 +1561,7 @@
     const pet = id ? state.room?.pets.get(id) : null;
     if (!pet?.spine || pet.exiting) return;
     stopPetMovement(pet);
-    if (pet.room?.isNight) wakePetForMinute(pet);
+    if (pet.room?.isNight && !isNightcordWakePet(pet)) wakePetForMinute(pet);
     const token = (pet.feedToken || 0) + 1;
     pet.feedToken = token;
     playFeedAnimation(pet.room, pet, () => {
@@ -1538,7 +1576,7 @@
     pet.actionPlayTimer = window.setTimeout(() => {
       pet.actionPlayTimer = null;
       if (state.room?.pets.get(id) !== pet || pet.exiting) return;
-      if (pet.room?.isNight && !pet.nightAwakeUntil) sleepPet(pet);
+      if (pet.room?.isNight && !pet.nightAwakeUntil && !isNightcordWakePet(pet)) sleepPet(pet);
       else {
         playIdle(pet);
         scheduleAction(pet.room, pet, 2500 + Math.random() * 2500);
