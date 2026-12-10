@@ -216,20 +216,31 @@ res/events/Banevents/<活动文件夹>/         混活
 小人对话文本在： `sekai/data/characters.json`中
 
 ```json
-{
-  "id": 21,
-  "name": "初音未来",
-  "unit": "Virtual Singer",
-  "personality": "normal",
-  "english": "miku",
-  "costumes": [
-    {
-      "spine": "sd_21miku_normal",
-      "costume": "初始服装",
-      "quotes": ["今天也用歌声陪伴大家吧"]
-    }
-  ]
-}
+  {
+    "id": 7,
+    "name": "桃井爱莉",
+    "unit": "MORE MORE JUMP!",
+    "personality": "happy",
+    "costumes": [
+      {
+        "spine": "sd_07airi_normal",
+        "costume": "校服"
+      },
+      {
+        "spine": "sd_07airi_cloth001",
+        "costume": "私服"
+      },
+      {
+        "spine": "sd_07airi_unit",
+        "costume": "组合服装"
+      }
+    ],
+    "quotes": [
+    "文本1",
+    "文本2"
+    ],
+    "english": "airi"
+  },
 ```
 
 ## 缩略图

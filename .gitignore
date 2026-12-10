@@ -11,16 +11,17 @@
 /Users/
 
 # ---------- 指定忽略的站点资源 ----------
+/res/pictures
 /res/songs/
 /res/Cards/
 /res/cards/
 /res/events/
 /res/comic/
 /res/comics/
-/res/items/reactions/
-/res/items/airimojis/
-/res/items/*.zip
-/res/items/**/*.zip
+/res/items/
+/sekai/res/
+/assets/chibi
+*.skel
 
 # ---------- 依赖 / 本地缓存 / 日志 ----------
 node_modules/
