@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>我的作品 ｜ 桃井爱莉  FanAiri</title>
+  <meta name="description" content="管理你在 FanAiri 社区投稿的插画和帖子">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <script src="/assets/js/boot.js"></script>
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body data-page="my-works" data-shell="community">
+  <div id="siteHeaderMount"></div>
+  <main id="mainContent">
+    <section class="section my-works-section" id="myWorks">
+      <div class="container">
+        <header class="section-head" data-reveal>
+          <div>
+            <span class="eyebrow">MY WORKS</span>
+            <h2 class="section-title">我的作品</h2>
+            <p class="section-sub">管理你投稿的插画和帖子，查看审核状态与互动情况</p>
+          </div>
+        </header>
+
+        <div class="empty-state my-works-guest" id="myWorksGuest" hidden>
+          <span class="empty-icon" aria-hidden="true">✧</span>
+          <h3>登录后查看我的作品</h3>
+          <p>登录后可以管理自己投稿的插画和帖子</p>
+          <button class="btn btn-primary" type="button" id="myWorksLoginBtn">去登录</button>
+        </div>
+
+        <div id="myWorksContent" hidden>
+          <section class="my-works-block" aria-labelledby="myWorksIllustTitle">
+            <div class="toolbar my-works-toolbar">
+              <div class="my-works-block-title">
+                <h3 id="myWorksIllustTitle">我的插画</h3>
+                <span class="toolbar-count" id="illustCount"></span>
+              </div>
+              <div class="toolbar-right">
+                <label class="search-field illust-search">
+                  <span class="sr-only">搜索我的插画</span>
+                  <input id="illustSearch" type="search" placeholder="搜索我的插画…" autocomplete="off" enterkeyhint="search">
+                  <button class="illust-search-clear" id="illustSearchClear" type="button" aria-label="清空搜索" hidden>×</button>
+                </label>
+                <button class="btn btn-primary" type="button" id="illustUploadBtn">上传插画</button>
+              </div>
+            </div>
+            <div class="masonry" id="illustGrid" aria-live="polite"></div>
+            <div class="empty-state" id="illustEmpty" hidden>
+              <span class="empty-icon" aria-hidden="true">✧</span>
+              <h3 id="illustEmptyTitle">还没有属于你的作品</h3>
+              <p id="illustEmptyText">上传第一张插画，提交后可在审核队列中等待管理审核</p>
+              <button class="btn btn-ghost" type="button" id="illustEmptyBtn">上传插画</button>
+            </div>
+          </section>
+
+          <section class="my-works-block" aria-labelledby="myWorksPostTitle">
+            <div class="toolbar my-works-toolbar">
+              <div class="my-works-block-title">
+                <h3 id="myWorksPostTitle">我的帖子</h3>
+                <span class="toolbar-count" id="postsCount"></span>
+              </div>
+              <div class="toolbar-right">
+                <label class="search-field posts-search">
+                  <span class="sr-only">搜索我的帖子</span>
+                  <input id="postsSearch" type="search" placeholder="搜索我的帖子…" autocomplete="off" enterkeyhint="search">
+                  <button class="illust-search-clear" id="postsSearchClear" type="button" aria-label="清空搜索" hidden>×</button>
+                </label>
+                <button class="btn btn-primary" type="button" id="postPublishBtn">发布帖子</button>
+              </div>
+            </div>
+            <div class="post-grid" id="postsGrid" aria-live="polite"></div>
+            <div class="empty-state" id="postsEmpty" hidden>
+              <span class="empty-icon" aria-hidden="true">✧</span>
+              <h3>你还没有发布帖子</h3>
+              <p>点击「发布帖子」分享第一条内容吧</p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="siteFooterMount"></div>
+
+  <dialog class="dialog" id="uploadDialog" aria-labelledby="uploadTitle">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="uploadTitle">上传插画</h2>
+        <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+      <form class="stack-form" id="uploadForm" novalidate>
+        <label class="dropzone" id="dropzone">
+          <input type="file" id="uploadInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+          <img id="uploadPreview" class="upload-preview" alt="待上传图片预览" hidden>
+          <span class="dropzone-hint" id="dropzoneHint">
+            <strong>点击选择</strong>或把图片拖到这里
+            <small>支持 PNG / JPEG / WebP / GIF · 最大 8MB</small>
+          </span>
+        </label>
+        <label class="field">
+          <span>作品标题</span>
+          <input name="title" type="text" maxlength="60" required placeholder="给作品起个名字">
+        </label>
+        <label class="field">
+          <span>作品说明（选填）</span>
+          <textarea name="description" rows="3" maxlength="500" placeholder="想对大家说的话…"></textarea>
+        </label>
+        <label class="field">
+          <span>作品类型</span>
+          <select name="reprint" id="uploadReprint" class="select">
+            <option value="0">原创</option>
+            <option value="1">转载</option>
+          </select>
+        </label>
+        <label class="field" id="uploadSourceField" hidden>
+          <span>来源链接</span>
+          <input name="sourceUrl" type="url" maxlength="500" placeholder="https://…">
+        </label>
+        <p class="form-error" data-error hidden></p>
+        <button class="btn btn-primary btn-block" type="submit" id="uploadSubmit">提交审核</button>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="dialog dialog-wide" id="workDialog" aria-labelledby="workDialogTitle">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="workDialogTitle">作品</h2>
+        <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+      <div class="work-detail" id="workDetail"></div>
+    </div>
+  </dialog>
+
+  <dialog class="dialog post-dialog" id="postDialog" aria-labelledby="postDialogTitle">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="postDialogTitle">发布帖子</h2>
+        <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+      <div id="postFormMount"></div>
+    </div>
+  </dialog>
+
+  <dialog class="dialog dialog-wide post-detail-dialog" id="postCommentsDialog" aria-labelledby="postCommentsTitle">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="postCommentsTitle">帖子详情</h2>
+        <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+      <div id="postDetailMount" class="post-detail"></div>
+      <section class="post-detail-comments">
+        <h3 class="post-detail-comments-title">评论</h3>
+        <div id="postCommentsMount"></div>
+      </section>
+    </div>
+  </dialog>
+
+  <script src="/assets/js/shell.js?v=20261207-1"></script>
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js?v=20261205-3"></script>
+  <script src="/assets/js/auth.js?v=20261207-2"></script>
+  <script src="/assets/js/reactions.js"></script>
+  <script src="/assets/js/markdown.js"></script>
+  <script src="/assets/js/works.js?v=20261207-2"></script>
+  <script src="/assets/js/posts.js?v=20261207-2"></script>
+  <script src="/community/community.js?v=20261207-2"></script>
+</body>
+</html>
+

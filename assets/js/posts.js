@@ -7,6 +7,7 @@
     query: '',
     sort: 'new',
     mine: false,
+    mineOnly: false,
     loading: false,
     loadingToken: 0,
     submitting: false,
@@ -588,7 +589,9 @@
         ? '加载中…'
         : state.query.trim()
           ? `找到 ${state.posts.length} 条`
-          : `${state.posts.length} 条帖子`;
+          : state.mine
+            ? `${state.posts.length} 条我的帖子`
+            : `${state.posts.length} 条帖子`;
     }
     grid.textContent = '';
     if (state.loading) {
@@ -861,14 +864,15 @@
     }
   }
 
-  async function mount() {
+  async function mount(options = {}) {
     const grid = $('#postsGrid');
     if (!grid) return;
     state.mounted = true;
     state.boundTo = grid;
+    state.mineOnly = Boolean(options.mine);
     const url = new URL(window.location.href);
     state.query = url.searchParams.get('q') || '';
-    state.mine = url.searchParams.get('mine') === '1';
+    state.mine = state.mineOnly || url.searchParams.get('mine') === '1';
     state.sort = url.searchParams.get('sort') === 'liked' && !state.mine ? 'liked' : 'new';
     const sort = $('#postsSort');
     const selectSort = () => {

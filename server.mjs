@@ -108,6 +108,7 @@ import {
 import {
   listAnnouncements,
   createAnnouncement,
+  updateAnnouncement,
   deleteAnnouncement,
   setAnnouncementPinned,
   toggleAnnouncementPin,
@@ -1186,6 +1187,17 @@ router.post('/api/admin/announcements/image', async (ctx) => {
   sendJson(ctx.res, 201, result);
 });
 
+router.post('/api/admin/announcements/:id', async (ctx) => {
+  requireAdmin(ctx);
+  const body = await readJson(ctx.req, 32 * 1024);
+  const announcement = await updateAnnouncement(ctx.params.id, {
+    title: body.title,
+    body: body.body,
+    pinned: Boolean(body.pinned),
+  });
+  sendJson(ctx.res, 200, { announcement });
+});
+
 router.delete('/api/admin/announcements/:id', async (ctx) => {
   requireAdmin(ctx);
   const result = await deleteAnnouncement(ctx.params.id);
@@ -1276,6 +1288,8 @@ const COMMUNITY_PAGE_ROUTES = new Map([
   ['/community/forum.html', 'community/forum.html'],
   ['/community/news', 'community/news.html'],
   ['/community/news.html', 'community/news.html'],
+  ['/community/my-works', 'community/my-works.html'],
+  ['/community/my-works.html', 'community/my-works.html'],
   ['/illustrations', 'community/illustrations.html'],
   ['/illustrations.html', 'community/illustrations.html'],
   ['/posts', 'community/posts.html'],
@@ -1284,6 +1298,8 @@ const COMMUNITY_PAGE_ROUTES = new Map([
   ['/forum.html', 'community/forum.html'],
   ['/news', 'community/news.html'],
   ['/news.html', 'community/news.html'],
+  ['/my-works', 'community/my-works.html'],
+  ['/my-works.html', 'community/my-works.html'],
 ]);
 const LEGACY_COMMUNITY_PATHS = new Map([
   ['/illustrations', '/illustrations'],
@@ -1292,6 +1308,8 @@ const LEGACY_COMMUNITY_PATHS = new Map([
   ['/posts.html', '/posts'],
   ['/forum', '/forum'],
   ['/forum.html', '/forum'],
+  ['/my-works', '/my-works'],
+  ['/my-works.html', '/my-works'],
 ]);
 const LEGACY_WORLD_PATHS = new Set([
   '/sekai',

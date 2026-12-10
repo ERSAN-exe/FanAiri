@@ -40,6 +40,16 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
   padding: 6px 11px; border: 1px solid var(--line); border-radius: var(--radius-pill);
   background: rgba(255, 255, 255, 0.72); color: var(--ink-soft); font-size: 11.5px;
 }
+.docs-header nav a.docs-nav-back {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--pink-strong), var(--pink));
+  color: #fff;
+  font-weight: 700;
+}
+.docs-header nav a.docs-nav-back:hover {
+  text-decoration: none;
+  filter: brightness(0.98);
+}
 .docs-main { padding: 40px 0 64px; }
 .docs-hero {
   padding: 28px 30px; border: 1px solid rgba(255, 255, 255, 0.9);

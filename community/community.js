@@ -59,6 +59,21 @@
     const page = document.body.dataset.page || '';
     if (page === 'illustrations' && FA.works) await FA.works.mount();
     if (page === 'posts' && FA.posts) await FA.posts.mount();
+    if (page === 'my-works') {
+      const guest = document.querySelector('#myWorksGuest');
+      const content = document.querySelector('#myWorksContent');
+      const loginButton = document.querySelector('#myWorksLoginBtn');
+      const syncAuthView = () => {
+        const loggedIn = FA.auth.isLoggedIn();
+        if (guest) guest.hidden = loggedIn;
+        if (content) content.hidden = !loggedIn;
+      };
+      loginButton?.addEventListener('click', () => FA.auth.openAuth('login'));
+      FA.auth.onChange(syncAuthView);
+      syncAuthView();
+      if (FA.works) await FA.works.mount({ mine: true });
+      if (FA.posts) await FA.posts.mount({ mine: true });
+    }
     if (page === 'forum') {
       if (FA.chat) FA.chat.mount();
       if (FA.online) FA.online.init();

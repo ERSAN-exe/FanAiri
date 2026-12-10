@@ -47,6 +47,7 @@
     aiTimer: null,
     refreshing: false,
     announcementPickerCleanup: null,
+    announcementEditing: null,
   };
 
   function el(tag, className, text) {
@@ -836,9 +837,25 @@
     }
   }
 
+  function updateAdminNavDots() {
+    const pendingWorkCount = state.works.filter((work) => work.status === 'pending').length;
+    const pendingImageCount = state.postImages.filter((image) => image.status === 'pending').length;
+    const pending = pendingWorkCount + pendingImageCount;
+    document.querySelectorAll('[data-admin-nav-dot="images"]').forEach((dot) => {
+      dot.hidden = pending === 0;
+      dot.title = pending ? `${pending} 张待审核图片` : '';
+      dot.setAttribute(
+        'aria-label',
+        pending ? `图片审核有 ${pending} 张待审核图片` : '图片审核',
+      );
+    });
+  }
+
   function render() {
     const content = $('#adminContent');
     if (!content) return;
+    updateAdminNavDots();
+    if (state.tab !== 'announcements') state.announcementEditing = null;
     if (state.tab !== 'announcements' && state.announcementPickerCleanup) {
       state.announcementPickerCleanup();
       state.announcementPickerCleanup = null;
@@ -2987,7 +3004,8 @@
     const layout = el('div', 'admin-two-col');
 
     const formPanel = el('section', 'admin-panel');
-    formPanel.appendChild(el('h3', 'admin-panel-title', '发布公告'));
+    const formTitle = el('h3', 'admin-panel-title', '发布公告');
+    formPanel.appendChild(formTitle);
     const form = el('form', 'admin-form-panel');
     form.noValidate = true;
     form.style.marginTop = '12px';
@@ -3106,7 +3124,31 @@
 
     const submit = button('发布公告', 'admin-btn primary', null);
     submit.type = 'submit';
-    form.appendChild(submit);
+    const cancelEdit = button('取消编辑', 'admin-btn ghost small', null);
+    cancelEdit.type = 'button';
+    cancelEdit.hidden = true;
+    const resetEdit = () => {
+      state.announcementEditing = null;
+      form.reset();
+      titleInput.value = '';
+      bodyInput.value = '';
+      pinSwitch.input.checked = false;
+      formTitle.textContent = '发布公告';
+      submit.textContent = '发布公告';
+      cancelEdit.hidden = true;
+    };
+    const beginEdit = (item) => {
+      state.announcementEditing = item.id;
+      titleInput.value = item.title || '';
+      bodyInput.value = item.body || '';
+      pinSwitch.input.checked = Boolean(item.pinned);
+      formTitle.textContent = '编辑公告';
+      submit.textContent = '保存修改';
+      cancelEdit.hidden = false;
+      formPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    cancelEdit.addEventListener('click', resetEdit);
+    form.append(submit, cancelEdit);
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const title = titleInput.value.trim();
@@ -3121,20 +3163,26 @@
         bodyInput.focus();
         return;
       }
+      const editingId = state.announcementEditing;
+      const isEditing = Boolean(editingId);
       submit.disabled = true;
-      submit.textContent = '发布中…';
+      submit.textContent = isEditing ? '保存中…' : '发布中…';
       try {
-        await request('/api/admin/announcements', {
+        const path = isEditing
+          ? `/api/admin/announcements/${encodeURIComponent(editingId)}`
+          : '/api/admin/announcements';
+        await request(path, {
           method: 'POST',
           body: { title, body, pinned: pinSwitch.input.checked },
         });
-        toast('公告已发布', 'success');
+        toast(isEditing ? '公告已更新' : '公告已发布', 'success');
+        state.announcementEditing = null;
         await loadAll();
       } catch (error) {
-        toast(error.message || '发布失败', 'error');
+        toast(error.message || (isEditing ? '修改失败' : '发布失败'), 'error');
       } finally {
         submit.disabled = false;
-        submit.textContent = '发布公告';
+        submit.textContent = isEditing ? '保存修改' : '发布公告';
       }
     });
     formPanel.appendChild(form);
@@ -3185,6 +3233,9 @@
         pinSwitch.field.classList.add('admin-announcement-pin-switch');
         actions.appendChild(pinSwitch.field);
         actions.appendChild(
+          button('编辑', 'admin-btn soft small', () => beginEdit(item)),
+        );
+        actions.appendChild(
           button('删除', 'admin-btn danger small', async () => {
             const confirmed = await confirmAction({
               title: '删除公告',
@@ -3207,6 +3258,17 @@
         list.appendChild(card);
       });
       listPanel.appendChild(list);
+    }
+    const editing = state.announcementEditing
+      ? state.announcements.find((item) => item.id === state.announcementEditing)
+      : null;
+    if (editing) {
+      titleInput.value = editing.title || '';
+      bodyInput.value = editing.body || '';
+      pinSwitch.input.checked = Boolean(editing.pinned);
+      formTitle.textContent = '编辑公告';
+      submit.textContent = '保存修改';
+      cancelEdit.hidden = false;
     }
     layout.appendChild(listPanel);
     root.appendChild(layout);

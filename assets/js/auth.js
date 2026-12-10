@@ -60,6 +60,17 @@
       openProfile();
     });
 
+    const myWorks = el('button', '', '我的作品');
+    myWorks.type = 'button';
+    myWorks.addEventListener('click', () => {
+      menu.classList.remove('is-open');
+      chip.setAttribute('aria-expanded', 'false');
+      const target = /(^|\.)fanairi\.top$/i.test(window.location.hostname)
+        ? 'https://community.fanairi.top/my-works'
+        : '/community/my-works';
+      window.location.href = target;
+    });
+
     const notifications = el('button', '', '消息通知');
     notifications.type = 'button';
     const notificationDot = el('span', 'menu-dot');
@@ -107,7 +118,7 @@
       toast('已退出登录，期待再见～', 'success');
     });
 
-    menu.append(notifications, settings);
+    menu.append(myWorks, notifications, settings);
     if (admin) menu.appendChild(admin);
     menu.appendChild(logout);
     chip.addEventListener('click', (event) => {

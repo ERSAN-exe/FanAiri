@@ -22,6 +22,7 @@
     ? [
         { id: 'illustrations', href: communityUrl('/illustrations'), label: '插画' },
         { id: 'posts', href: communityUrl('/posts'), label: '帖子' },
+        { id: 'my-works', href: communityUrl('/my-works'), label: '我的作品' },
         { id: 'forum', href: communityUrl('/forum'), label: '聊天室' },
         { id: 'news', href: communityUrl('/news'), label: '公告' },
         { id: 'main', href: mainUrl('/'), label: '主站 ↗' },
@@ -36,7 +37,7 @@
         { id: 'activities', href: '/activities', label: '活动' },
         { id: 'comic', href: '/comic', label: '四格漫画' },
         { id: 'friends', href: '/friends', label: '友情链接' },
-        { id: 'community', href: communityUrl('/illustrations'), label: '社区 ↗' },
+        { id: 'community', href: communityUrl('/forum'), label: '社区 ↗' },
         { id: 'sekai', href: chibiUrl('/home'), label: '「世界」小屋 ↗' },
       ];
 

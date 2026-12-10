@@ -5,6 +5,7 @@
   const state = {
     works: [],
     filter: 'new',
+    mineOnly: false,
     query: '',
     upload: null,
     uploading: false,
@@ -815,7 +816,7 @@
       closeDialog($('#uploadDialog'));
       resetUpload();
       state.filter = 'mine';
-      syncFilterUrl('mine');
+      if (!state.mineOnly) syncFilterUrl('mine');
       syncTabs();
       await load();
     } catch (error) {
@@ -893,11 +894,12 @@
     });
   }
 
-  function mount() {
+  function mount(options = {}) {
     const grid = $('#illustGrid');
     if (!grid) return;
-    const urlFilter = filterFromUrl();
-    state.filter = urlFilter || 'new';
+    state.mineOnly = Boolean(options.mine);
+    const urlFilter = state.mineOnly ? 'mine' : filterFromUrl();
+    state.filter = urlFilter || (state.mineOnly ? 'mine' : 'new');
     state.query = new URLSearchParams(window.location.search).get('q') || '';
     const user = FA.auth.getUser();
     state.viewerId = user ? user.id : null;

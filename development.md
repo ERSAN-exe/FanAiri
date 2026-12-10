@@ -104,15 +104,11 @@ res/
 
 ## 导航页
 
-`fanairi.top` 只提供导航页，顶部保留站点图标、标题和用户头像。
-
 | 路径 | 页面 |
 | --- | --- |
 | `/` | 主站、社区、「世界」小屋卡片与友情链接 |
 
 ## 主站
-
-`airi.fanairi.top`
 
 | 路径 | 页面 |
 | --- | --- |
@@ -129,12 +125,11 @@ res/
 
 ## 社区
 
-`community.fanairi.top`；本地开发使用 `/community/*`。
-
 | 路径 | 页面 |
 | --- | --- |
 | `/illustrations` | 插画画廊、投稿、评论与点赞 |
 | `/posts` | 帖子、评论、点赞、分享 |
+| `/my-works` | 我的插画与帖子管理、审核状态 |
 | `/forum` | 聊天室 |
 | `/news` | 公告与赞助者名单 |
 
@@ -145,11 +140,6 @@ res/
 | `/home` | 世界小屋公共房间 |
 | `/mychibi` | 我的小屋、服装与好感度 |
 | `/news` | 公告与赞助者名单 |
-
-> - 主站的 `/sekai/home`、`/sekai/`、`/home`、`/mychibi` 会跳转到 `chibi.fanairi.top` 对应路径
-> - `chibi.fanairi.top/` 跳转到 `chibi.fanairi.top/home`
-> - `chibi.fanairi.top/sekai/home` 跳转到 `chibi.fanairi.top/home`
-> - 本地开发时 `/sekai/home` 跳转到 `/home`，`/home` 与 `/mychibi` 直接由同一进程提供
 
 ---
 
@@ -260,7 +250,7 @@ npm run thumbs
 
 # 本地运行
 
-要求：
+## 环境要求
 
 - Node.js `>= 18.17`（推荐 Node.js 22）
 - Python 3 、 Pillow 或 ImageMagick，用于生成缩略图
@@ -280,7 +270,7 @@ npm run check      # 检查服务端、lib、前台和后台 JS 语法
 npm run thumbs     # 批量预生成缩略图（需要 Python 3 + Pillow）
 ```
 
-### 本地页面
+## 本地页面
 
 ```text
 http://localhost:3000/                     主站
@@ -299,7 +289,6 @@ http://localhost:3000/docs/privacy         用户政策
 ```bash
 EMAIL_DEV_MODE=1 npm start #临时启用开发验证码
 ```
->开发模式不会发送真实邮件，验证码会出现在服务端日志并自动填入输入框生产环境必须配置 SMTP，且不能保留 
 
 ---
 
@@ -317,8 +306,6 @@ community.fanairi.top 社区
 admin.fanairi.top    独立后台
 chibi.fanairi.top    「世界」小屋
 ```
-
-所有域名解析到同一台服务器；Node 只监听 `127.0.0.1:3000`，Nginx 根据 Host 区分导航页、主站、社区、后台和「世界」小屋
 
 ## 服务器初始化
 
@@ -344,7 +331,7 @@ cd /opt/fanairi
 sudo -u fanairi bash -lc 'npm install --omit=dev && npm run check'
 ```
 
-`res/` 不在 Git 中，需要单独上传角色信息
+res素材文件必须手动上传
 
 ```bash
 rsync -av --progress ./res/ user@server:/opt/fanairi/res/
@@ -352,7 +339,7 @@ rsync -av --progress ./res/ user@server:/opt/fanairi/res/
 
 ## 生产环境变量
 
-## 环境变量
+### 环境变量
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -418,8 +405,6 @@ SMTP_HELO=fanairi.top
 openssl rand -hex 32
 ```
 
-> 生产环境不要添加 `EMAIL_DEV_MODE=1` 
-
 ## systemd
 
 ```bash
@@ -465,10 +450,113 @@ sudo systemctl enable --now fanairi
 sudo systemctl status fanairi
 ```
 
-## HTTPS
+## 创建公共反向代理配置
 
 ```bash
-sudo certbot --nginx \
+mkdir -p /etc/nginx/snippets
+
+nano /etc/nginx/snippets/fanairi-proxy.conf
+```
+
+```bash
+proxy_pass http://127.0.0.1:3000;
+
+proxy_http_version 1.1;
+
+proxy_set_header Host $host;
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $remote_addr;
+proxy_set_header X-Forwarded-Proto $scheme;
+
+proxy_read_timeout 120s;
+proxy_connect_timeout 30s;
+proxy_send_timeout 120s;
+```
+
+## 创建临时 HTTP 配置
+
+```bash
+nano /etc/nginx/sites-available/fanairi
+```
+
+```bash
+server {
+    listen 80;
+    server_name fanairi.top www.fanairi.top;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/html;
+    }
+
+    location / {
+        return 301 https://fanairi.top$request_uri;
+    }
+}
+
+server {
+    listen 80;
+    server_name airi.fanairi.top;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/html;
+    }
+
+    location / {
+        return 301 https://airi.fanairi.top$request_uri;
+    }
+}
+
+server {
+    listen 80;
+    server_name community.fanairi.top;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/html;
+    }
+
+    location / {
+        return 301 https://community.fanairi.top$request_uri;
+    }
+}
+
+server {
+    listen 80;
+    server_name admin.fanairi.top;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/html;
+    }
+
+    location / {
+        return 301 https://admin.fanairi.top$request_uri;
+    }
+}
+
+server {
+    listen 80;
+    server_name chibi.fanairi.top;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/html;
+    }
+
+    location / {
+        return 301 https://chibi.fanairi.top$request_uri;
+    }
+}
+```
+
+```bash
+ln -s /etc/nginx/sites-available/fanairi \
+  /etc/nginx/sites-enabled/fanairi
+```
+
+## HTTPS证书
+
+```bash
+certbot --nginx \
+  --cert-name fanairi.top \
+  --expand \
   -d fanairi.top \
   -d www.fanairi.top \
   -d airi.fanairi.top \
@@ -476,7 +564,7 @@ sudo certbot --nginx \
   -d admin.fanairi.top \
   -d chibi.fanairi.top
 ```
-
+验证证书
 
 ```bash
 sudo certbot certificates
@@ -484,46 +572,75 @@ sudo certbot renew --dry-run
 sudo systemctl status certbot.timer
 ```
 
-## Nginx：导航页
+## Nginx配置
+
+```bash
+nano /etc/nginx/sites-available/fanairi
+```
+
+将以下配置添加到此文件
+
+### Nginx：导航页
 
 ```nginx
-server {
-    listen 80;
-    server_name fanairi.top www.fanairi.top;
-    return 301 https://fanairi.top$request_uri;
-}
-
+# HTTPS：导航页
 server {
     listen 443 ssl http2;
     server_name fanairi.top www.fanairi.top;
 
-    ssl_certificate     /etc/letsencrypt/live/fanairi.top/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/fanairi.top/privkey.pem;
+    ssl_certificate
+        /etc/letsencrypt/live/fanairi.top/fullchain.pem;
+
+    ssl_certificate_key
+        /etc/letsencrypt/live/fanairi.top/privkey.pem;
+
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_prefer_server_ciphers off;
+
     ssl_session_cache shared:SSL:10m;
     ssl_session_timeout 1d;
 
     client_max_body_size 16m;
     server_tokens off;
 
-    location = /admin { return 404; }
-    location ^~ /admin/ { return 404; }
-    location ^~ /api/admin/ { return 404; }
+    # 禁止从导航域名访问后台
+    location = /admin {
+        return 404;
+    }
 
-    location / {
+    location ^~ /admin/ {
+        return 404;
+    }
+
+    location = /api/admin {
+        return 404;
+    }
+
+    location ^~ /api/admin/ {
+        return 404;
+    }
+
+    # 导航页 API：保持 fanairi.top 同源访问
+    location ^~ /api/ {
         proxy_pass http://127.0.0.1:3000;
         proxy_http_version 1.1;
+
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
+
         proxy_read_timeout 120s;
+    }
+
+    # 其他请求交由 Node.js 提供导航页面
+    location / {
+        include snippets/fanairi-proxy.conf;
     }
 }
 ```
 
-## Nginx：主站
+### Nginx：主站
 
 ```nginx
 server {
@@ -562,7 +679,7 @@ server {
 }
 ```
 
-## Nginx：社区
+### Nginx：社区
 
 ```nginx
 server {
@@ -601,9 +718,17 @@ server {
 }
 ```
 
+### Nginx：后台子域名
+
 后台入口为 `https://admin.fanairi.top/`
 
-## Nginx：后台子域名
+创建管理页面配置文件
+
+```bash
+nano /etc/nginx/sites-available/fanairi-admin
+```
+
+写入以下内容
 
 ```nginx
 server {
@@ -668,7 +793,15 @@ server {
 }
 ```
 
-## Nginx：「世界」小屋
+### Nginx：「世界」小屋
+
+创建小屋配置文件
+
+```bash
+nano /etc/nginx/sites-available/fanairi-chibi
+```
+
+写入以下内容
 
 ```nginx
 server {
@@ -708,13 +841,66 @@ server {
 }
 ```
 
-启用站点：
+### 启用配置
 
 ```bash
-sudo ln -s /etc/nginx/sites-available/fanairi /etc/nginx/sites-enabled/fanairi
-sudo ln -s /etc/nginx/sites-available/fanairi-admin /etc/nginx/sites-enabled/fanairi-admin
-sudo ln -s /etc/nginx/sites-available/fanairi-chibi /etc/nginx/sites-enabled/fanairi-chibi
-sudo rm -f /etc/nginx/sites-enabled/default
-sudo nginx -t
-sudo systemctl reload nginx
+ln -sfn /etc/nginx/sites-available/fanairi \
+  /etc/nginx/sites-enabled/fanairi
+
+ln -sfn /etc/nginx/sites-available/fanairi-admin \
+  /etc/nginx/sites-enabled/fanairi-admin
+
+ln -sfn /etc/nginx/sites-available/fanairi-chibi \
+  /etc/nginx/sites-enabled/fanairi-chibi
+```
+
+删除默认文件
+
+```bash
+rm -f /etc/nginx/sites-enabled/default
+```
+
+检查
+
+```bash
+nginx -t
+
+systemctl reload nginx
+
+systemctl status nginx
+
+systemctl restart fanairi
+```
+
+## Https证书续期
+
+```
+systemctl enable --now certbot.timer
+
+certbot renew --dry-run
+```
+
+### 证书续期后自动重新加载 Nginx
+
+创建脚本
+
+```bash
+mkdir -p /etc/letsencrypt/renewal-hooks/deploy
+
+nano /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
+```
+
+写入以下内容
+
+```sh
+#!/bin/sh
+
+/usr/sbin/nginx -t && \
+/usr/bin/systemctl reload nginx
+```
+
+配置权限
+
+```bash
+chmod 700 /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
 ```

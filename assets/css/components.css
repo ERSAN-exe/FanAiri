@@ -6123,3 +6123,70 @@ a[download].is-cooling {
   }
 }
 
+
+/* ---------- 我的作品 ---------- */
+.my-works-section {
+  padding-top: 76px;
+}
+
+.my-works-guest {
+  margin-top: 8px;
+}
+
+.my-works-block {
+  margin-top: 44px;
+}
+
+.my-works-block:first-of-type {
+  margin-top: 0;
+}
+
+.my-works-toolbar {
+  align-items: flex-end;
+  margin-bottom: 20px;
+}
+
+.my-works-block-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.my-works-block-title h3 {
+  font-size: clamp(20px, 2.5vw, 26px);
+  letter-spacing: 0.02em;
+}
+
+.my-works-block-title .toolbar-count {
+  font-size: 12px;
+}
+
+.my-works-toolbar .toolbar-right {
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.my-works-toolbar .illust-search,
+.my-works-toolbar .posts-search {
+  width: min(260px, 42vw);
+}
+
+@media (max-width: 760px) {
+  .my-works-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .my-works-toolbar .toolbar-right {
+    justify-content: flex-start;
+  }
+
+  .my-works-toolbar .illust-search,
+  .my-works-toolbar .posts-search {
+    flex: 1;
+    width: auto;
+  }
+}
+
