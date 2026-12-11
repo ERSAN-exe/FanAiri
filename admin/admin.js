@@ -1078,7 +1078,7 @@
     const plotHeight = height - top - bottom;
     if (plotWidth <= 0 || plotHeight <= 0) return;
 
-    // 透明命中层覆盖整个绘图区，悬停时按最近的横坐标显示数据。
+    // 透明命中层覆盖整个绘图区，悬停时按最近的横坐标显示数据
     const hit = svgNode('rect', {
       x: left,
       y: top,

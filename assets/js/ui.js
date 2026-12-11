@@ -410,7 +410,7 @@
     if (!dialog || dialog.open) return;
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
-    // 弹窗会进入浏览器顶层，重新提升已有 toast，避免被弹窗遮罩模糊。
+    // 弹窗会进入浏览器顶层，重新提升已有 toast，避免被弹窗遮罩模糊
     const stack = $('#toastStack');
     if (stack && stack.children.length) raiseToastStack(stack);
   }
@@ -656,14 +656,18 @@
   /** 重启晚加载内容的入场动画，确保 SPA 切页后卡片也会播放过渡 */
   function replayPageEntrance() {
     const items = $$(
-      '#mainContent .announcement, #mainContent .announcement-empty-card, #mainContent .airi-emoji-actions .btn, #mainContent .event-featured, #mainContent .event-progress, #mainContent .posts-toolbar, #mainContent .post-composer, #mainContent .post-card',
+      '#mainContent .announcement, #mainContent .announcement-empty-card, #mainContent .airi-emoji-actions .btn, #mainContent .event-featured, #mainContent .event-progress, #mainContent .posts-toolbar, #mainContent .post-composer, #mainContent .post-card, #mainContent .work-card, #mainContent .notification-section, #mainContent .notification-item, #mainContent .my-works-block, #mainContent .messages-panel',
     );
-    items.forEach((item) => {
-      if (!item.style) return;
-      item.style.animation = 'none';
-      void item.offsetWidth;
-      item.style.animation = '';
-    });
+    if (!items.length) return;
+    const replay = () => {
+      items.forEach((item) => {
+        if (!item.style) return;
+        item.style.animation = 'none';
+        void item.offsetWidth;
+        item.style.animation = '';
+      });
+    };
+    window.requestAnimationFrame(() => window.requestAnimationFrame(replay));
   }
 
   async function copyText(value) {

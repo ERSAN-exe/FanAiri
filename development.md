@@ -31,8 +31,18 @@ FanAiri/
 │  ├─ posts.html              帖子
 │  ├─ forum.html              聊天室
 │  ├─ news.html               公告
+│  ├─ messages.html           消息通知
+│  ├─ my-works.html           我的作品
 │  ├─ community.js
 │  └─ footer.html             社区页脚
+├─ account/                   账号中心
+│  ├─ login.html              登录
+│  ├─ signup.html             注册
+│  ├─ recover.html            找回账号与重置密码
+│  ├─ profile.html            个人信息与账号安全
+│  ├─ account.js
+│  ├─ account.css
+│  └─ footer.html             账号页脚
 ├─ docs/                      隐私政策、用户协议、社区规范等
 ├─ sekai/                     「世界」小屋
 │  ├─ home.html               /home 与 /mychibi 共用页面
@@ -56,6 +66,7 @@ FanAiri/
 ├─ scripts/                   缩略图等维护脚本
 ├─ res/                       静态素材（不入 Git）
 ├─ UsrContent/                运行时数据（不入 Git）
+├─ logs/                      运行日志（启动时间-停止时间.log）
 ├─ server.mjs
 └─ package.json
 ```
@@ -79,10 +90,11 @@ UsrContent/
 ├─ support.json               应援计数
 ├─ metrics.json               访问统计
 ├─ system-history.json        CPU / 内存 / 网络历史
-├─ runtime.log                运行日志
 ├─ email-codes.json           邮箱验证码
 └─ sessions/                  其他运行数据
 ```
+
+运行日志保存在根目录 `logs/`，文件名为 `启动时间-停止时间.log`（服务运行期间临时使用 `启动时间-运行中.log`，退出时自动重命名），例如 `2026-12-11_23-30-18-2026-12-11_23-31-10.log`
 
 素材目录 `res/`：
 
@@ -130,10 +142,18 @@ res/
 | `/illustrations` | 插画画廊、投稿、评论与点赞 |
 | `/posts` | 帖子、评论、点赞、分享 |
 | `/my-works` | 我的插画与帖子管理、审核状态 |
+| `/messages` | 审核、评论、点赞消息 |
 | `/forum` | 聊天室 |
 | `/news` | 公告与赞助者名单 |
 
-## 「世界」小屋
+## 账号
+
+| 路径 | 页面 |
+| --- | --- |
+| `/account/login` | 登录 |
+| `/account/signup` | 注册账号 |
+| `/account/recover` | 找回账号、重置密码 |
+| `/account/{用户名}` | 个人信息、账号安全 |
 
 | 路径 | 说明 |
 | --- | --- |
@@ -145,7 +165,7 @@ res/
 
 # 架构
 
-生产环境使用五个域名，由**同一个 Node.js 进程**提供服务：
+生产环境使用七个域名，由**同一个 Node.js 进程**提供服务：
 
 ```text
 https://fanairi.top          导航页
@@ -154,6 +174,7 @@ https://airi.fanairi.top     主站
 https://community.fanairi.top 社区
 https://admin.fanairi.top    独立管理后台
 https://chibi.fanairi.top    「世界」小屋
+https://account.fanairi.top  登录 / 注册 / 个人账号
 ```
 
 ```text
@@ -162,8 +183,8 @@ https://chibi.fanairi.top    「世界」小屋
   ├─ airi.fanairi.top ──────┤
   ├─ community.fanairi.top ─┼─ Nginx ─ 127.0.0.1:3000 ─ server.mjs
   ├─ admin.fanairi.top ─────┤                         ├─ /api/*
-  └─ chibi.fanairi.top ─────┘                         ├─ /assets/*
-                                                      ├─ /sekai/*
+  ├─ chibi.fanairi.top ─────┤                         ├─ /assets/*
+  └─ account.fanairi.top ───┘                         ├─ /sekai/*
                                                       └─ UsrContent/*
 ```
 ---
@@ -444,7 +465,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/opt/fanairi/UsrContent
+ReadWritePaths=/opt/fanairi/UsrContent /opt/fanairi/logs
 
 ProtectKernelTunables=true
 ProtectKernelModules=true
@@ -573,7 +594,8 @@ certbot --nginx \
   -d airi.fanairi.top \
   -d community.fanairi.top \
   -d admin.fanairi.top \
-  -d chibi.fanairi.top
+  -d chibi.fanairi.top \
+  -d account.fanairi.top
 ```
 验证证书
 
@@ -725,6 +747,49 @@ server {
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 120s;
+    }
+}
+```
+
+### Nginx：账号子域名
+
+```nginx
+server {
+    listen 80;
+    server_name account.fanairi.top;
+    return 301 https://account.fanairi.top$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name account.fanairi.top;
+
+    ssl_certificate     /etc/letsencrypt/live/fanairi.top/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/fanairi.top/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    client_max_body_size 16m;
+    server_tokens off;
+
+    location = /admin { return 404; }
+    location ^~ /admin/ { return 404; }
+    location ^~ /api/admin/ { return 404; }
+
+    location ^~ /api/ {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }
+
+    location / {
+        include snippets/fanairi-proxy.conf;
     }
 }
 ```

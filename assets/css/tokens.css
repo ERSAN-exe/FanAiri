@@ -413,6 +413,10 @@ code {
 .js #mainContent .posts-toolbar,
 .js #mainContent .post-composer,
 .js #mainContent .post-card,
+.js #mainContent .notification-section,
+.js #mainContent .notification-item,
+.js #mainContent .my-works-block,
+.js #mainContent .messages-panel,
 .js #mainContent .friend-link-card,
 .js #mainContent .announcement,
 .js #mainContent .announcement-empty-card,
@@ -428,23 +432,23 @@ code {
   animation: page-item-in 0.55s var(--ease) backwards;
 }
 
-.js #mainContent :is(.masonry, .card-grid, .friend-links-grid, .event-timeline, .airi-emoji-grid) > :nth-child(2) {
+.js #mainContent :is(.masonry, .post-grid, .notification-section-body, .card-grid, .friend-links-grid, .event-timeline, .airi-emoji-grid) > :nth-child(2) {
   animation-delay: 0.04s;
 }
 
-.js #mainContent :is(.masonry, .card-grid, .friend-links-grid, .event-timeline, .airi-emoji-grid) > :nth-child(3) {
+.js #mainContent :is(.masonry, .post-grid, .notification-section-body, .card-grid, .friend-links-grid, .event-timeline, .airi-emoji-grid) > :nth-child(3) {
   animation-delay: 0.08s;
 }
 
-.js #mainContent :is(.masonry, .card-grid, .friend-links-grid, .event-timeline, .airi-emoji-grid) > :nth-child(4) {
+.js #mainContent :is(.masonry, .post-grid, .notification-section-body, .card-grid, .friend-links-grid, .event-timeline, .airi-emoji-grid) > :nth-child(4) {
   animation-delay: 0.12s;
 }
 
-.js #mainContent :is(.masonry, .card-grid, .friend-links-grid, .event-timeline, .airi-emoji-grid) > :nth-child(5) {
+.js #mainContent :is(.masonry, .post-grid, .notification-section-body, .card-grid, .friend-links-grid, .event-timeline, .airi-emoji-grid) > :nth-child(5) {
   animation-delay: 0.16s;
 }
 
-.js #mainContent :is(.masonry, .card-grid, .friend-links-grid, .event-timeline, .airi-emoji-grid) > :nth-child(n + 6) {
+.js #mainContent :is(.masonry, .post-grid, .notification-section-body, .card-grid, .friend-links-grid, .event-timeline, .airi-emoji-grid) > :nth-child(n + 6) {
   animation-delay: 0.2s;
 }
 

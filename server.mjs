@@ -123,6 +123,7 @@ import {
   getSystemHistory,
 } from './lib/system-history.mjs';
 import {
+  finalizeRuntimeLogs,
   flushRuntimeLogs,
   initRuntimeLogs,
   installConsoleCapture,
@@ -1268,6 +1269,7 @@ const CHIBI_ORIGIN = process.env.CHIBI_ORIGIN || 'https://chibi.fanairi.top';
 const COMMUNITY_ORIGIN = process.env.COMMUNITY_ORIGIN || 'https://community.fanairi.top';
 const MAIN_ORIGIN = process.env.MAIN_ORIGIN || 'https://airi.fanairi.top';
 const NAV_ORIGIN = process.env.NAV_ORIGIN || 'https://fanairi.top';
+const ACCOUNT_ORIGIN = process.env.ACCOUNT_ORIGIN || 'https://account.fanairi.top';
 const SHARED_COOKIE_DOMAIN = process.env.SHARED_COOKIE_DOMAIN || '.fanairi.top';
 const WORLD_PAGE_ROUTES = new Map([
   ['/home', 'sekai/home.html'],
@@ -1276,6 +1278,32 @@ const WORLD_PAGE_ROUTES = new Map([
   ['/mychibi', 'sekai/home.html'],
   ['/mychibi/', 'sekai/home.html'],
   ['/mychibi.html', 'sekai/home.html'],
+]);
+const ACCOUNT_PAGE_ROUTES = new Map([
+  ['/login', 'account/login.html'],
+  ['/login/', 'account/login.html'],
+  ['/login.html', 'account/login.html'],
+  ['/signup', 'account/signup.html'],
+  ['/signup/', 'account/signup.html'],
+  ['/signup.html', 'account/signup.html'],
+  ['/recover', 'account/recover.html'],
+  ['/recover/', 'account/recover.html'],
+  ['/recover.html', 'account/recover.html'],
+  ['/reset', 'account/recover.html'],
+  ['/reset/', 'account/recover.html'],
+  ['/reset.html', 'account/recover.html'],
+  ['/account/recover', 'account/recover.html'],
+  ['/account/recover/', 'account/recover.html'],
+  ['/account/recover.html', 'account/recover.html'],
+  ['/account/reset', 'account/recover.html'],
+  ['/account/reset/', 'account/recover.html'],
+  ['/account/reset.html', 'account/recover.html'],
+  ['/account/login', 'account/login.html'],
+  ['/account/login/', 'account/login.html'],
+  ['/account/login.html', 'account/login.html'],
+  ['/account/signup', 'account/signup.html'],
+  ['/account/signup/', 'account/signup.html'],
+  ['/account/signup.html', 'account/signup.html'],
 ]);
 const COMMUNITY_PAGE_ROUTES = new Map([
   ['/community', 'community/illustrations.html'],
@@ -1290,6 +1318,8 @@ const COMMUNITY_PAGE_ROUTES = new Map([
   ['/community/news.html', 'community/news.html'],
   ['/community/my-works', 'community/my-works.html'],
   ['/community/my-works.html', 'community/my-works.html'],
+  ['/community/messages', 'community/messages.html'],
+  ['/community/messages.html', 'community/messages.html'],
   ['/illustrations', 'community/illustrations.html'],
   ['/illustrations.html', 'community/illustrations.html'],
   ['/posts', 'community/posts.html'],
@@ -1300,6 +1330,8 @@ const COMMUNITY_PAGE_ROUTES = new Map([
   ['/news.html', 'community/news.html'],
   ['/my-works', 'community/my-works.html'],
   ['/my-works.html', 'community/my-works.html'],
+  ['/messages', 'community/messages.html'],
+  ['/messages.html', 'community/messages.html'],
 ]);
 const LEGACY_COMMUNITY_PATHS = new Map([
   ['/illustrations', '/illustrations'],
@@ -1310,6 +1342,8 @@ const LEGACY_COMMUNITY_PATHS = new Map([
   ['/forum.html', '/forum'],
   ['/my-works', '/my-works'],
   ['/my-works.html', '/my-works'],
+  ['/messages', '/messages'],
+  ['/messages.html', '/messages'],
 ]);
 const LEGACY_WORLD_PATHS = new Set([
   '/sekai',
@@ -1334,7 +1368,8 @@ function isSiteAuthHost(hostname) {
     hostname === 'www.fanairi.top' ||
     hostname === 'airi.fanairi.top' ||
     hostname === 'community.fanairi.top' ||
-    hostname === 'chibi.fanairi.top'
+    hostname === 'chibi.fanairi.top' ||
+    hostname === 'account.fanairi.top'
   );
 }
 
@@ -1346,7 +1381,7 @@ function readSessionToken(req) {
   const cookies = parseCookies(req);
   const hostname = requestHostname(req);
   if (hostname.startsWith('admin.')) return cookies[SESSION_COOKIE] || '';
-  if (isSiteAuthHost(hostname)) return cookies[SITE_SESSION_COOKIE] || '';
+  if (isSiteAuthHost(hostname)) return cookies[SITE_SESSION_COOKIE] || cookies[SESSION_COOKIE] || '';
   return cookies[SESSION_COOKIE] || '';
 }
 
@@ -1405,6 +1440,12 @@ const PAGE_ROUTES = new Map([
 
 const STATIC_MOUNTS = [
   { prefix: '/assets/', base: path.join(ROOT, 'assets'), allowed: ASSET_EXT, cache: 'no-cache' },
+  {
+    prefix: '/account/',
+    base: path.join(ROOT, 'account'),
+    allowed: new Set([...ASSET_EXT]),
+    cache: 'no-cache',
+  },
   {
     prefix: '/community/',
     base: path.join(ROOT, 'community'),
@@ -1496,9 +1537,11 @@ async function handleStatic(req, res, pathname) {
   const mainHost = hostname === 'airi.fanairi.top' || localHost;
   const communityHost = hostname === 'community.fanairi.top';
   const chibiHost = hostname === 'chibi.fanairi.top';
+  const accountHost = hostname === 'account.fanairi.top';
   const searchSuffix = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
   const worldFile = WORLD_PAGE_ROUTES.get(pathname);
   const communityFile = COMMUNITY_PAGE_ROUTES.get(pathname);
+  const accountFile = ACCOUNT_PAGE_ROUTES.get(pathname);
 
   const redirect = (location) => {
     res.writeHead(302, { Location: location });
@@ -1538,6 +1581,61 @@ async function handleStatic(req, res, pathname) {
       contentType: 'image/svg+xml',
     });
     return true;
+  }
+
+  const accountPath =
+    pathname === '/account' ||
+    pathname.startsWith('/account/') ||
+    pathname === '/login' ||
+    pathname === '/login/' ||
+    pathname === '/login.html' ||
+    pathname === '/signup' ||
+    pathname === '/signup/' ||
+    pathname === '/signup.html' ||
+    pathname === '/recover' ||
+    pathname === '/recover/' ||
+    pathname === '/recover.html' ||
+    pathname === '/reset' ||
+    pathname === '/reset/' ||
+    pathname === '/reset.html';
+
+  if (accountHost) {
+    if (pathname === '/' || pathname === '/index.html') return redirect('/account/login');
+    if (pathname === '/account' || pathname === '/account/') return redirect('/account/login');
+    if (pathname.startsWith('/admin') || pathname.startsWith('/api/admin/')) {
+      res.writeHead(404);
+      res.end();
+      return true;
+    }
+    if (pathname.startsWith('/docs/') || pathname === '/docs') {
+      return redirect(`${MAIN_ORIGIN}${pathname}`);
+    }
+    if (accountFile) {
+      await serveFile(req, res, path.join(ROOT, accountFile));
+      return true;
+    }
+    if (pathname.startsWith('/account/')) {
+      await serveFile(req, res, path.join(ROOT, 'account/profile.html'));
+      return true;
+    }
+    if (pathname === '/nav') return redirect(`${NAV_ORIGIN}/`);
+    if (pathname === '/api' || pathname.startsWith('/api/')) return false;
+    return false;
+  }
+
+  if (accountPath) {
+    if (localHost) {
+      if (pathname === '/account' || pathname === '/account/') return redirect('/account/login');
+      if (accountFile) {
+        await serveFile(req, res, path.join(ROOT, accountFile));
+        return true;
+      }
+      if (pathname.startsWith('/account/')) {
+        await serveFile(req, res, path.join(ROOT, 'account/profile.html'));
+        return true;
+      }
+    }
+    return redirect(`${ACCOUNT_ORIGIN}${pathname}${searchSuffix}`);
   }
 
   if (hostname === 'www.fanairi.top' && pathname === '/') {
@@ -1646,6 +1744,10 @@ async function handleRequest(req, res) {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathname = url.pathname;
 
+  if (requestHostname(req) === 'account.fanairi.top' && pathname.startsWith('/admin')) {
+    throw new HttpError(404, '页面不存在', 'not_found');
+  }
+
   if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
     recordVisit({ ip: getClientIp(req), userAgent: req.headers['user-agent'] || '' });
   }
@@ -1731,6 +1833,7 @@ async function shutdown(signal) {
       flushRuntimeLogs(),
       flushSystemHistory(),
     ]);
+    await finalizeRuntimeLogs();
   } catch (error) {
     console.error('[shutdown]', error);
   }

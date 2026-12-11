@@ -791,6 +791,7 @@
     room.H = Math.max(1, room.stageEl.clientHeight || 360);
     room.app = createPixiApp(room.W, room.H);
     room.app.view.className = 'chibi-canvas';
+    room.app.stage.sortableChildren = true;
     room.stageEl.appendChild(room.app.view);
     room.ticker = () => tickRoom(room);
     room.app.ticker.add(room.ticker);
@@ -997,6 +998,10 @@
 
     pet.spine.eventMode = 'static';
     pet.spine.cursor = own ? 'grab' : 'pointer';
+    pet.spine.zIndex = own ? 10000 : 1;
+    pet.spine.parent?.sortChildren?.();
+    if (pet.label) pet.label.style.zIndex = own ? '3' : '1';
+    if (pet.zzz) pet.zzz.style.zIndex = own ? '4' : '2';
   }
 
   function updatePetOwnershipAll(room) {
@@ -1974,8 +1979,7 @@
 
   async function openSekaiCharacterDialog() {
     if (!FA.auth || !FA.auth.isLoggedIn()) {
-      if (document.querySelector('#authDialog')) FA.auth.requireUser('登录后就可以选择小人啦');
-      else toast('请先前往主站登录后再选择小人', 'info');
+      FA.auth?.requireUser('登录后就可以选择小人啦');
       return;
     }
     await loadCharacters().catch(() => {});

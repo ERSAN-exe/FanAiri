@@ -27,6 +27,8 @@
 node_modules/
 npm-debug.log*
 *.log
+/logs/*.log
+!/logs/.gitkeep
 *.pid
 *.tmp
 *.temp

@@ -529,10 +529,23 @@
   border: 1px solid var(--line-soft);
   background: #fff;
   box-shadow: var(--shadow-lg);
+  transform-origin: top right;
 }
 
 .user-menu.is-open {
   display: block;
+  animation: user-menu-in 0.22s var(--ease);
+}
+
+@keyframes user-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .user-menu button {
@@ -6187,6 +6200,42 @@ a[download].is-cooling {
   .my-works-toolbar .posts-search {
     flex: 1;
     width: auto;
+  }
+}
+
+
+/* ---------- 消息页面 ---------- */
+.messages-section {
+  padding-top: 76px;
+}
+
+.messages-panel {
+  padding: 22px 24px 26px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: var(--radius-xl);
+  background: rgba(255, 255, 255, 0.84);
+  box-shadow: var(--shadow-md);
+}
+
+.messages-summary {
+  margin: 0 0 20px;
+  color: var(--ink-mute);
+  font-size: 12px;
+}
+
+.messages-list {
+  max-height: none;
+  overflow: visible;
+  padding-right: 0;
+}
+
+.messages-guest {
+  margin-top: 10px;
+}
+
+@media (max-width: 760px) {
+  .messages-panel {
+    padding: 18px 16px 20px;
   }
 }
 

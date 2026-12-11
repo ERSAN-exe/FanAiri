@@ -59,6 +59,7 @@
     const page = document.body.dataset.page || '';
     if (page === 'illustrations' && FA.works) await FA.works.mount();
     if (page === 'posts' && FA.posts) await FA.posts.mount();
+    if (page === 'messages' && FA.messages) await FA.messages.mount();
     if (page === 'my-works') {
       const guest = document.querySelector('#myWorksGuest');
       const content = document.querySelector('#myWorksContent');

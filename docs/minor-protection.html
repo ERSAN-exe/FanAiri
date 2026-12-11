@@ -6,19 +6,28 @@
   <title>未成年人保护规则 · FanAiri</title>
   <meta name="robots" content="noindex,follow">
   <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/css/tokens.css">
-  <link rel="stylesheet" href="/docs/legal.css">
+  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261211-1">
+  <link rel="stylesheet" href="/docs/legal.css?v=20261211-3">
 </head>
 <body>
   <header class="docs-header">
     <div class="docs-header-inner">
-      <a class="docs-brand" href="/docs/privacy"><img src="/assets/img/icon.svg" alt=""><span><strong>FanAiri 文档</strong><small>MINOR PROTECTION</small></span></a>
-      <nav aria-label="文档导航">
+      <a class="docs-brand" href="/docs/privacy">
+        <span class="docs-brand-mark" aria-hidden="true"><img src="/assets/img/icon.svg" alt=""></span>
+        <span class="docs-brand-text"><strong>FanAiri 文档</strong><small>MINOR PROTECTION</small></span>
+      </a>
+      <nav class="docs-nav" id="docsNav" aria-label="文档导航">
         <a href="/docs/privacy">隐私政策</a><a href="/docs/terms">用户协议</a><a href="/docs/community-guidelines">社区规范</a><a href="/docs/copyright">版权投诉</a>
-        <a class="docs-nav-back" href="/nav">← 返回导航页</a>
       </nav>
+      <div class="docs-header-actions">
+        <a class="docs-nav-back" href="/nav">返回导航页</a>
+        <button class="docs-nav-toggle" id="docsNavToggle" type="button" aria-label="打开文档菜单" aria-expanded="false" aria-controls="docsNav">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
     </div>
   </header>
+  <div class="docs-nav-backdrop" id="docsNavBackdrop" hidden></div>
   <main class="docs-main">
     <section class="docs-hero">
       <span class="docs-eyebrow">FanAiri</span>
@@ -64,5 +73,6 @@
     </section>
   </main>
   <footer class="docs-footer"><div class="docs-footer-inner"><span>桃井爱莉 · FanAiri</span></div></footer>
+  <script src="/docs/docs.js?v=20261211-1"></script>
 </body>
 </html>

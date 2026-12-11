@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>账号 · FanAiri</title>
+  <meta name="description" content="管理你的 FanAiri 账号">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <script src="/assets/js/boot.js"></script>
+  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261211-1">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css?v=20261211-2">
+  <link rel="stylesheet" href="/assets/css/nav.css">
+  <link rel="stylesheet" href="/account/account.css?v=20261211-3">
+</head>
+<body class="account-page" data-page="account-profile" data-shell="account" data-account-page="profile">
+  <div id="siteHeaderMount"></div>
+  <main id="mainContent" class="account-profile-section">
+    <div class="account-profile-head">
+      <header class="portal-head">
+        <span class="eyebrow">MY ACCOUNT</span>
+        <h1>FanAiri账户</h1>
+        <p>管理你的个人资料与账号安全设置</p>
+      </header>
+    </div>
+    <div class="account-shell">
+      <aside class="account-sidebar" id="accountSidebar" aria-label="账号导航">
+        <div class="account-sidebar-head">
+          <span class="account-sidebar-label">MY ACCOUNT</span>
+          <div class="account-sidebar-user">
+            <span id="accountSidebarAvatar" class="account-profile-avatar" aria-hidden="true"></span>
+            <div>
+              <strong id="accountSidebarName">—</strong>
+              <small id="accountSidebarUsername">@—</small>
+            </div>
+          </div>
+        </div>
+        <nav class="account-tabs" aria-label="账号页面">
+          <button class="account-tab is-active" type="button" data-account-tab="profile">个人信息</button>
+          <button class="account-tab" type="button" data-account-tab="security">账号安全</button>
+        </nav>
+        <div class="account-sidebar-bottom">
+          <a class="account-nav-back" id="accountNavHome" href="/nav">返回导航页</a>
+          <button class="account-nav-logout" id="accountLogout" type="button">退出登录</button>
+        </div>
+      </aside>
+      <div class="account-nav-backdrop" id="accountNavBackdrop" hidden></div>
+
+      <div class="account-content">
+        <section class="account-panel" data-account-panel="profile" aria-labelledby="accountProfileTitle">
+          <div class="account-profile-summary">
+            <div class="account-profile-avatar" id="accountProfileAvatar" aria-hidden="true"></div>
+            <div>
+              <h2 id="accountProfileTitle">个人信息</h2>
+              <p id="accountProfileUsername">@—</p>
+              <div class="account-badge-row" id="accountProfileBadges"></div>
+            </div>
+          </div>
+
+          <div class="account-section-heading"><h3>头像</h3></div>
+          <div class="account-file-input">
+            <label class="btn btn-ghost" for="accountAvatarInput">更换头像</label>
+            <input id="accountAvatarInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+          </div>
+
+          <div class="account-section-heading"><h3>昵称</h3></div>
+          <form class="account-form" id="accountNameForm" novalidate>
+            <label class="field">
+              <span>显示昵称</span>
+              <input name="displayName" type="text" autocomplete="nickname" required minlength="2" maxlength="10" placeholder="2–10 个字">
+            </label>
+            <p class="account-error" data-error hidden></p>
+            <button class="btn btn-primary" type="submit">保存昵称</button>
+          </form>
+
+          <div class="account-section-heading"><h3>个人简介</h3></div>
+          <form class="account-form" id="accountBioForm" novalidate>
+            <label class="field">
+              <span>简介（选填）</span>
+              <textarea name="bio" rows="4" maxlength="200" placeholder="介绍一下自己吧"></textarea>
+            </label>
+            <p class="account-error" data-error hidden></p>
+            <button class="btn btn-primary" type="submit">保存简介</button>
+          </form>
+        </section>
+
+        <section class="account-panel" data-account-panel="security" aria-labelledby="accountSecurityTitle" hidden>
+          <h2 id="accountSecurityTitle">账号安全</h2>
+
+          <div class="account-security-list">
+            <article class="account-security-card">
+              <div class="account-security-card-head">
+                <div>
+                  <h3>修改邮箱</h3>
+                  <p>当前邮箱：<strong id="accountCurrentEmailText">—</strong></p>
+                </div>
+                <button class="btn btn-ghost" type="button" id="accountEmailDialogOpen">修改邮箱</button>
+              </div>
+              <p class="account-security-note">修改邮箱需要验证邮箱</p>
+            </article>
+
+            <article class="account-security-card">
+              <div class="account-security-card-head">
+                <div>
+                  <h3>修改密码</h3>
+                </div>
+                <button class="btn btn-ghost" type="button" id="accountPasswordDialogOpen">修改密码</button>
+              </div>
+              <p class="account-security-note">建议使用 8 位以上且未在其他网站使用过的密码</p>
+            </article>
+
+            <article class="account-security-card is-danger">
+              <div class="account-security-card-head">
+                <div>
+                  <h3>删除账号</h3>
+                  <p>账号删除后无法恢复！</p>
+                </div>
+                <button class="btn btn-danger" type="button" id="accountDeleteDialogOpen">删除账号</button>
+              </div>
+            </article>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <dialog class="dialog account-security-dialog" id="accountEmailDialog" aria-labelledby="accountEmailDialogTitle">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="accountEmailDialogTitle">修改邮箱</h2>
+        <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+      <p class="account-dialog-note">当前邮箱：<strong id="accountEmailDialogCurrent">—</strong></p>
+
+      <div id="accountEmailVerifyStep">
+        <form class="account-form" id="accountEmailVerifyForm" novalidate>
+          <input name="email" type="hidden">
+          <label class="field">
+            <span>当前邮箱验证码</span>
+            <div class="code-row">
+              <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="6" placeholder="当前邮箱收到的 6 位验证码">
+              <button class="btn btn-ghost btn-code" type="button" data-email-code="change-email-old">获取验证码</button>
+            </div>
+          </label>
+          <p class="account-error" data-error hidden></p>
+          <button class="btn btn-primary btn-block" type="submit">验证当前邮箱</button>
+        </form>
+      </div>
+
+      <form class="account-form" id="accountEmailForm" novalidate hidden>
+        <input name="proof" type="hidden">
+        <label class="field">
+          <span>新邮箱</span>
+          <input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="新邮箱地址">
+        </label>
+        <label class="field">
+          <span>新邮箱验证码</span>
+          <div class="code-row">
+            <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="6" placeholder="6 位验证码">
+            <button class="btn btn-ghost btn-code" type="button" data-email-code="change-email">获取验证码</button>
+          </div>
+        </label>
+        <p class="account-form-note">验证码会发送到新邮箱，若没有收到请检查垃圾邮件</p>
+        <p class="account-error" data-error hidden></p>
+        <button class="btn btn-primary btn-block" type="submit">保存新邮箱</button>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="dialog account-security-dialog" id="accountPasswordDialog" aria-labelledby="accountPasswordDialogTitle">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="accountPasswordDialogTitle">修改密码</h2>
+        <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+      <p class="account-dialog-note">验证码会发送到当前邮箱：<strong id="accountPasswordDialogEmail">—</strong></p>
+      <form class="account-form" id="accountPasswordForm" novalidate>
+        <input name="email" type="hidden">
+        <label class="field">
+          <span>邮箱验证码</span>
+          <div class="code-row">
+            <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="6" placeholder="6 位验证码">
+            <button class="btn btn-ghost btn-code" type="button" data-email-code="change-password">获取验证码</button>
+          </div>
+        </label>
+        <label class="field">
+          <span>新密码</span>
+          <input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="72" placeholder="至少 8 位">
+        </label>
+        <label class="field">
+          <span>确认新密码</span>
+          <input name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="72" placeholder="再次输入新密码">
+        </label>
+        <p class="account-error" data-error hidden></p>
+        <button class="btn btn-primary btn-block" type="submit">保存新密码</button>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="dialog account-security-dialog" id="accountDeleteDialog" aria-labelledby="accountDeleteDialogTitle">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="accountDeleteDialogTitle">删除账号</h2>
+        <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+      <p class="account-dialog-note is-danger">账号删除后无法恢复！</p>
+      <form class="account-form" id="accountDeleteForm" novalidate>
+        <input name="email" type="hidden">
+        <label class="field">
+          <span>当前密码</span>
+          <input name="password" type="password" autocomplete="current-password" required maxlength="72" placeholder="输入当前密码">
+        </label>
+        <label class="field">
+          <span>邮箱验证码</span>
+          <div class="code-row">
+            <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="6" placeholder="当前邮箱收到的 6 位验证码">
+            <button class="btn btn-ghost btn-code" type="button" data-email-code="delete-account">获取验证码</button>
+          </div>
+        </label>
+        <p class="account-error" data-error hidden></p>
+        <button class="btn btn-danger btn-block" type="submit">确认删除账号</button>
+      </form>
+    </div>
+  </dialog>
+
+  <div id="siteFooterMount"></div>
+
+  <script src="/assets/js/shell.js?v=20261211-3"></script>
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js?v=20261211-1"></script>
+  <script src="/assets/js/auth.js?v=20261211-2"></script>
+  <script src="/account/account.js?v=20261211-3"></script>
+</body>
+</html>
+

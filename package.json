@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node server.mjs",
     "dev": "node --watch server.mjs",
-    "check": "node --check server.mjs && for f in lib/*.mjs assets/js/*.js admin/*.js community/*.js sekai/*.js; do node --check \"$f\" || exit 1; done && echo 'syntax ok'",
+    "check": "node --check server.mjs && for f in lib/*.mjs assets/js/*.js admin/*.js community/*.js account/*.js docs/*.js sekai/*.js; do node --check \"$f\" || exit 1; done && echo 'syntax ok'",
     "thumbs": "python3 scripts/generate-all-thumbs.py"
   }
 }
