@@ -188,7 +188,7 @@
     state.items.forEach((item) => {
       const card = el('article', `announcement${item.pinned ? ' is-pinned' : ''}`);
       const head = el('div', 'announcement-head');
-      if (item.pinned) head.appendChild(el('span', 'announcement-pin', '📌 置顶'));
+      if (item.pinned) head.appendChild(el('span', 'announcement-pin', '置顶'));
       head.appendChild(el('h3', '', item.title));
       card.appendChild(head);
       const body = el('div', 'announcement-body markdown-body');

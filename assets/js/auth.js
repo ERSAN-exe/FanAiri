@@ -37,7 +37,7 @@
   }
 
   function targetWithNext(path) {
-    const next = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const next = window.location.href;
     return `${accountUrl(path)}?next=${encodeURIComponent(next)}`;
   }
 
