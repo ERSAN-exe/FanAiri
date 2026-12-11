@@ -94,8 +94,6 @@ UsrContent/
 └─ sessions/                  其他运行数据
 ```
 
-运行日志保存在根目录 `logs/`，文件名为 `启动时间-停止时间.log`（服务运行期间临时使用 `启动时间-运行中.log`，退出时自动重命名），例如 `2026-12-11_23-30-18-2026-12-11_23-31-10.log`
-
 素材目录 `res/`：
 
 ```text
@@ -326,9 +324,11 @@ EMAIL_DEV_MODE=1 npm start #临时启用开发验证码
 
 # 部署文档
 
-## 部署目标
+## 网站域名
 
-Ubuntu 22.04 / 24.04 LTS，至少 2 核 CPU、2GB 内存,10G 磁盘用于容纳代码、`res/` 素材、`UsrContent/` 数据、备份和日志
+实际网站域名与配置：
+
+>应提前在CDN提供商处进行域名解析
 
 ```text
 fanairi.top          导航页
@@ -363,11 +363,11 @@ cd /opt/fanairi
 sudo -u fanairi bash -lc 'npm install --omit=dev && npm run check'
 ```
 
-res素材文件必须手动上传
-
-```bash
-rsync -av --progress ./res/ user@server:/opt/fanairi/res/
-```
+需要使用SFTP或其他文件传输工具将
+/res
+/assets/chibi/chibis
+/sekai/res
+中的文件补充完整
 
 ## 生产环境变量
 
@@ -751,7 +751,7 @@ server {
 }
 ```
 
-### Nginx：账号子域名
+### Nginx：账号
 
 ```nginx
 server {
@@ -794,7 +794,7 @@ server {
 }
 ```
 
-### Nginx：后台子域名
+### Nginx：后台
 
 后台入口为 `https://admin.fanairi.top/`
 
@@ -980,3 +980,5 @@ nano /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
 ```bash
 chmod 700 /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
 ```
+
+## 以上部署文档中的命令为示例，需要根据实际服务器配置进行修改
