@@ -1052,20 +1052,12 @@ body.nav-open {
   flex-shrink: 0;
 }
 
-.footer-social a.footer-social-afdian {
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.footer-social a.footer-social-afdian:hover {
-  background: transparent;
-}
-
 .footer-social-badge {
   display: block;
-  width: auto;
-  height: 28px;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  object-fit: contain;
 }
 
 .footer-nav {
