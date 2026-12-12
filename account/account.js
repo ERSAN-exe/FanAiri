@@ -319,7 +319,136 @@
     }
   }
 
-  async function uploadAvatar(file, input) {
+  let avatarCrop = null;
+
+  function avatarCropDialogNode() {
+    return $('#accountAvatarCropDialog');
+  }
+
+  function clampAvatarCrop(state) {
+    if (!state) return;
+    const scale = state.minScale * state.zoom;
+    const maxX = Math.max(0, (state.image.width * scale - state.size) / 2);
+    const maxY = Math.max(0, (state.image.height * scale - state.size) / 2);
+    state.offsetX = Math.max(-maxX, Math.min(maxX, state.offsetX));
+    state.offsetY = Math.max(-maxY, Math.min(maxY, state.offsetY));
+  }
+
+  function drawAvatarCrop(state = avatarCrop) {
+    if (!state?.ctx) return;
+    const scale = state.minScale * state.zoom;
+    const drawWidth = state.image.width * scale;
+    const drawHeight = state.image.height * scale;
+    const x = (state.size - drawWidth) / 2 + state.offsetX;
+    const y = (state.size - drawHeight) / 2 + state.offsetY;
+    state.ctx.clearRect(0, 0, state.size, state.size);
+    state.ctx.drawImage(state.image, x, y, drawWidth, drawHeight);
+  }
+
+  function disposeAvatarCrop() {
+    const state = avatarCrop;
+    avatarCrop = null;
+    if (state?.url) URL.revokeObjectURL(state.url);
+    if (state?.input) state.input.value = '';
+  }
+
+  function cropAvatarData(state) {
+    const outputSize = 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = outputSize;
+    canvas.height = outputSize;
+    const ctx = canvas.getContext('2d');
+    const ratio = outputSize / state.size;
+    const scale = state.minScale * state.zoom * ratio;
+    const drawWidth = state.image.width * scale;
+    const drawHeight = state.image.height * scale;
+    const x = (outputSize - drawWidth) / 2 + state.offsetX * ratio;
+    const y = (outputSize - drawHeight) / 2 + state.offsetY * ratio;
+    ctx.clearRect(0, 0, outputSize, outputSize);
+    ctx.drawImage(state.image, x, y, drawWidth, drawHeight);
+    return canvas.toDataURL('image/png');
+  }
+
+  function initAvatarCropDialog() {
+    const dialog = avatarCropDialogNode();
+    const stage = $('#accountCropStage');
+    const canvas = $('#accountCropCanvas');
+    const zoomInput = $('#accountCropZoom');
+    const confirm = $('#accountCropConfirm');
+    if (!dialog || !stage || !canvas || !zoomInput || !confirm || dialog.dataset.cropBound === '1') {
+      return;
+    }
+    dialog.dataset.cropBound = '1';
+    dialog.addEventListener('close', disposeAvatarCrop);
+
+    zoomInput.addEventListener('input', () => {
+      if (!avatarCrop) return;
+      avatarCrop.zoom = Number(zoomInput.value) || 1;
+      clampAvatarCrop(avatarCrop);
+      drawAvatarCrop();
+    });
+
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!avatarCrop || avatarCrop.uploading) return;
+      avatarCrop.dragging = true;
+      avatarCrop.lastX = event.clientX;
+      avatarCrop.lastY = event.clientY;
+      canvas.setPointerCapture?.(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!avatarCrop?.dragging) return;
+      avatarCrop.offsetX += event.clientX - avatarCrop.lastX;
+      avatarCrop.offsetY += event.clientY - avatarCrop.lastY;
+      avatarCrop.lastX = event.clientX;
+      avatarCrop.lastY = event.clientY;
+      clampAvatarCrop(avatarCrop);
+      drawAvatarCrop();
+    });
+    const endDrag = () => {
+      if (avatarCrop) avatarCrop.dragging = false;
+    };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener(
+      'wheel',
+      (event) => {
+        if (!avatarCrop) return;
+        event.preventDefault();
+        avatarCrop.zoom = Math.max(1, Math.min(3, avatarCrop.zoom - event.deltaY * 0.001));
+        zoomInput.value = String(avatarCrop.zoom);
+        clampAvatarCrop(avatarCrop);
+        drawAvatarCrop();
+      },
+      { passive: false },
+    );
+
+    confirm.addEventListener('click', async () => {
+      const state = avatarCrop;
+      if (!state || state.uploading) return;
+      state.uploading = true;
+      confirm.disabled = true;
+      const label = confirm.textContent;
+      confirm.textContent = '上传中…';
+      clearErrors(dialog);
+      try {
+        const image = cropAvatarData(state);
+        const data = await FA.api.post('/api/auth/profile/avatar', { image });
+        if (data?.user) updateUser(data.user);
+        toast('头像已更新', 'success');
+        closeDialog(dialog);
+      } catch (error) {
+        showError(dialog, error.message || '头像上传失败');
+      } finally {
+        state.uploading = false;
+        confirm.disabled = false;
+        confirm.textContent = label;
+      }
+    });
+  }
+
+
+
+  function openAvatarCrop(file, input) {
     if (!file) return;
     if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
       toast('头像仅支持 PNG / JPEG / WebP / GIF', 'error');
@@ -329,20 +458,53 @@
       toast('头像不能超过 8MB', 'error');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        const data = await FA.api.post('/api/auth/profile/avatar', { image: String(reader.result || '') });
-        if (data?.user) updateUser(data.user);
-        toast('头像已更新', 'success');
-      } catch (error) {
-        toast(error.message || '头像上传失败', 'error');
-      } finally {
-        if (input) input.value = '';
-      }
+    const dialog = avatarCropDialogNode();
+    const stage = $('#accountCropStage');
+    const canvas = $('#accountCropCanvas');
+    const zoomInput = $('#accountCropZoom');
+    if (!dialog || !stage || !canvas || !zoomInput) {
+      toast('当前页面无法使用头像裁剪', 'error');
+      return;
+    }
+
+    disposeAvatarCrop();
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      openDialog(dialog);
+      window.requestAnimationFrame(() => {
+        const size = Math.max(1, stage.clientWidth || 360);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(size * dpr);
+        canvas.height = Math.round(size * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const state = {
+          image,
+          input,
+          url,
+          size,
+          ctx,
+          minScale: Math.max(size / image.width, size / image.height),
+          zoom: 1,
+          offsetX: 0,
+          offsetY: 0,
+          dragging: false,
+          uploading: false,
+        };
+        avatarCrop = state;
+        zoomInput.value = '1';
+        clearErrors(dialog);
+        clampAvatarCrop(state);
+        drawAvatarCrop(state);
+      });
     };
-    reader.onerror = () => toast('读取头像失败', 'error');
-    reader.readAsDataURL(file);
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      toast('读取头像失败', 'error');
+    };
+    image.src = url;
+    if (input) input.value = '';
   }
 
 
@@ -375,6 +537,7 @@
 
   function initProfilePage(user) {
     fillProfile(user);
+    initAvatarCropDialog();
     const navHome = $('#accountNavHome');
     if (navHome) navHome.href = production ? 'https://fanairi.top/' : '/nav';
 
@@ -455,7 +618,7 @@
 
     $('#accountAvatarInput')?.addEventListener('change', (event) => {
       const file = event.target.files && event.target.files[0];
-      uploadAvatar(file, event.target);
+      openAvatarCrop(file, event.target);
     });
 
     const verifyEmailForm = $('#accountEmailVerifyForm');

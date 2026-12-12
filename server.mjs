@@ -123,8 +123,7 @@ import {
   getSystemHistory,
 } from './lib/system-history.mjs';
 import {
-  finalizeRuntimeLogs,
-  flushRuntimeLogs,
+  finalizeRuntimeLogsSync,
   initRuntimeLogs,
   installConsoleCapture,
   listRuntimeLogs,
@@ -1825,15 +1824,14 @@ async function shutdown(signal) {
   shuttingDown = true;
   console.log(`\n收到 ${signal}，正在保存会话与统计数据…`);
   recordLog('info', `收到 ${signal}，服务正在关闭，正在保存运行日志`);
+  finalizeRuntimeLogsSync();
   server.close();
   try {
     await Promise.all([
       flushAuth(),
       flushMetrics(),
-      flushRuntimeLogs(),
       flushSystemHistory(),
     ]);
-    await finalizeRuntimeLogs();
   } catch (error) {
     console.error('[shutdown]', error);
   }
@@ -1842,6 +1840,9 @@ async function shutdown(signal) {
 
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('exit', () => {
+  finalizeRuntimeLogsSync();
+});
 process.on('unhandledRejection', (reason) => console.error('[unhandled]', reason));
 
 async function main() {

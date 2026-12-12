@@ -10,9 +10,9 @@
   <script src="/assets/js/boot.js"></script>
   <link rel="stylesheet" href="/assets/css/tokens.css?v=20261211-1">
   <link rel="stylesheet" href="/assets/css/layout.css">
-  <link rel="stylesheet" href="/assets/css/components.css?v=20261211-2">
+  <link rel="stylesheet" href="/assets/css/components.css?v=20261211-4">
   <link rel="stylesheet" href="/assets/css/nav.css">
-  <link rel="stylesheet" href="/account/account.css?v=20261211-3">
+  <link rel="stylesheet" href="/account/account.css?v=20261211-5">
 </head>
 <body class="account-page" data-page="account-profile" data-shell="account" data-account-page="profile">
   <div id="siteHeaderMount"></div>
@@ -224,6 +224,28 @@
     </div>
   </dialog>
 
+  <dialog class="dialog account-crop-dialog" id="accountAvatarCropDialog" aria-labelledby="accountAvatarCropTitle">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="accountAvatarCropTitle">裁剪头像</h2>
+        <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+      <p class="account-dialog-note">拖动图片调整位置，使用滑块缩放</p>
+      <div class="account-crop-stage" id="accountCropStage">
+        <canvas id="accountCropCanvas" aria-label="头像裁剪预览"></canvas>
+      </div>
+      <label class="account-crop-zoom">
+        <span>缩放</span>
+        <input id="accountCropZoom" type="range" min="1" max="3" step="0.01" value="1">
+      </label>
+      <p class="account-error" id="accountCropError" data-error hidden></p>
+      <div class="dialog-actions">
+        <button class="btn btn-ghost" type="button" data-close id="accountCropCancel">取消</button>
+        <button class="btn btn-primary" type="button" id="accountCropConfirm">保存头像</button>
+      </div>
+    </div>
+  </dialog>
+
   <div id="siteFooterMount"></div>
 
   <script src="/assets/js/shell.js?v=20261211-3"></script>
@@ -231,7 +253,7 @@
   <script src="/assets/js/api.js"></script>
   <script src="/assets/js/ui.js?v=20261211-1"></script>
   <script src="/assets/js/auth.js?v=20261211-3"></script>
-  <script src="/account/account.js?v=20261211-3"></script>
+  <script src="/account/account.js?v=20261211-5"></script>
 </body>
 </html>
 

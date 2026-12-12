@@ -93,22 +93,22 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 .docs-nav-toggle {
   display: none;
-  grid-template-rows: repeat(3, 2px);
-  align-content: center; justify-items: center; gap: 5px;
+  place-items: center;
   width: 40px; height: 40px;
-  padding: 0 10px;
+  padding: 0;
   border-radius: 12px;
   background: #fff;
   box-shadow: var(--shadow-sm);
 }
-.docs-nav-toggle span {
-  display: block; width: 100%; height: 2px;
-  border-radius: 2px; background: var(--pink-deep);
-  transition: transform 0.3s var(--ease), opacity 0.3s var(--ease);
+.docs-nav-chevron {
+  display: block;
+  width: 18px; height: 18px;
+  color: var(--pink-deep);
+  transition: transform 0.25s var(--ease);
 }
-.docs-nav-toggle[aria-expanded="true"] span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
-.docs-nav-toggle[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
-.docs-nav-toggle[aria-expanded="true"] span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+.docs-nav-toggle[aria-expanded="true"] .docs-nav-chevron {
+  transform: rotate(180deg);
+}
 .docs-nav-backdrop {
   position: fixed;
   inset: var(--header-h) 0 0;

@@ -478,6 +478,7 @@ WantedBy=multi-user.target
 
 ```bash
 sudo systemctl daemon-reload
+sudo install -d -o fanairi -g fanairi -m 0750 /opt/fanairi/logs
 sudo systemctl enable --now fanairi
 sudo systemctl status fanairi
 ```

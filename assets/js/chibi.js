@@ -791,6 +791,11 @@
     room.H = Math.max(1, room.stageEl.clientHeight || 360);
     room.app = createPixiApp(room.W, room.H);
     room.app.view.className = 'chibi-canvas';
+    try {
+      room.app.renderer.background.alpha = 0;
+    } catch {
+      /* 忽略旧版 Pixi 的渲染器差异 */
+    }
     room.app.stage.sortableChildren = true;
     room.stageEl.appendChild(room.app.view);
     room.ticker = () => tickRoom(room);
