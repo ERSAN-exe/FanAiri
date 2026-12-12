@@ -4562,17 +4562,6 @@
 }
 
 /* ---------- 页脚社交图标 ---------- */
-.footer-social-icon {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: rgba(255, 111, 168, 0.16);
-  color: var(--pink-deep);
-  font-size: 10px;
-  font-weight: 700;
-}
 
 /* ---------- 个人设置与子窗口 ---------- */
 .profile-settings {
