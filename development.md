@@ -82,9 +82,11 @@ UsrContent/
 ├─ illustrates/               插画元数据与图片
 ├─ work-comments.json         插画评论
 ├─ posts.json                 帖子
-├─ post-images.json           帖子图片审核记录
+├─ post-images.json           帖子图片记录
 ├─ post-images/               帖子图片
 ├─ post-comments.json         帖子评论
+├─ reports.json                用户举报记录
+├─ notifications.json         系统通知记录
 ├─ announcements/             公告元数据、Markdown 与图片
 ├─ covers/                    FLAC 内嵌封面缓存
 ├─ support.json               应援计数
@@ -130,7 +132,7 @@ res/
 | `/activities` | 活动列表与箱曲 |
 | `/comic` | 四格漫画 |
 | `/friends` | 友情链接、QQ 群与爱莉动图 |
-| `/docs/*` | 隐私政策、用户协议、社区规范等 |
+| `/docs/*` | 隐私政策、用户协议、社区规范（生产环境跳转到 `docs.fanairi.top`） |
 | `/admin/` | 仅在 `admin.fanairi.top` 或本地开发中提供 |
 
 ## 社区
@@ -163,7 +165,7 @@ res/
 
 # 架构
 
-生产环境使用七个域名，由**同一个 Node.js 进程**提供服务：
+生产环境使用八个域名，由**同一个 Node.js 进程**提供服务：
 
 ```text
 https://fanairi.top          导航页
@@ -173,6 +175,7 @@ https://community.fanairi.top 社区
 https://admin.fanairi.top    独立管理后台
 https://chibi.fanairi.top    「世界」小屋
 https://account.fanairi.top  登录 / 注册 / 个人账号
+https://docs.fanairi.top     文档与协议
 ```
 
 ```text
@@ -182,8 +185,8 @@ https://account.fanairi.top  登录 / 注册 / 个人账号
   ├─ community.fanairi.top ─┼─ Nginx ─ 127.0.0.1:3000 ─ server.mjs
   ├─ admin.fanairi.top ─────┤                         ├─ /api/*
   ├─ chibi.fanairi.top ─────┤                         ├─ /assets/*
-  └─ account.fanairi.top ───┘                         ├─ /sekai/*
-                                                      └─ UsrContent/*
+  ├─ account.fanairi.top ───┤                         ├─ /sekai/*
+  └─ docs.fanairi.top ──────┘                         └─ UsrContent/*
 ```
 ---
 # 数据与内容维护
@@ -596,7 +599,8 @@ certbot --nginx \
   -d community.fanairi.top \
   -d admin.fanairi.top \
   -d chibi.fanairi.top \
-  -d account.fanairi.top
+  -d account.fanairi.top \
+  -d docs.fanairi.top
 ```
 验证证书
 
@@ -788,6 +792,38 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 120s;
     }
+
+    location / {
+        include snippets/fanairi-proxy.conf;
+    }
+}
+```
+
+### Nginx：文档
+
+```nginx
+server {
+    listen 80;
+    server_name docs.fanairi.top;
+    return 301 https://docs.fanairi.top$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name docs.fanairi.top;
+
+    ssl_certificate     /etc/letsencrypt/live/fanairi.top/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/fanairi.top/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    server_tokens off;
+
+    location = /admin { return 404; }
+    location ^~ /admin/ { return 404; }
+    location ^~ /api/admin/ { return 404; }
 
     location / {
         include snippets/fanairi-proxy.conf;

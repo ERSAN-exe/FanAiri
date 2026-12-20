@@ -487,6 +487,129 @@
     });
   }
 
+  let reportDialogNode = null;
+
+  function ensureReportDialog() {
+    if (reportDialogNode?.isConnected) return reportDialogNode;
+    reportDialogNode = el('dialog', 'dialog dialog-sm');
+    reportDialogNode.id = 'reportDialog';
+    reportDialogNode.setAttribute('aria-labelledby', 'reportDialogTitle');
+    const body = el('div', 'dialog-body');
+    const head = el('header', 'dialog-head');
+    const title = el('h2', '', '举报内容');
+    title.id = 'reportDialogTitle';
+    const close = el('button', 'dialog-close', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', '关闭');
+    head.append(title, close);
+    const target = el('p', 'confirm-message');
+    target.id = 'reportTarget';
+    const form = el('form', 'stack-form');
+    form.id = 'reportForm';
+    form.noValidate = true;
+    const reasonField = el('label', 'field');
+    reasonField.appendChild(el('span', '', '举报原因'));
+    const select = el('select', 'select');
+    select.name = 'reason';
+    ['垃圾广告', '色情低俗', '暴力血腥', '违法违规', '人身攻击', '侵权抄袭', '其他'].forEach(
+      (value) => {
+        const option = el('option', '', value);
+        option.value = value;
+        select.appendChild(option);
+      },
+    );
+    reasonField.appendChild(select);
+    const detailField = el('label', 'field');
+    detailField.appendChild(el('span', '', '补充说明（选填）'));
+    const textarea = el('textarea');
+    textarea.name = 'detail';
+    textarea.rows = 3;
+    textarea.maxLength = 500;
+    textarea.placeholder = '请描述具体问题，方便管理员处理';
+    detailField.appendChild(textarea);
+    const error = el('p', 'form-error');
+    error.id = 'reportError';
+    error.hidden = true;
+    const actions = el('div', 'dialog-actions');
+    const cancel = el('button', 'btn btn-ghost', '取消');
+    cancel.type = 'button';
+    cancel.id = 'reportCancel';
+    const submit = el('button', 'btn btn-primary', '提交举报');
+    submit.type = 'submit';
+    submit.id = 'reportSubmit';
+    actions.append(cancel, submit);
+    form.append(reasonField, detailField, error, actions);
+    body.append(head, target, form);
+    reportDialogNode.appendChild(body);
+    reportDialogNode.addEventListener('click', (event) => {
+      if (event.target === reportDialogNode) closeDialog(reportDialogNode);
+    });
+    document.body.appendChild(reportDialogNode);
+    return reportDialogNode;
+  }
+
+  function reportContent({ type, id, title } = {}) {
+    if (!type || !id) return Promise.resolve(false);
+    if (FA.auth?.requireUser && !FA.auth.requireUser('登录后才能举报内容')) {
+      return Promise.resolve(false);
+    }
+    const dialog = ensureReportDialog();
+    const form = $('#reportForm', dialog);
+    const target = $('#reportTarget', dialog);
+    const error = $('#reportError', dialog);
+    const cancel = $('#reportCancel', dialog);
+    const close = $('.dialog-close', dialog);
+    const submit = $('#reportSubmit', dialog);
+    if (!form || !target || !error || !cancel || !close || !submit) return Promise.resolve(false);
+    form.reset();
+    error.hidden = true;
+    error.textContent = '';
+    target.textContent = `确定举报这条${type === 'work' ? '插画' : '帖子'}「${title || '未命名内容'}」吗？`;
+
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (value) => {
+        if (settled) return;
+        settled = true;
+        dialog.onclose = null;
+        form.onsubmit = null;
+        cancel.onclick = null;
+        close.onclick = null;
+        submit.disabled = false;
+        submit.textContent = '提交举报';
+        closeDialog(dialog);
+        resolve(value);
+      };
+      dialog.onclose = () => finish(false);
+      cancel.onclick = () => finish(false);
+      close.onclick = () => finish(false);
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        const reason = String(form.elements.reason.value || '').trim();
+        const detail = String(form.elements.detail.value || '').trim();
+        if (!reason) {
+          error.textContent = '请选择举报原因';
+          error.hidden = false;
+          return;
+        }
+        submit.disabled = true;
+        submit.textContent = '提交中…';
+        error.hidden = true;
+        try {
+          await FA.api.post('/api/reports', { type, id, reason, detail });
+          toast('举报已提交，管理员会尽快处理', 'success');
+          finish(true);
+        } catch (err) {
+          error.textContent = err.message || '举报提交失败';
+          error.hidden = false;
+          submit.disabled = false;
+          submit.textContent = '提交举报';
+        }
+      };
+      openDialog(dialog);
+    });
+  }
+
   function initDialogs() {
     $$('.dialog').forEach((dialog) => {
       if (dialog.dataset.dialogBound === '1') return;
@@ -732,6 +855,7 @@
     openDialog,
     closeDialog,
     confirmAction,
+    reportContent,
     initDialogs,
     initNav,
     initReveal,

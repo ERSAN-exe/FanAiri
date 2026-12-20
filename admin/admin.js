@@ -2,7 +2,7 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
-  const STATUS_LABELS = { pending: '待审核', approved: '已通过', rejected: '未通过' };
+  const STATUS_LABELS = { pending: '已发布', approved: '已发布', rejected: '未通过' };
   const initialAuthenticated = document.body.dataset.adminAuth === '1';
   const SYSTEM_RANGE_OPTIONS = {
     '1min': '1 分钟',
@@ -26,15 +26,15 @@
     systemHistoryLoading: false,
     systemHistoryError: '',
     works: [],
-    postImages: [],
+    reports: [],
     adminPosts: [],
     chat: [],
     users: [],
     announcements: [],
     logs: [],
     logsLoading: false,
-    worksFilter: 'all',
     worksQuery: '',
+    reportsFilter: 'pending',
     postsQuery: '',
     userQuery: '',
     chatQuery: '',
@@ -691,14 +691,10 @@
         await loadAll();
         return;
       }
-      if (state.tab === 'images') {
-        const [worksData, imageData] = await Promise.all([
-          request('/api/admin/works'),
-          request('/api/admin/post-images?status=all'),
-        ]);
-        state.works = Array.isArray(worksData.works) ? worksData.works : [];
-        state.postImages = Array.isArray(imageData.images) ? imageData.images : [];
-        if (state.tab === 'images' && !isEditingAdminView()) render();
+      if (state.tab === 'reports') {
+        const data = await request('/api/admin/reports?status=all');
+        state.reports = Array.isArray(data.reports) ? data.reports : [];
+        if (state.tab === 'reports' && !isEditingAdminView()) render();
         return;
       }
       if (state.tab === 'illustrations') {
@@ -776,7 +772,12 @@
     } catch (error) {
       const passwordInput = form.elements.password;
       if (passwordInput) passwordInput.value = '';
-      showLogin(error.message || '登录失败');
+      const message = error.message || '登录失败';
+      showLogin(
+        message === '接口不存在'
+          ? '后台接口不可用，请确认服务已更新并重启 FanAiri 服务后重试'
+          : message,
+      );
     } finally {
       submit.disabled = false;
       submit.textContent = '登录后台';
@@ -790,11 +791,11 @@
             (error) => ({ __error: error }),
           )
         : Promise.resolve(null);
-    const [stats, works, postImages, posts, chat, users, announcements, history] =
+    const [stats, works, reports, posts, chat, users, announcements, history] =
       await Promise.all([
         request('/api/admin/stats'),
         request('/api/admin/works'),
-        request('/api/admin/post-images?status=all'),
+        request('/api/admin/reports?status=all'),
         request('/api/admin/posts'),
         request('/api/admin/chat'),
         request('/api/admin/users'),
@@ -803,7 +804,7 @@
       ]);
     state.stats = stats;
     state.works = Array.isArray(works.works) ? works.works : [];
-    state.postImages = Array.isArray(postImages.images) ? postImages.images : [];
+    state.reports = Array.isArray(reports.reports) ? reports.reports : [];
     state.adminPosts = Array.isArray(posts.posts) ? posts.posts : [];
     state.chat = Array.isArray(chat.messages) ? chat.messages : [];
     state.users = Array.isArray(users.users) ? users.users : [];
@@ -838,15 +839,13 @@
   }
 
   function updateAdminNavDots() {
-    const pendingWorkCount = state.works.filter((work) => work.status === 'pending').length;
-    const pendingImageCount = state.postImages.filter((image) => image.status === 'pending').length;
-    const pending = pendingWorkCount + pendingImageCount;
-    document.querySelectorAll('[data-admin-nav-dot="images"]').forEach((dot) => {
-      dot.hidden = pending === 0;
-      dot.title = pending ? `${pending} 张待审核图片` : '';
+    const pendingReports = state.reports.filter((report) => report.status === 'pending').length;
+    document.querySelectorAll('[data-admin-nav-dot="reports"]').forEach((dot) => {
+      dot.hidden = pendingReports === 0;
+      dot.title = pendingReports ? `${pendingReports} 条待处理举报` : '';
       dot.setAttribute(
         'aria-label',
-        pending ? `图片审核有 ${pending} 张待审核图片` : '图片审核',
+        pendingReports ? `举报管理有 ${pendingReports} 条待处理举报` : '举报管理',
       );
     });
   }
@@ -865,7 +864,7 @@
     content.textContent = '';
     if (!state.user) return;
     if (state.tab === 'overview') renderOverview(content);
-    else if (state.tab === 'images') renderImages(content);
+    else if (state.tab === 'reports') renderReports(content);
     else if (state.tab === 'illustrations') renderWorks(content);
     else if (state.tab === 'posts') renderPostsManage(content);
     else if (state.tab === 'chat') renderChat(content);
@@ -900,17 +899,6 @@
     if (status === 'pending') return el('span', 'admin-badge pending', STATUS_LABELS.pending);
     if (status === 'rejected') return el('span', 'admin-badge rejected', STATUS_LABELS.rejected);
     return el('span', 'admin-badge approved', STATUS_LABELS.approved);
-  }
-
-  function reviewCooldownRemaining(item) {
-    const changedAt = Date.parse(item?.reviewChangedAt || '');
-    if (!Number.isFinite(changedAt)) return 0;
-    return Math.max(0, changedAt + 10 * 60 * 1000 - Date.now());
-  }
-
-  function formatReviewCooldown(ms) {
-    const minutes = Math.max(1, Math.ceil(ms / 60000));
-    return `${minutes} 分钟`;
   }
 
   function sectionHead(title, sub, actions = null) {
@@ -1635,18 +1623,13 @@
       statCard(
         '插画总数',
         fmtNumber(counts.works ? counts.works.total : 0),
-        `待审核 ${fmtNumber(counts.works ? counts.works.pending : 0)} 张`,
+        '全部公开显示',
       ),
       statCard('帖子总数', fmtNumber(counts.posts ? counts.posts.total : 0), '论坛帖子累计'),
       statCard(
-        '待审核图片',
-        fmtNumber(
-          state.works.filter((work) => work.status === 'pending').length +
-            state.postImages.filter((image) => image.status === 'pending').length,
-        ),
-        `插画 ${fmtNumber(state.works.filter((work) => work.status === 'pending').length)} · 帖子 ${fmtNumber(
-          state.postImages.filter((image) => image.status === 'pending').length,
-        )}`,
+        '待处理举报',
+        fmtNumber(state.reports.filter((report) => report.status === 'pending').length),
+        '插画与帖子举报',
       ),
       statCard('聊天消息', fmtNumber(counts.chat ? counts.chat.messages : 0), '聊天室消息'),
     );
@@ -1751,21 +1734,6 @@
     renderSystemHistory(root);
   }
 
-  function makeFilterBar(current, onChange) {
-    const wrap = el('div', 'admin-filters');
-    [
-      ['pending', '待审核'],
-      ['approved', '已通过'],
-      ['rejected', '未通过'],
-      ['all', '全部'],
-    ].forEach(([value, label]) => {
-      wrap.appendChild(
-        button(label, `admin-filter${current === value ? ' is-active' : ''}`, () => onChange(value)),
-      );
-    });
-    return wrap;
-  }
-
   function workCard(work) {
     const row = el('div', 'admin-review');
     const media = el('div', 'admin-review-media');
@@ -1797,38 +1765,8 @@
       ),
     );
     if (work.description) body.appendChild(el('p', 'admin-review-desc', work.description));
-    if (work.status === 'rejected' && work.rejectionReason) {
-      body.appendChild(
-        el('p', 'admin-review-reason', `拒绝原因：${work.rejectionReason}`),
-      );
-    }
 
     const actions = el('div', 'admin-review-actions');
-    const reviewCooldown = reviewCooldownRemaining(work);
-    const reviewLocked = reviewCooldown > 0;
-    if (reviewLocked) {
-      actions.appendChild(
-        el(
-          'span',
-          'admin-muted',
-          `审核冷却中，约 ${formatReviewCooldown(reviewCooldown)} 后可再次操作`,
-        ),
-      );
-    }
-    const addStatusButton = (label, className, handler) => {
-      const node = button(label, className, handler);
-      node.disabled = reviewLocked;
-      actions.appendChild(node);
-    };
-    if (work.status !== 'approved') {
-      addStatusButton('通过', 'admin-btn approve small', () => changeWorkStatus(work.id, 'approved'));
-    }
-    if (work.status === 'pending') {
-      addStatusButton('拒绝', 'admin-btn danger small', () => rejectWork(work));
-    }
-    if (work.status !== 'pending') {
-      addStatusButton('转为待审', 'admin-btn soft small', () => changeWorkStatus(work.id, 'pending'));
-    }
     actions.appendChild(button('查看', 'admin-btn ghost small', () => openWorkDetail(work)));
     actions.appendChild(button('删除', 'admin-btn danger small', () => removeWork(work)));
     body.appendChild(actions);
@@ -1836,201 +1774,205 @@
     return row;
   }
 
-  async function changeWorkStatus(id, status, reason = '') {
+  async function removeWork(work) {
+    const reason = await askRejectReason({
+      title: '删除插画',
+      message: `请填写删除插画「${
+        work.title || '未命名作品'
+      }」的原因，作者会在站内通知与邮件中看到，删除后无法恢复`,
+      label: '删除原因',
+      placeholder: '请填写删除原因，删除后无法恢复',
+      okText: '确认删除',
+    });
+    if (reason === null) return false;
     try {
-      await request(`/api/admin/works/${encodeURIComponent(id)}/status`, {
-        method: 'POST',
-        body: { status, reason },
+      await request(`/api/admin/works/${encodeURIComponent(work.id)}`, {
+        method: 'DELETE',
+        body: { reason },
       });
-      toast(`插画已${status === 'approved' ? '通过' : status === 'rejected' ? '拒绝' : '转为待审'}`, 'success');
+      toast('插画已删除', 'success');
       await loadAll();
       return true;
     } catch (error) {
-      toast(error.message || '操作失败', 'error');
+      toast(error.message || '删除失败', 'error');
       return false;
     }
   }
 
-  async function rejectWork(work) {
-    const reason = await askRejectReason({
-      title: '拒绝插画',
-      message: `请填写拒绝「${work.title || '未命名作品'}」的原因，用户会在通知和邮件中看到`,
-    });
-    if (reason === null) return false;
-    return changeWorkStatus(work.id, 'rejected', reason);
+  const REPORT_STATUS_LABELS = {
+    pending: '待处理',
+    resolved: '已处理',
+    dismissed: '已忽略',
+  };
+
+  function reportStatusBadge(status) {
+    const className = status === 'resolved' ? 'approved' : status === 'dismissed' ? 'rejected' : 'pending';
+    return el('span', `admin-badge ${className}`, REPORT_STATUS_LABELS[status] || status);
   }
 
-  async function removeWork(work) {
-    const confirmed = await confirmAction({
-      title: '删除插画',
-      message: `确定删除插画「${work.title}」吗？删除后无法恢复`,
-      okText: '删除',
-    });
-    if (!confirmed) return;
+  function reportTargetUrl(report) {
+    const production = /(^|\.)fanairi\.top$/i.test(window.location.hostname);
+    const base = production ? 'https://community.fanairi.top' : '/community';
+    if (report.targetType === 'work') {
+      return `${base}/illustrations?work=${encodeURIComponent(report.targetId)}`;
+    }
+    return `${base}/posts?post=${encodeURIComponent(report.targetId)}`;
+  }
+
+  const REPORT_ACTION_LABELS = {
+    ignore: '已忽略',
+    delete: '已删除内容',
+    ban: '已封禁账号',
+  };
+
+  async function handleReportAction(report, action, reason, successText) {
     try {
-      await request(`/api/admin/works/${encodeURIComponent(work.id)}`, { method: 'DELETE' });
-      toast('插画已删除', 'success');
+      await request(`/api/admin/reports/${encodeURIComponent(report.id)}`, {
+        method: 'POST',
+        body: { action, reason },
+      });
+      toast(successText || '举报已处理', 'success');
       await loadAll();
     } catch (error) {
-      toast(error.message || '删除失败', 'error');
+      toast(error.message || '操作失败', 'error');
     }
   }
 
-  function imageReviewCard(item) {
-    const row = el('div', 'admin-review admin-image-review');
-    const media = el('div', 'admin-review-media');
-    const img = el('img');
-    const original = adminAsset(item.url);
-    img.src = adminAsset(item.thumbUrl || item.url);
-    img.alt = item.title || '待审核图片';
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    img.style.cursor = 'zoom-in';
-    img.addEventListener('error', () => {
-      if (img.getAttribute('src') !== original) img.src = original;
+  async function ignoreReport(report) {
+    const confirmed = await confirmAction({
+      title: '忽略举报',
+      message: `确定忽略对${report.targetType === 'work' ? '插画' : '帖子'}「${
+        report.targetTitle || report.targetId
+      }」的举报吗？举报会自动标记为已处理`,
+      okText: '忽略举报',
+      danger: false,
     });
-    img.addEventListener('click', () => openImageDetail(item));
-    media.appendChild(img);
-    media.appendChild(el('span', `admin-image-source ${item.kind}`, item.kind === 'post' ? '帖子' : '插画'));
-    row.appendChild(media);
+    if (!confirmed) return;
+    await handleReportAction(report, 'ignore', '', '举报已忽略并处理');
+  }
 
+  async function deleteReportTarget(report) {
+    const kind = report.targetType === 'work' ? '插画' : '帖子';
+    const reason = await askRejectReason({
+      title: `删除${kind}`,
+      message: `请填写删除${kind}「${
+        report.targetTitle || report.targetId
+      }」的原因，举报人和内容作者会在站内通知与邮件中看到`,
+      label: '删除原因',
+      placeholder: '请填写删除原因，删除后无法恢复',
+      okText: '确认删除',
+    });
+    if (reason === null) return;
+    await handleReportAction(report, 'delete', reason, `${kind}已删除，举报已处理`);
+  }
+
+  async function banReportAuthor(report) {
+    const reason = await askRejectReason({
+      title: '封禁用户',
+      message: `请填写封禁「${
+        report.targetTitle || report.targetId
+      }」作者账号的原因，举报人和作者会在站内通知与邮件中看到`,
+      label: '封禁原因',
+      placeholder: '请填写封禁原因',
+      okText: '确认封禁',
+    });
+    if (reason === null) return;
+    await handleReportAction(report, 'ban', reason, '用户已封禁，举报已处理');
+  }
+
+  function reportCard(report) {
+    const row = el('article', `admin-review admin-report-card is-${report.status}`);
     const body = el('div', 'admin-review-body');
     const head = el('div', 'admin-review-head');
-    head.appendChild(statusBadge('pending'));
-    head.appendChild(el('strong', 'admin-review-title', item.title || '未命名图片'));
+    head.appendChild(reportStatusBadge(report.status));
+    head.appendChild(
+      el('span', 'admin-badge', report.targetType === 'work' ? '插画' : '帖子'),
+    );
+    head.appendChild(el('strong', 'admin-review-title', report.targetTitle || '未命名内容'));
     body.appendChild(head);
-    const metaParts = [
-      item.author ? item.author.displayName || item.author.username : '—',
-      fmtAgo(item.createdAt),
-      item.id,
-    ];
-    if (item.postTitle) metaParts.push(`所属帖子：${item.postTitle}`);
-    else if (item.kind === 'post') metaParts.push('尚未关联帖子');
-    body.appendChild(el('div', 'admin-review-meta', metaParts.join(' · ')));
-    const actions = el('div', 'admin-review-actions');
-    const reviewCooldown = reviewCooldownRemaining(item);
-    const reviewLocked = reviewCooldown > 0;
-    if (reviewLocked) {
-      actions.appendChild(
+    const reporter = report.reporter
+      ? `${report.reporter.displayName || '匿名'} (@${report.reporter.username || '—'})`
+      : '已注销用户';
+    body.appendChild(
+      el(
+        'div',
+        'admin-review-meta',
+        `举报人：${reporter} · ${fmtAgo(report.createdAt)} · ${report.id}`,
+      ),
+    );
+    body.appendChild(el('p', 'admin-review-desc', `举报原因：${report.reason || '未填写'}`));
+    if (report.detail) body.appendChild(el('p', 'admin-review-desc', `补充说明：${report.detail}`));
+    if (report.handledAt) {
+      body.appendChild(
         el(
-          'span',
-          'admin-muted',
-          `审核冷却中，约 ${formatReviewCooldown(reviewCooldown)} 后可再次操作`,
+          'p',
+          'admin-review-meta',
+          `处理时间：${fmtDate(report.handledAt)}${
+            report.action ? ` · 处理操作：${REPORT_ACTION_LABELS[report.action] || report.action}` : ''
+          }`,
         ),
       );
     }
-    const approve = button('通过', 'admin-btn approve small', () => {
-      if (item.kind === 'post') changePostImageStatus(item.id, 'approved');
-      else changeWorkStatus(item.id, 'approved');
-    });
-    approve.disabled = reviewLocked;
-    actions.appendChild(approve);
-    const reject = button('拒绝', 'admin-btn danger small', () => {
-      rejectImageReview(item);
-    });
-    reject.disabled = reviewLocked;
-    actions.appendChild(reject);
+    if (report.handlingReason) {
+      const reasonLabel =
+        report.action === 'delete' ? '删除原因' : report.action === 'ban' ? '封禁原因' : '处理说明';
+      body.appendChild(el('p', 'admin-review-desc', `${reasonLabel}：${report.handlingReason}`));
+    }
+    const actions = el('div', 'admin-review-actions');
+    if (report.action !== 'delete') {
+      actions.appendChild(
+        button('查看内容', 'admin-btn ghost small', () => {
+          window.open(reportTargetUrl(report), '_blank', 'noopener,noreferrer');
+        }),
+      );
+    }
+    if (report.status === 'pending') {
+      actions.appendChild(button('忽略', 'admin-btn soft small', () => ignoreReport(report)));
+      actions.appendChild(button('删除内容', 'admin-btn danger small', () => deleteReportTarget(report)));
+      actions.appendChild(button('封禁用户', 'admin-btn danger small', () => banReportAuthor(report)));
+    }
     body.appendChild(actions);
     row.appendChild(body);
     return row;
   }
 
-  async function changePostImageStatus(id, status, reason = '') {
-    try {
-      await request(`/api/admin/post-images/${encodeURIComponent(id)}/status`, {
-        method: 'POST',
-        body: { status, reason },
-      });
-      toast(`图片已${status === 'approved' ? '通过' : '拒绝'}`, 'success');
-      await loadAll();
-      return true;
-    } catch (error) {
-      toast(error.message || '操作失败', 'error');
-      return false;
-    }
-  }
-
-  async function rejectImageReview(item) {
-    const kind = item.kind === 'post' ? '帖子图片' : '插画';
-    const reason = await askRejectReason({
-      title: `拒绝${kind}`,
-      message: `请填写拒绝「${item.title || kind}」的原因，用户会在通知和邮件中看到`,
-    });
-    if (reason === null) return false;
-    return item.kind === 'post'
-      ? changePostImageStatus(item.id, 'rejected', reason)
-      : changeWorkStatus(item.id, 'rejected', reason);
-  }
-
-  function openImageDetail(item) {
-    const wrapper = el('div');
-    const imageWrap = el('div', 'admin-detail-image');
-    const img = el('img');
-    img.src = adminAsset(item.url);
-    img.alt = item.title || '图片';
-    imageWrap.appendChild(img);
-    wrapper.appendChild(imageWrap);
-
-    const meta = el('div', 'admin-detail-meta');
-    meta.appendChild(el('span', '', `作者：${item.author ? item.author.displayName : '—'}`));
-    meta.appendChild(el('span', '', fmtDate(item.createdAt)));
-    meta.appendChild(el('span', '', item.id));
-    if (item.postTitle) meta.appendChild(el('span', '', `所属帖子：${item.postTitle}`));
-    wrapper.appendChild(meta);
-    openDetail(item.title || '图片详情', wrapper);
-  }
-
-  function renderImages(root) {
-    const pendingWorks = state.works
-      .filter((work) => work.status === 'pending')
-      .map((work) => ({
-        kind: 'illustration',
-        id: work.id,
-        url: work.url,
-        thumbUrl: work.thumbUrl,
-        title: work.title,
-        author: work.author,
-        createdAt: work.createdAt,
-        reviewChangedAt: work.reviewChangedAt,
-      }));
-    const pendingPosts = state.postImages
-      .filter((image) => image.status === 'pending')
-      .map((image) => ({
-        kind: 'post',
-        id: image.id,
-        url: image.url,
-        thumbUrl: image.thumbUrl,
-        title: image.postTitle || '帖子图片',
-        postTitle: image.postTitle,
-        author: image.author,
-        createdAt: image.createdAt,
-        reviewChangedAt: image.reviewChangedAt,
-      }));
-    const items = [...pendingPosts, ...pendingWorks].sort(
-      (a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0),
-    );
-    root.appendChild(sectionHead('图片审核', '帖子图片和插画图片都会在这里等待审核'));
+  function renderReports(root) {
+    root.appendChild(sectionHead('举报管理', '查看并处理用户对插画和帖子的举报'));
+    const all = state.reports;
+    const current = state.reportsFilter;
+    const items =
+      current === 'all' ? all : all.filter((report) => report.status === current);
     const toolbar = el('div', 'admin-toolbar');
-    toolbar.appendChild(el('span', 'admin-count', `${items.length} 张待审核图片`));
+    toolbar.appendChild(el('span', 'admin-count', `${items.length} 条举报`));
+    const filters = el('div', 'admin-filters');
+    [
+      ['pending', '待处理'],
+      ['resolved', '已处理'],
+      ['dismissed', '已忽略'],
+      ['all', '全部'],
+    ].forEach(([value, label]) => {
+      filters.appendChild(
+        button(label, `admin-filter${current === value ? ' is-active' : ''}`, () => {
+          state.reportsFilter = value;
+          render();
+        }),
+      );
+    });
+    toolbar.appendChild(filters);
     root.appendChild(toolbar);
     if (!items.length) {
-      root.appendChild(empty('暂时没有待审核图片'));
+      root.appendChild(empty('暂时没有举报记录'));
       return;
     }
     const list = el('div', 'admin-list');
-    items.forEach((item) => list.appendChild(imageReviewCard(item)));
+    items.forEach((report) => list.appendChild(reportCard(report)));
     root.appendChild(list);
   }
+
 
   function renderWorks(root) {
     root.appendChild(sectionHead('插画管理', '查看、搜索和管理所有插画作品', null));
     const toolbar = el('div', 'admin-toolbar');
-    toolbar.appendChild(
-      makeFilterBar(state.worksFilter, (value) => {
-        state.worksFilter = value;
-        render();
-      }),
-    );
     const search = el('label', 'admin-search');
     const searchInput = el('input', 'admin-input');
     searchInput.type = 'search';
@@ -2050,7 +1992,6 @@
     const applyFilter = () => {
       const query = state.worksQuery.trim().toLowerCase();
       const list = state.works.filter((work) => {
-        if (state.worksFilter !== 'all' && work.status !== state.worksFilter) return false;
         if (!query) return true;
         return [work.title, work.description, work.id, work.author?.displayName, work.author?.username]
           .filter(Boolean)
@@ -2071,18 +2012,27 @@
   }
 
   async function removeAdminPost(post) {
-    const confirmed = await confirmAction({
+    const reason = await askRejectReason({
       title: '删除帖子',
-      message: `确定删除帖子「${post.title || '无标题帖子'}」吗？删除后无法恢复`,
-      okText: '删除',
+      message: `请填写删除帖子「${
+        post.title || '无标题帖子'
+      }」的原因，作者会在站内通知与邮件中看到，删除后无法恢复`,
+      label: '删除原因',
+      placeholder: '请填写删除原因，删除后无法恢复',
+      okText: '确认删除',
     });
-    if (!confirmed) return;
+    if (reason === null) return false;
     try {
-      await request(`/api/admin/posts/${encodeURIComponent(post.id)}`, { method: 'DELETE' });
+      await request(`/api/admin/posts/${encodeURIComponent(post.id)}`, {
+        method: 'DELETE',
+        body: { reason },
+      });
       toast('帖子已删除', 'success');
       await loadAll();
+      return true;
     } catch (error) {
       toast(error.message || '删除失败', 'error');
+      return false;
     }
   }
 
@@ -2133,14 +2083,10 @@
           el('p', 'admin-post-manage-body', String(post.body || '').replace(/\s+/g, ' ').slice(0, 260)),
         );
         const imageCount = Array.isArray(post.images) ? post.images.length : 0;
-        const pendingImages = Array.isArray(post.images)
-          ? post.images.filter((image) => image.status === 'pending').length
-          : 0;
         const stats = el('div', 'admin-post-manage-stats');
         stats.appendChild(el('span', '', `♥ ${post.likes || 0}`));
         stats.appendChild(el('span', '', `评论 ${post.comments || 0}`));
         stats.appendChild(el('span', '', `图片 ${imageCount}`));
-        if (pendingImages) stats.appendChild(el('span', 'admin-badge pending', `${pendingImages} 张待审核`));
         card.appendChild(stats);
         const actions = el('div', 'admin-review-actions');
         actions.appendChild(button('删除', 'admin-btn danger small', () => removeAdminPost(post)));
@@ -2285,50 +2231,14 @@
     wrapper.appendChild(meta);
 
     if (work.description) wrapper.appendChild(el('p', 'admin-detail-text', work.description));
-    if (work.status === 'rejected' && work.rejectionReason) {
-      wrapper.appendChild(
-        el('p', 'admin-review-reason', `拒绝原因：${work.rejectionReason}`),
-      );
-    }
 
     const actions = el('div', 'admin-btn-row');
     actions.style.marginTop = '14px';
-    const reviewCooldown = reviewCooldownRemaining(work);
-    const reviewLocked = reviewCooldown > 0;
-    if (reviewLocked) {
-      actions.appendChild(
-        el(
-          'span',
-          'admin-muted',
-          `审核冷却中，约 ${formatReviewCooldown(reviewCooldown)} 后可再次操作`,
-        ),
-      );
-    }
-    const addStatusButton = (label, className, handler) => {
-      const node = button(label, className, handler);
-      node.disabled = reviewLocked;
-      actions.appendChild(node);
-    };
-    if (work.status !== 'approved') {
-      addStatusButton('通过', 'admin-btn approve small', () => {
-        changeWorkStatus(work.id, 'approved').then(closeDetail);
-      });
-    }
-    if (work.status === 'pending') {
-      addStatusButton('拒绝', 'admin-btn danger small', () => {
-        rejectWork(work).then((ok) => {
-          if (ok) closeDetail();
-        });
-      });
-    }
-    if (work.status !== 'pending') {
-      addStatusButton('转为待审', 'admin-btn soft small', () => {
-        changeWorkStatus(work.id, 'pending').then(closeDetail);
-      });
-    }
     actions.appendChild(
       button('删除', 'admin-btn danger small', () => {
-        removeWork(work).then(closeDetail);
+        removeWork(work).then((ok) => {
+          if (ok) closeDetail();
+        });
       }),
     );
     wrapper.appendChild(actions);
@@ -2709,8 +2619,8 @@
     }
     root.appendChild(
       sectionHead(
-        'AI 聊天审核',
-        'AI 会审核昵称、聊天室、聊天和插画简介',
+        'AI 审核',
+        'AI 会审核文本内容以及用户上传的插画、帖子图片和头像',
       ),
     );
     const loading = empty('正在读取 AI 配置…');
@@ -2736,7 +2646,7 @@
       const endpoint = el('input');
       endpoint.type = 'url';
       endpoint.name = 'endpoint';
-      endpoint.placeholder = 'https://api.deepseek.com';
+      endpoint.placeholder = '例如：https://api.deepseek.com';
       endpoint.value = config.endpoint || '';
       endpointField.appendChild(endpoint);
 
@@ -2755,7 +2665,7 @@
       model.type = 'text';
       model.name = 'model';
       model.value = config.model || 'deepseek-flash';
-      model.placeholder = 'deepseek-flash';
+      model.placeholder = '例如：deepseek-flash';
       modelField.appendChild(model);
 
       const enabledLabel = el('label', 'admin-switch-field');
@@ -2768,21 +2678,78 @@
       switchCopy.appendChild(el('small', '', '关闭后内容将不会受到审查'));
       enabledLabel.append(enabled, el('span', 'admin-switch-track'), switchCopy);
 
+      const imageEnabledLabel = el('label', 'admin-switch-field');
+      const imageEnabled = el('input');
+      imageEnabled.type = 'checkbox';
+      imageEnabled.name = 'imageEnabled';
+      imageEnabled.checked = Boolean(config.imageEnabled);
+      const imageSwitchCopy = el('span', 'admin-switch-copy');
+      imageSwitchCopy.appendChild(el('strong', '', '启用 AI 图片审核'));
+      imageSwitchCopy.appendChild(el('small', '', '审核插画、帖子图片与头像，需要支持视觉的模型'));
+      imageEnabledLabel.append(imageEnabled, el('span', 'admin-switch-track'), imageSwitchCopy);
+
+      const imageEndpointField = el('label', 'admin-field');
+      imageEndpointField.appendChild(el('span', '', '图片审核接口 Base URL'));
+      const imageEndpoint = el('input');
+      imageEndpoint.type = 'url';
+      imageEndpoint.name = 'imageEndpoint';
+      imageEndpoint.placeholder = '例如：https://api.deepseek.com';
+      imageEndpoint.value = config.imageEndpoint || '';
+      imageEndpointField.appendChild(imageEndpoint);
+
+      const imageKeyField = el('label', 'admin-field');
+      imageKeyField.appendChild(el('span', '', '图片审核 API Key'));
+      const imageApiKey = el('input');
+      imageApiKey.type = 'password';
+      imageApiKey.name = 'imageApiKey';
+      imageApiKey.autocomplete = 'new-password';
+      imageApiKey.placeholder = config.imageApiKeySet ? 'API Key 已保存' : '请输入图片审核 API Key';
+      imageKeyField.appendChild(imageApiKey);
+
+      const imageModelField = el('label', 'admin-field');
+      imageModelField.appendChild(el('span', '', '图片审核模型名称'));
+      const imageModel = el('input');
+      imageModel.type = 'text';
+      imageModel.name = 'imageModel';
+      imageModel.placeholder = '例如：deepseek-flash';
+      imageModel.value = config.imageModel || '';
+      imageModelField.appendChild(imageModel);
+
       const hint = el(
         'p',
         'admin-hint',
-        'OpenAI / Anthropic 兼容接口的 base_url，例如 OpenAI：https://api.deepseek.com；Anthropic：https://api.deepseek.com/anthropic',
+        'OpenAI / Anthropic 兼容接口的 base_url，例如 Anthropic：https://api.deepseek.com/anthropic；图片审核请填写支持多模态的独立接口与模型',
       );
       const submit = button('保存 AI 设置', 'admin-btn primary', null);
       submit.type = 'submit';
       if (!canEdit) {
-        [endpoint, apiKey, model, enabled].forEach((input) => {
+        [
+          endpoint,
+          apiKey,
+          model,
+          enabled,
+          imageEnabled,
+          imageEndpoint,
+          imageApiKey,
+          imageModel,
+        ].forEach((input) => {
           input.disabled = true;
         });
         submit.disabled = true;
         submit.title = '只有站长可以修改 AI 审核配置';
       }
-      form.append(endpointField, keyField, modelField, enabledLabel, hint, submit);
+      form.append(
+        endpointField,
+        keyField,
+        modelField,
+        enabledLabel,
+        imageEnabledLabel,
+        imageEndpointField,
+        imageKeyField,
+        imageModelField,
+        hint,
+        submit,
+      );
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (!state.user?.isOwner) {
@@ -2805,6 +2772,10 @@
               endpoint: endpoint.value.trim(),
               apiKey: apiKey.value,
               model: model.value.trim(),
+              imageEnabled: imageEnabled.checked,
+              imageEndpoint: imageEndpoint.value.trim(),
+              imageApiKey: imageApiKey.value,
+              imageModel: imageModel.value.trim(),
               password,
             },
           });

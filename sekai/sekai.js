@@ -5,17 +5,23 @@
   const communityOrigin = 'https://community.fanairi.top';
   const chibiOrigin = 'https://chibi.fanairi.top';
   const navOrigin = 'https://fanairi.top';
+  const docsOrigin = 'https://docs.fanairi.top';
   const mainUrl = (path = '/') => (production ? `${mainOrigin}${path}` : path);
   const communityUrl = (path = '/illustrations') =>
     production ? `${communityOrigin}${path}` : `/community${path}`;
   const chibiUrl = (path = '/home') => (production ? `${chibiOrigin}${path}` : path);
   const navUrl = () => (production ? `${navOrigin}/` : '/nav');
+  const docsUrl = (path = '/docs/privacy') => {
+    if (!production) return path;
+    const stripped = path.replace(/^\/docs(?=\/|$)/, '') || '/privacy';
+    return `${docsOrigin}${stripped}`;
+  };
   const sekaiNewsUrl = () => (production ? `${chibiOrigin}/news` : '/sekai/news');
 
   function syncDocsLinks() {
     document.querySelectorAll('[data-main-doc]').forEach((link) => {
       const path = link.getAttribute('href') || '/docs/privacy';
-      link.href = production ? `${mainOrigin}${path}` : path;
+      link.href = docsUrl(path);
     });
   }
 

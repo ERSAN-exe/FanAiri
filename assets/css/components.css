@@ -1388,7 +1388,8 @@
 }
 
 .work-like,
-.work-share {
+.work-share,
+.work-report {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1402,7 +1403,8 @@
 }
 
 .work-like:hover,
-.work-share:hover {
+.work-share:hover,
+.work-report:hover {
   transform: translateY(-1px);
 }
 
@@ -5632,7 +5634,8 @@ a[download].is-cooling {
 }
 
 .post-delete-btn,
-.post-share-btn {
+.post-share-btn,
+.post-report-btn {
   padding: 5px 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
@@ -5642,7 +5645,8 @@ a[download].is-cooling {
   transition: background 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.2s var(--ease);
 }
 
-.post-share-btn:hover {
+.post-share-btn:hover,
+.post-report-btn:hover {
   border-color: rgba(255, 111, 168, 0.4);
   background: var(--pink-mist);
   transform: translateY(-1px);

@@ -65,9 +65,7 @@
             detail ? 'eager' : 'lazy'
           }" decoding="async"${fallback}>`;
         }
-        if (image?.status === 'pending' || !image) {
-          return '<span class="post-image-placeholder pending">图片审核中</span>';
-        }
+        if (!image) return '<span class="post-image-placeholder rejected">图片不可用</span>';
         return '<span class="post-image-placeholder rejected">图片未通过审核</span>';
       },
     });
@@ -95,6 +93,18 @@
     button.addEventListener('click', (event) => {
       event.stopPropagation();
       shareLink(postSharePath(post));
+    });
+    return button;
+  }
+
+  function makeReportButton(post, className = 'post-report-btn') {
+    const button = el('button', className, '举报');
+    button.type = 'button';
+    button.title = '举报这条帖子';
+    button.setAttribute('aria-label', '举报帖子');
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      FA.ui.reportContent({ type: 'post', id: post.id, title: post.title || '无标题帖子' });
     });
     return button;
   }
@@ -470,6 +480,7 @@
       makeCommentStat(post, 'post-detail-comment-count', 'postDetailCommentCount'),
     );
     footer.appendChild(makeShareButton(post, 'btn btn-ghost post-share-btn'));
+    if (!post.mine) footer.appendChild(makeReportButton(post, 'btn btn-ghost post-report-btn'));
 
     const viewer = FA.auth.getUser();
     if (post.mine || viewer?.isAdmin) {
@@ -560,6 +571,7 @@
     actions.appendChild(like);
     actions.appendChild(makeCommentStat(post));
     actions.appendChild(makeShareButton(post, 'post-share-btn'));
+    if (!post.mine) actions.appendChild(makeReportButton(post));
     const viewer = FA.auth.getUser();
     if (post.mine || viewer?.isAdmin) {
       const remove = el('button', 'post-delete-btn', '删除');
