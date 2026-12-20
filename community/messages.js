@@ -1,7 +1,6 @@
 (function () {
   const FA = (window.FA = window.FA || {});
   const { $, el, avatar, toast, timeAgo } = FA.ui;
-  const NOTIFICATION_STATUS = { pending: '审核中', approved: '已通过', rejected: '未通过' };
   const NOTIFICATION_SEEN_KEY = 'fanairi:notifications:seen';
   const state = { token: 0, unsubscribe: null };
 
@@ -26,7 +25,8 @@
   }
 
   function openNotificationTarget(item) {
-    const target = notificationTargetUrl(item?.url);
+    if (!item?.url) return;
+    const target = notificationTargetUrl(item.url);
     if (!target) return;
     window.location.href = target.href;
   }
@@ -66,85 +66,39 @@
     const mount = $('#notificationMount');
     if (!mount) return;
     mount.textContent = '';
-    const works = newestFirst(Array.isArray(data?.works) ? data.works : []);
-    const postImages = newestFirst(Array.isArray(data?.postImages) ? data.postImages : []);
+    const notices = newestFirst(Array.isArray(data?.notices) ? data.notices : []);
     const comments = newestFirst(Array.isArray(data?.comments) ? data.comments : []);
     const likes = newestFirst(Array.isArray(data?.likes) ? data.likes : []);
     const summary = $('#notificationSummary');
     if (summary) {
-      summary.textContent = `${likes.length} 个点赞，${comments.length} 个评论，${
-        works.length + postImages.length
-      } 条审核通知`;
+      summary.textContent = `${notices.length} 条系统通知，${comments.length} 个评论，${likes.length} 个点赞`;
     }
-    if (!works.length && !postImages.length && !comments.length && !likes.length) {
+    if (!notices.length && !comments.length && !likes.length) {
       const empty = el('div', 'notification-empty');
       empty.appendChild(el('strong', '', '暂时没有新消息'));
       mount.appendChild(empty);
       return;
     }
 
-    if (works.length) {
-      const { section, body } = createNotificationSection('作品审核状态', works);
-      works.forEach((work) => {
-        const item = { ...work, type: 'work' };
-        const button = makeNotificationButton(item, 'notification-work');
+    if (notices.length) {
+      const { section, body } = createNotificationSection('系统通知', notices);
+      notices.forEach((notice) => {
+        const button = makeNotificationButton(notice, 'notification-work');
         const head = el('span', 'notification-item-head');
-        head.appendChild(
-          el(
-            'span',
-            `notification-status is-${work.status}`,
-            NOTIFICATION_STATUS[work.status] || work.status,
-          ),
-        );
-        head.appendChild(el('strong', 'notification-title', work.title));
-        head.appendChild(el('time', '', timeAgo(work.createdAt)));
+        head.appendChild(el('span', 'notification-type is-post', '通知'));
+        head.appendChild(el('strong', 'notification-title', notice.title || '系统通知'));
+        head.appendChild(el('time', '', timeAgo(notice.createdAt)));
         button.appendChild(head);
-        const note =
-          work.status === 'approved'
-            ? '你的插画已通过审核并公开展示'
-            : work.status === 'rejected'
-              ? '你的插画未通过审核，可以删除后重新投稿'
-              : '你的插画正在等待审核';
-        button.appendChild(el('span', 'notification-note', note));
-        if (work.status === 'rejected' && work.rejectionReason) {
-          button.appendChild(el('span', 'notification-reason', `拒绝原因：${work.rejectionReason}`));
+        if (notice.body) {
+          button.appendChild(el('span', 'notification-note', notice.body));
+        }
+        if (notice.reason) {
+          button.appendChild(el('span', 'notification-reason', `处理原因：${notice.reason}`));
         }
         body.appendChild(button);
       });
       mount.appendChild(section);
     }
-
-    if (postImages.length) {
-      const { section, body } = createNotificationSection('帖子图片审核状态', postImages);
-      postImages.forEach((image) => {
-        const item = { ...image, type: 'post-image' };
-        const button = makeNotificationButton(item, 'notification-work');
-        const head = el('span', 'notification-item-head');
-        head.appendChild(
-          el(
-            'span',
-            `notification-status is-${image.status}`,
-            NOTIFICATION_STATUS[image.status] || image.status,
-          ),
-        );
-        head.appendChild(el('strong', 'notification-title', image.title || '帖子图片'));
-        head.appendChild(el('time', '', timeAgo(image.createdAt)));
-        button.appendChild(head);
-        const note =
-          image.status === 'approved'
-            ? '你的帖子图片已通过审核'
-            : image.status === 'rejected'
-              ? '你的帖子图片未通过审核'
-              : '你的帖子图片正在等待管理审核';
-        button.appendChild(el('span', 'notification-note', note));
-        if (image.status === 'rejected' && image.rejectionReason) {
-          button.appendChild(el('span', 'notification-reason', `拒绝原因：${image.rejectionReason}`));
-        }
-        body.appendChild(button);
-      });
-      mount.appendChild(section);
-    }
-
 
     if (likes.length) {
       const { section, body } = createNotificationSection('最新点赞', likes);

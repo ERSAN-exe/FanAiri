@@ -13,8 +13,14 @@
   const communityOrigin = 'https://community.fanairi.top';
   const chibiOrigin = 'https://chibi.fanairi.top';
   const navOrigin = 'https://fanairi.top';
+  const docsOrigin = 'https://docs.fanairi.top';
   const accountOrigin = 'https://account.fanairi.top';
   const navUrl = () => (production ? `${navOrigin}/` : '/nav');
+  const docsUrl = (path = '/docs/privacy') => {
+    if (!production) return path;
+    const stripped = path.replace(/^\/docs(?=\/|$)/, '') || '/privacy';
+    return `${docsOrigin}${stripped}`;
+  };
   const mainUrl = (path = '/') => (production ? `${mainOrigin}${path}` : path);
   const communityUrl = (path = '/illustrations') =>
     production ? `${communityOrigin}${path}` : `/community${path}`;
@@ -239,7 +245,7 @@
     });
     document.querySelectorAll('[data-main-doc]').forEach((link) => {
       const path = link.getAttribute('href') || '/docs/privacy';
-      link.href = production ? `${mainOrigin}${path}` : path;
+      link.href = docsUrl(path);
       link.dataset.externalConfirm = 'false';
     });
   }

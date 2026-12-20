@@ -75,7 +75,8 @@ import {
   issueEmailCode,
   verifyEmailCode,
   normalizeEmail,
-  sendReviewResultEmail,
+  sendReportResultEmail,
+  sendContentDeletionEmail,
   sendAccountChangeEmail,
   sendAccountStatusEmail,
 } from './lib/email.mjs';
@@ -83,17 +84,26 @@ import { getLibrary } from './lib/library.mjs';
 import { buildComics } from './lib/comics.mjs';
 import { buildEvents } from './lib/events.mjs';
 import { getSupport, addSupport } from './lib/support.mjs';
-import { getAiConfigForAdmin, getAiAuditStatus, saveAiConfig, moderateText } from './lib/ai.mjs';
+import {
+  getAiConfigForAdmin,
+  getAiAuditStatus,
+  saveAiConfig,
+  moderateText,
+  moderateImage,
+} from './lib/ai.mjs';
 import {
   listWorks,
   getWork,
   createWork,
   deleteWork,
   toggleWorkLike,
-  setWorkStatus,
 } from './lib/works.mjs';
 import { listReactionIds } from './lib/reactions.mjs';
-import { getNotifications, markNotificationsSeen } from './lib/notifications.mjs';
+import {
+  getNotifications,
+  markNotificationsSeen,
+  addUserNotice,
+} from './lib/notifications.mjs';
 import { getContentUpdates } from './lib/updates.mjs';
 import {
   initMetrics,
@@ -155,10 +165,13 @@ import {
   deletePost,
   togglePostLike,
   savePostImage,
-  listAdminPostImages,
-  setPostImageStatus,
   listAdminPosts,
 } from './lib/posts.mjs';
+import {
+  createReport,
+  listReports,
+  resolveReport,
+} from './lib/reports.mjs';
 import {
   listPostComments,
   createPostComment,
@@ -262,6 +275,17 @@ async function assertTextAllowed(text, context) {
       422,
       `内容未通过 AI 审核${verdict.reason ? `：${verdict.reason}` : '，请修改后再试'}`,
       'content_blocked',
+    );
+  }
+}
+
+async function assertImageAllowed(image, context) {
+  const verdict = await moderateImage(image, context);
+  if (!verdict.allowed) {
+    throw new HttpError(
+      422,
+      `图片未通过 AI 审核${verdict.reason ? `：${verdict.reason}` : '，请更换图片后再试'}`,
+      'image_blocked',
     );
   }
 }
@@ -489,6 +513,7 @@ router.post('/api/auth/profile/email', async (ctx) => {
 router.post('/api/auth/profile/avatar', async (ctx) => {
   const user = requireUser(ctx);
   const body = await readJson(ctx.req, 12 * 1024 * 1024);
+  await assertImageAllowed(body.image, '用户头像');
   const account = await updateAvatar(user.id, body.image);
   sendJson(ctx.res, 200, { user: account });
 });
@@ -731,6 +756,7 @@ router.post('/api/works', async (ctx) => {
   enforce(`upload:${user.id}`, 30, 24 * 60 * 60 * 1000, '今天上传的作品有点多啦，明天再来吧');
   const body = await readJson(ctx.req, 12 * 1024 * 1024);
   await assertTextAllowed(`${body.title || ''}\n${body.description || ''}`, '插画标题与简介');
+  await assertImageAllowed(body.image, '插画图片');
   const work = await createWork({
     actor: user,
     title: body.title,
@@ -793,8 +819,39 @@ router.post('/api/posts/image', async (ctx) => {
   const user = requireUser(ctx);
   enforce(`post-image:${user.id}`, 30, 24 * 60 * 60 * 1000, '今天上传的帖子图片有点多啦，明天再来吧');
   const body = await readJson(ctx.req, 12 * 1024 * 1024);
+  await assertImageAllowed(body.image, '帖子图片');
   const result = await savePostImage(body.image, user);
   sendJson(ctx.res, 201, result);
+});
+
+router.post('/api/reports', async (ctx) => {
+  const user = requireUser(ctx);
+  enforce(`report:${user.id}`, 20, 60 * 60 * 1000, '举报操作太频繁了，请稍后再试');
+  const body = await readJson(ctx.req, 8 * 1024);
+  const targetType = String(body.type || '');
+  const targetId = String(body.id || '');
+  if (!['work', 'post'].includes(targetType)) {
+    throw new HttpError(400, '不支持的举报类型', 'invalid_report_type');
+  }
+  let target;
+  if (targetType === 'work') {
+    target = await getWork(targetId, user);
+  } else {
+    target = await getPostView(targetId, user);
+  }
+  if (target?.mine) {
+    throw new HttpError(400, '不能举报自己的内容', 'cannot_report_own');
+  }
+  const report = await createReport({
+    targetType,
+    targetId,
+    targetTitle: target?.title || (targetType === 'work' ? '未命名作品' : '无标题帖子'),
+    targetAuthorId: target?.author?.id || '',
+    reporterId: user.id,
+    reason: body.reason,
+    detail: body.detail,
+  });
+  sendJson(ctx.res, 201, { report });
 });
 
 router.post('/api/posts', async (ctx) => {
@@ -975,22 +1032,32 @@ router.post('/api/admin/users/:id/ban', async (ctx) => {
   const before = findUserForEmail(ctx.params.id);
   const users = await setUserBanned(ctx.params.id, banned, admin, reason);
   const after = users.find((user) => user.id === ctx.params.id) || null;
-  if (before && after && Boolean(before.banned) !== Boolean(after.banned) && after.email) {
-    sendEmailInBackground(
-      sendAccountStatusEmail({
-        email: after.email,
-        displayName: after.displayName,
-        title: after.banned ? 'FanAiri 账号已被封禁' : 'FanAiri 账号封禁已解除',
-        lines: after.banned
-          ? [
-              '你的 FanAiri 账号已被管理员封禁',
-              `封禁原因：${after.bannedReason || '未填写'}`,
-              '封禁期间你无法登录或使用账号功能',
-            ]
-          : ['你的 FanAiri 账号封禁已解除，现在可以重新登录'],
-        operator: operatorLabel(admin),
-      }),
-    );
+  if (before && after && Boolean(before.banned) !== Boolean(after.banned)) {
+    await addUserNotice(after.id, {
+      type: 'moderation',
+      title: after.banned ? '账号已被封禁' : '账号封禁已解除',
+      body: after.banned
+        ? '你的 FanAiri 账号已被管理员封禁'
+        : '你的 FanAiri 账号封禁已解除，现在可以重新登录',
+      reason: after.banned ? after.bannedReason || '' : '',
+    });
+    if (after.email) {
+      sendEmailInBackground(
+        sendAccountStatusEmail({
+          email: after.email,
+          displayName: after.displayName,
+          title: after.banned ? 'FanAiri 账号已被封禁' : 'FanAiri 账号封禁已解除',
+          lines: after.banned
+            ? [
+                '你的 FanAiri 账号已被管理员封禁',
+                `封禁原因：${after.bannedReason || '未填写'}`,
+                '封禁期间你无法登录或使用账号功能',
+              ]
+            : ['你的 FanAiri 账号封禁已解除，现在可以重新登录'],
+          operator: operatorLabel(admin),
+        }),
+      );
+    }
   }
   sendJson(ctx.res, 200, { users });
 });
@@ -1054,6 +1121,10 @@ router.post('/api/admin/ai-config', async (ctx) => {
     endpoint: body.endpoint,
     apiKey: body.apiKey,
     model: body.model,
+    imageEnabled: Boolean(body.imageEnabled),
+    imageEndpoint: body.imageEndpoint,
+    imageApiKey: body.imageApiKey,
+    imageModel: body.imageModel,
   });
   sendJson(ctx.res, 200, config);
 });
@@ -1075,85 +1146,202 @@ router.get('/api/admin/works', async (ctx) => {
   sendJson(ctx.res, 200, { works });
 });
 
-router.post('/api/admin/works/:id/status', async (ctx) => {
+router.delete('/api/admin/works/:id', async (ctx) => {
   const user = requireAdmin(ctx);
   const body = await readJson(ctx.req, 4 * 1024);
-  const status = String(body.status || '');
-  const work = await setWorkStatus(ctx.params.id, status, user, String(body.reason || ''));
-  if (status === 'approved' || status === 'rejected') {
-    const author = work.author ? findUserForEmail(work.author.id) : null;
-    if (author?.email) {
+  const reason = cleanText(body.reason, 500, '删除原因');
+  const work = await getWork(ctx.params.id, user);
+  const result = await deleteWork(ctx.params.id, user);
+  try {
+    await removeWorkComments(ctx.params.id);
+  } catch (error) {
+    console.error('[work-comments] cleanup failed', error);
+  }
+  if (work.author?.id) {
+    const title = work.title || '未命名作品';
+    await addUserNotice(work.author.id, {
+      type: 'moderation',
+      title: '插画已被删除',
+      body: `你的插画「${title}」已被管理员删除`,
+      reason,
+    });
+    const owner = findUserForEmail(work.author.id);
+    if (owner?.email) {
       sendEmailInBackground(
-        sendReviewResultEmail({
-          email: author.email,
-          displayName: author.displayName,
+        sendContentDeletionEmail({
+          email: owner.email,
+          displayName: owner.displayName,
           kind: '插画',
-          title: work.title,
-          status: work.status,
-          reason: work.rejectionReason,
+          title,
+          reason,
           operator: operatorLabel(user),
-          url: absoluteCommunityUrl(
-            `/illustrations?work=${encodeURIComponent(work.id)}`,
-          ),
         }),
       );
     }
   }
-  sendJson(ctx.res, 200, { work });
-});
-
-router.delete('/api/admin/works/:id', async (ctx) => {
-  const user = requireAdmin(ctx);
-  const result = await deleteWork(ctx.params.id, user);
   sendJson(ctx.res, 200, result);
 });
 
-router.get('/api/admin/post-images', async (ctx) => {
+router.get('/api/admin/reports', async (ctx) => {
   requireAdmin(ctx);
   const rawStatus = ctx.url.searchParams.get('status');
-  const status = ['all', 'pending', 'approved', 'rejected'].includes(rawStatus) ? rawStatus : 'pending';
-  const images = await listAdminPostImages({ status });
-  sendJson(ctx.res, 200, { images });
+  const status = ['all', 'pending', 'resolved', 'dismissed'].includes(rawStatus)
+    ? rawStatus
+    : 'pending';
+  const reports = await listReports({ status });
+  sendJson(ctx.res, 200, { reports });
 });
 
-router.post('/api/admin/post-images/:id/status', async (ctx) => {
+router.post('/api/admin/reports/:id', async (ctx) => {
   const user = requireAdmin(ctx);
-  const body = await readJson(ctx.req, 4 * 1024);
-  const status = String(body.status || '');
-  const image = await setPostImageStatus(
-    ctx.params.id,
-    status,
-    user,
-    String(body.reason || ''),
+  const body = await readJson(ctx.req, 8 * 1024);
+  const action = String(body.action || '');
+  const reasonInput = String(body.reason || '');
+  if (!['ignore', 'delete', 'ban'].includes(action)) {
+    throw new HttpError(400, '未知的举报处理操作', 'invalid_report_action');
+  }
+  const existing = (await listReports({ status: 'all' })).find(
+    (item) => item.id === ctx.params.id,
   );
-  if (status === 'approved' || status === 'rejected') {
-    const author = findUserForEmail(image.authorId);
-    if (author?.email) {
-      let postTitle = '';
-      if (image.postId) {
+  if (!existing) throw new HttpError(404, '举报记录不存在', 'report_not_found');
+  if (existing.status !== 'pending') {
+    throw new HttpError(409, '这条举报已经处理过了', 'report_already_handled');
+  }
+  const kind = existing.targetType === 'work' ? '插画' : '帖子';
+  const title =
+    existing.targetTitle || (existing.targetType === 'work' ? '未命名作品' : '无标题帖子');
+  let cleanReason = '';
+  if (action === 'delete') {
+    cleanReason = cleanText(reasonInput, 500, '删除原因');
+    if (existing.targetType === 'work') {
+      let deleted = true;
+      try {
+        await deleteWork(existing.targetId, user);
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 404) deleted = false;
+        else throw error;
+      }
+      if (deleted) {
         try {
-          postTitle = (await getPost(image.postId)).title || '';
-        } catch {
-          postTitle = '';
+          await removeWorkComments(existing.targetId);
+        } catch (error) {
+          console.error('[work-comments] cleanup failed', error);
         }
       }
+    } else {
+      try {
+        await deletePost(existing.targetId, user);
+      } catch (error) {
+        if (!(error instanceof HttpError && error.status === 404)) throw error;
+      }
+    }
+  } else if (action === 'ban') {
+    cleanReason = cleanText(reasonInput, 500, '封禁原因');
+    if (!existing.targetAuthorId) {
+      throw new HttpError(400, '举报记录缺少内容作者信息', 'missing_report_author');
+    }
+    await setUserBanned(existing.targetAuthorId, true, user, cleanReason);
+  } else {
+    cleanReason = cleanText(reasonInput, 500, '忽略说明', { required: false });
+  }
+
+  const report = await resolveReport(existing.id, {
+    action,
+    reason: cleanReason,
+    actor: user,
+  });
+  const outcome = action === 'ignore' ? 'ignored' : action === 'delete' ? 'deleted' : 'banned';
+  const operator = operatorLabel(user);
+  const targetPath =
+    existing.targetType === 'work'
+      ? `/illustrations?work=${encodeURIComponent(existing.targetId)}`
+      : `/posts?post=${encodeURIComponent(existing.targetId)}`;
+  const reporterTitle =
+    action === 'ignore'
+      ? '举报已处理'
+      : action === 'delete'
+        ? '举报已处理：内容已删除'
+        : '举报已处理：账号已封禁';
+  const reporterBody =
+    action === 'ignore'
+      ? `你举报的${kind}「${title}」经核查未发现违规，举报已忽略`
+      : action === 'delete'
+        ? `你举报的${kind}「${title}」已被删除`
+        : `你举报的${kind}「${title}」已处理，相关内容作者账号已被封禁`;
+  await addUserNotice(existing.reporterId, {
+    type: 'report',
+    title: reporterTitle,
+    body: reporterBody,
+    reason: cleanReason || (action === 'ignore' ? '经核查未发现违规' : ''),
+    url: action === 'ignore' ? targetPath : '',
+  });
+  const reporter = findUserForEmail(existing.reporterId);
+  if (reporter?.email) {
+    sendEmailInBackground(
+      sendReportResultEmail({
+        email: reporter.email,
+        displayName: reporter.displayName,
+        audience: 'reporter',
+        outcome,
+        targetKind: kind,
+        targetTitle: title,
+        reason: cleanReason,
+        operator,
+        url: absoluteCommunityUrl(targetPath),
+      }),
+    );
+  }
+
+  if (existing.targetAuthorId && action === 'delete') {
+    await addUserNotice(existing.targetAuthorId, {
+      type: 'moderation',
+      title: `${kind}已被删除`,
+      body: `你的${kind}「${title}」因违反社区规范已被删除`,
+      reason: cleanReason,
+    });
+    const owner = findUserForEmail(existing.targetAuthorId);
+    if (owner?.email) {
       sendEmailInBackground(
-        sendReviewResultEmail({
-          email: author.email,
-          displayName: author.displayName,
-          kind: '帖子图片',
-          title: postTitle || '帖子图片',
-          status: image.status,
-          reason: image.rejectionReason,
-          operator: operatorLabel(user),
-          url: image.postId
-            ? absoluteCommunityUrl(`/posts?post=${encodeURIComponent(image.postId)}`)
-            : absoluteCommunityUrl('/posts'),
+        sendReportResultEmail({
+          email: owner.email,
+          displayName: owner.displayName,
+          audience: 'owner',
+          outcome: 'deleted',
+          targetKind: kind,
+          targetTitle: title,
+          reason: cleanReason,
+          operator,
         }),
       );
     }
   }
-  sendJson(ctx.res, 200, { image });
+
+  if (existing.targetAuthorId && action === 'ban') {
+    await addUserNotice(existing.targetAuthorId, {
+      type: 'moderation',
+      title: '账号已被封禁',
+      body: '你的 FanAiri 账号因相关举报已被封禁',
+      reason: cleanReason,
+    });
+    const owner = findUserForEmail(existing.targetAuthorId);
+    if (owner?.email) {
+      sendEmailInBackground(
+        sendAccountStatusEmail({
+          email: owner.email,
+          displayName: owner.displayName,
+          title: 'FanAiri 账号已被封禁',
+          lines: [
+            '你的 FanAiri 账号因相关举报已被管理员封禁',
+            `封禁原因：${cleanReason}`,
+            '封禁期间你无法登录或使用账号功能',
+          ],
+          operator,
+        }),
+      );
+    }
+  }
+
+  sendJson(ctx.res, 200, { report });
 });
 
 router.get('/api/admin/posts', async (ctx) => {
@@ -1164,7 +1352,32 @@ router.get('/api/admin/posts', async (ctx) => {
 
 router.delete('/api/admin/posts/:id', async (ctx) => {
   const user = requireAdmin(ctx);
+  const body = await readJson(ctx.req, 4 * 1024);
+  const reason = cleanText(body.reason, 500, '删除原因');
+  const post = await getPost(ctx.params.id);
   const result = await deletePost(ctx.params.id, user);
+  if (post.authorId) {
+    const title = post.title || '无标题帖子';
+    await addUserNotice(post.authorId, {
+      type: 'moderation',
+      title: '帖子已被删除',
+      body: `你的帖子「${title}」已被管理员删除`,
+      reason,
+    });
+    const owner = findUserForEmail(post.authorId);
+    if (owner?.email) {
+      sendEmailInBackground(
+        sendContentDeletionEmail({
+          email: owner.email,
+          displayName: owner.displayName,
+          kind: '帖子',
+          title,
+          reason,
+          operator: operatorLabel(user),
+        }),
+      );
+    }
+  }
   sendJson(ctx.res, 200, result);
 });
 
@@ -1246,8 +1459,10 @@ const ADMIN_PAGES = new Map([
   ['/admin/index.html', 'overview'],
   ['/admin/overview', 'overview'],
   ['/admin/overview.html', 'overview'],
-  ['/admin/images', 'images'],
-  ['/admin/images.html', 'images'],
+  ['/admin/images', 'reports'],
+  ['/admin/images.html', 'reports'],
+  ['/admin/reports', 'reports'],
+  ['/admin/reports.html', 'reports'],
   ['/admin/illustrations', 'illustrations'],
   ['/admin/illustrations.html', 'illustrations'],
   ['/admin/posts', 'posts'],
@@ -1269,7 +1484,35 @@ const COMMUNITY_ORIGIN = process.env.COMMUNITY_ORIGIN || 'https://community.fana
 const MAIN_ORIGIN = process.env.MAIN_ORIGIN || 'https://airi.fanairi.top';
 const NAV_ORIGIN = process.env.NAV_ORIGIN || 'https://fanairi.top';
 const ACCOUNT_ORIGIN = process.env.ACCOUNT_ORIGIN || 'https://account.fanairi.top';
+const DOCS_ORIGIN = process.env.DOCS_ORIGIN || 'https://docs.fanairi.top';
 const SHARED_COOKIE_DOMAIN = process.env.SHARED_COOKIE_DOMAIN || '.fanairi.top';
+const DOCS_PAGE_ROUTES = new Map([
+  ['/privacy', 'docs/privacy.html'],
+  ['/privacy/', 'docs/privacy.html'],
+  ['/privacy.html', 'docs/privacy.html'],
+  ['/docs/privacy', 'docs/privacy.html'],
+  ['/docs/privacy.html', 'docs/privacy.html'],
+  ['/terms', 'docs/terms.html'],
+  ['/terms/', 'docs/terms.html'],
+  ['/terms.html', 'docs/terms.html'],
+  ['/docs/terms', 'docs/terms.html'],
+  ['/docs/terms.html', 'docs/terms.html'],
+  ['/community-guidelines', 'docs/community-guidelines.html'],
+  ['/community-guidelines/', 'docs/community-guidelines.html'],
+  ['/community-guidelines.html', 'docs/community-guidelines.html'],
+  ['/docs/community-guidelines', 'docs/community-guidelines.html'],
+  ['/docs/community-guidelines.html', 'docs/community-guidelines.html'],
+  ['/copyright', 'docs/copyright.html'],
+  ['/copyright/', 'docs/copyright.html'],
+  ['/copyright.html', 'docs/copyright.html'],
+  ['/docs/copyright', 'docs/copyright.html'],
+  ['/docs/copyright.html', 'docs/copyright.html'],
+  ['/minor-protection', 'docs/minor-protection.html'],
+  ['/minor-protection/', 'docs/minor-protection.html'],
+  ['/minor-protection.html', 'docs/minor-protection.html'],
+  ['/docs/minor-protection', 'docs/minor-protection.html'],
+  ['/docs/minor-protection.html', 'docs/minor-protection.html'],
+]);
 const WORLD_PAGE_ROUTES = new Map([
   ['/home', 'sekai/home.html'],
   ['/home/', 'sekai/home.html'],
@@ -1537,6 +1780,7 @@ async function handleStatic(req, res, pathname) {
   const communityHost = hostname === 'community.fanairi.top';
   const chibiHost = hostname === 'chibi.fanairi.top';
   const accountHost = hostname === 'account.fanairi.top';
+  const docsHost = hostname === 'docs.fanairi.top';
   const searchSuffix = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
   const worldFile = WORLD_PAGE_ROUTES.get(pathname);
   const communityFile = COMMUNITY_PAGE_ROUTES.get(pathname);
@@ -1546,6 +1790,13 @@ async function handleStatic(req, res, pathname) {
     res.writeHead(302, { Location: location });
     res.end();
     return true;
+  };
+
+  const docsCanonicalPath = (value) => {
+    if (value === '/docs' || value === '/docs/' || value === '/docs/index.html') return '/privacy';
+    const file = DOCS_PAGE_ROUTES.get(value);
+    if (!file) return '';
+    return `/${path.basename(file, '.html')}`;
   };
 
   // 静态资源优先匹配；没有扩展名的页面路径留给下面的页面路由
@@ -1582,6 +1833,20 @@ async function handleStatic(req, res, pathname) {
     return true;
   }
 
+  if (docsHost) {
+    if (pathname === '/' || pathname === '/docs' || pathname === '/docs/' || pathname === '/index.html') {
+      return redirect('/privacy');
+    }
+    if (pathname === '/nav' || pathname === '/nav/') return redirect(`${NAV_ORIGIN}/`);
+    if (pathname === '/api' || pathname.startsWith('/api/')) return false;
+    const docsFile = DOCS_PAGE_ROUTES.get(pathname);
+    if (docsFile) {
+      await serveFile(req, res, path.join(ROOT, docsFile));
+      return true;
+    }
+    return false;
+  }
+
   const accountPath =
     pathname === '/account' ||
     pathname.startsWith('/account/') ||
@@ -1607,7 +1872,7 @@ async function handleStatic(req, res, pathname) {
       return true;
     }
     if (pathname.startsWith('/docs/') || pathname === '/docs') {
-      return redirect(`${MAIN_ORIGIN}${pathname}`);
+      return redirect(`${DOCS_ORIGIN}${docsCanonicalPath(pathname) || '/privacy'}`);
     }
     if (accountFile) {
       await serveFile(req, res, path.join(ROOT, accountFile));
@@ -1648,7 +1913,9 @@ async function handleStatic(req, res, pathname) {
       return true;
     }
     if (pathname === '/community' || pathname === '/community/') return redirect('/illustrations');
-    if (pathname.startsWith('/docs/')) return redirect(`${MAIN_ORIGIN}${pathname}`);
+    if (pathname === '/docs' || pathname.startsWith('/docs/')) {
+      return redirect(`${DOCS_ORIGIN}${docsCanonicalPath(pathname) || '/privacy'}`);
+    }
     return false;
   }
 
@@ -1685,7 +1952,9 @@ async function handleStatic(req, res, pathname) {
       await serveFile(req, res, path.join(ROOT, worldFile));
       return true;
     }
-    if (pathname.startsWith('/docs/')) return redirect(`${MAIN_ORIGIN}${pathname}`);
+    if (pathname === '/docs' || pathname.startsWith('/docs/')) {
+      return redirect(`${DOCS_ORIGIN}${docsCanonicalPath(pathname) || '/privacy'}`);
+    }
     return false;
   }
 
@@ -1695,6 +1964,10 @@ async function handleStatic(req, res, pathname) {
   }
 
   if (mainHost) {
+    if (!localHost) {
+      const docsTarget = docsCanonicalPath(pathname);
+      if (docsTarget) return redirect(`${DOCS_ORIGIN}${docsTarget}${searchSuffix}`);
+    }
     if (LEGACY_COMMUNITY_PATHS.has(pathname)) {
       const target = LEGACY_COMMUNITY_PATHS.get(pathname);
       return redirect(
@@ -1728,7 +2001,7 @@ async function handleStatic(req, res, pathname) {
       await serveFile(req, res, path.join(ROOT, 'index.html'));
       return true;
     }
-    const pageFile = PAGE_ROUTES.get(pathname);
+    const pageFile = PAGE_ROUTES.get(pathname) || DOCS_PAGE_ROUTES.get(pathname);
     if (pageFile) {
       await serveFile(req, res, path.join(ROOT, pageFile));
       return true;
@@ -1744,6 +2017,9 @@ async function handleRequest(req, res) {
   const pathname = url.pathname;
 
   if (requestHostname(req) === 'account.fanairi.top' && pathname.startsWith('/admin')) {
+    throw new HttpError(404, '页面不存在', 'not_found');
+  }
+  if (requestHostname(req) === 'docs.fanairi.top' && pathname.startsWith('/admin')) {
     throw new HttpError(404, '页面不存在', 'not_found');
   }
 

@@ -154,11 +154,10 @@
 
   function notificationSignature(data) {
     if (typeof data?.signature === 'string') return data.signature;
-    const works = (data?.works || []).map((item) => `${item.id}:${item.status}`);
-    const postImages = (data?.postImages || []).map((item) => `${item.id}:${item.status}`);
+    const notices = (data?.notices || []).map((item) => item.id);
     const likes = (data?.likes || []).map((item) => item.id);
     const comments = (data?.comments || []).map((item) => item.id);
-    return [...works, ...postImages, ...likes, ...comments].join('|');
+    return [...notices, ...likes, ...comments].join('|');
   }
 
   function readNotificationSeen() {

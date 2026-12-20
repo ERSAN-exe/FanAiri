@@ -21,7 +21,7 @@
     commentPickerCleanup: null,
   };
 
-  const STATUS_LABELS = { pending: '审核中', approved: '已通过', rejected: '未通过' };
+  const STATUS_LABELS = { pending: '已发布', approved: '已发布', rejected: '未通过' };
 
   function statusBadge(work, overlay = true) {
     const extra = overlay ? ' work-status' : '';
@@ -116,6 +116,18 @@
     render();
   }
 
+  function makeReportButton(work, className = 'work-report') {
+    const button = el('button', className, '举报');
+    button.type = 'button';
+    button.title = '举报这个作品';
+    button.setAttribute('aria-label', '举报作品');
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      FA.ui.reportContent({ type: 'work', id: work.id, title: work.title });
+    });
+    return button;
+  }
+
   function makeTile(work) {
     const card = el('article', 'work-card');
     card.dataset.id = work.id;
@@ -147,6 +159,7 @@
     });
     const quickActions = el('div', 'work-quick-actions');
     quickActions.append(like, makeShareButton(work, 'work-share'));
+    if (!work.mine) quickActions.appendChild(makeReportButton(work));
     media.appendChild(quickActions);
 
     const body = el('div', 'work-body');
@@ -209,7 +222,7 @@
           if (title) title.textContent = '还没有属于你的作品';
           if (text) {
             text.textContent = FA.auth.isLoggedIn()
-              ? '上传第一张插画，提交后可在审核队列中等待管理审核 '
+              ? '上传第一张插画'
               : '登录后即可上传插画，并在这里管理自己的作品 ';
           }
           if (button) button.textContent = FA.auth.isLoggedIn() ? '上传插画' : '去登录';
@@ -489,7 +502,7 @@
     info.appendChild(authorLine);
 
     if (work.status === 'pending') {
-      info.appendChild(el('p', 'status-notice', '该作品正在等待审核，只有你和管理员可以看'));
+      info.appendChild(el('p', 'status-notice', '该作品正在审核，只有你和管理员可以看'));
     } else if (work.status === 'rejected') {
       const reason = work.rejectionReason ? `原因：${work.rejectionReason}` : '';
       info.appendChild(el('p', 'status-notice', `该作品未通过审核，原因：${reason}`));
@@ -515,6 +528,7 @@
     original.target = '_blank';
     original.rel = 'noopener';
     actions.appendChild(original);
+    if (!work.mine) actions.appendChild(makeReportButton(work, 'btn btn-ghost'));
 
     if (work.mine) {
       const remove = el('button', 'btn btn-ghost', '删除作品');
@@ -795,7 +809,7 @@
         '3. 不得未经授权传播受版权保护的内容 \n' +
         '4. 不得发布与站点主题明显无关且影响他人交流的内容 \n' +
         '5. 转载内容请务必添加出处链接  \n' +
-        '插图在管理员审核通过前不会公开，请耐心等等！ ',
+        '你的插图会被上传至我们的AI服务商用于审核',
       okText: '我已知晓，继续发布',
       danger: false,
     });
@@ -812,7 +826,7 @@
         reprint,
         sourceUrl,
       });
-      toast('作品已提交，等待管理审核', 'success');
+      toast('作品已发布', 'success');
       closeDialog($('#uploadDialog'));
       resetUpload();
       state.filter = 'mine';
