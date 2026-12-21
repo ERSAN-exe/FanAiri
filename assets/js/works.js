@@ -829,9 +829,6 @@
       toast('作品已发布', 'success');
       closeDialog($('#uploadDialog'));
       resetUpload();
-      state.filter = 'mine';
-      if (!state.mineOnly) syncFilterUrl('mine');
-      syncTabs();
       await load();
     } catch (error) {
       uploadError(error.message || '发布失败，请稍后再试');

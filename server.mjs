@@ -1006,20 +1006,29 @@ router.get('/api/admin/users', async (ctx) => {
 router.post('/api/admin/users/:id/role', async (ctx) => {
   const admin = requireOwner(ctx);
   const body = await readJson(ctx.req, 4 * 1024);
+  const reason = cleanText(body.reason, 500, '修改原因');
   const before = findUserForEmail(ctx.params.id);
   const users = await setUserRole(ctx.params.id, String(body.role || ''), admin);
   const after = users.find((user) => user.id === ctx.params.id) || null;
-  if (before && after && before.role !== after.role && after.email) {
-    sendEmailInBackground(
-      sendAccountChangeEmail({
-        email: after.email,
-        displayName: after.displayName,
-        changes: [
-          after.role === 'admin' ? '管理员权限已开通' : '管理员权限已取消',
-        ],
-        operator: operatorLabel(admin),
-      }),
-    );
+  if (before && after && before.role !== after.role) {
+    const changeText = after.role === 'admin' ? '管理员权限已开通' : '管理员权限已取消';
+    await addUserNotice(after.id, {
+      type: 'account',
+      title: '账号权限已变更',
+      body: `你的 FanAiri 账号：${changeText}`,
+      reason,
+    });
+    if (after.email) {
+      sendEmailInBackground(
+        sendAccountChangeEmail({
+          email: after.email,
+          displayName: after.displayName,
+          changes: [changeText],
+          reason,
+          operator: operatorLabel(admin),
+        }),
+      );
+    }
   }
   sendJson(ctx.res, 200, { users });
 });
@@ -1065,21 +1074,32 @@ router.post('/api/admin/users/:id/ban', async (ctx) => {
 router.post('/api/admin/users/:id/badge', async (ctx) => {
   const admin = requireAdmin(ctx);
   const body = await readJson(ctx.req, 4 * 1024);
+  const reason = cleanText(body.reason, 500, '修改原因');
   const badge = String(body.badge || '');
   const value = Boolean(body.value);
   const before = findUserForEmail(ctx.params.id);
   const users = await setUserBadge(ctx.params.id, badge, value, admin);
   const after = users.find((user) => user.id === ctx.params.id) || null;
-  if (before && after && Boolean(before[badge]) !== Boolean(after[badge]) && after.email) {
+  if (before && after && Boolean(before[badge]) !== Boolean(after[badge])) {
     const label = badge === 'sponsor' ? '赞助者' : '画师';
-    sendEmailInBackground(
-      sendAccountChangeEmail({
-        email: after.email,
-        displayName: after.displayName,
-        changes: [`${label}标识已${value ? '开通' : '取消'}`],
-        operator: operatorLabel(admin),
-      }),
-    );
+    const changeText = `${label}标识已${value ? '开通' : '取消'}`;
+    await addUserNotice(after.id, {
+      type: 'account',
+      title: '账号徽章已变更',
+      body: `你的 FanAiri 账号：${changeText}`,
+      reason,
+    });
+    if (after.email) {
+      sendEmailInBackground(
+        sendAccountChangeEmail({
+          email: after.email,
+          displayName: after.displayName,
+          changes: [changeText],
+          reason,
+          operator: operatorLabel(admin),
+        }),
+      );
+    }
   }
   sendJson(ctx.res, 200, { users });
 });

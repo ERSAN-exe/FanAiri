@@ -234,6 +234,7 @@
   function badgeEntries(user) {
     const entries = [];
     if (user.isOwner) entries.push(['tag owner-tag', '站长']);
+    else if (user.isTestAccount) entries.push(['tag admin-tag', '测试账号（管理员）']);
     else if (user.isAdmin) entries.push(['tag admin-tag', '管理员']);
     if (user.isSponsor) entries.push(['tag sponsor-tag', '赞助者']);
     if (user.isArtist) entries.push(['tag artist-tag', '画师']);

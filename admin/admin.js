@@ -2252,17 +2252,18 @@
     }
     const role = user.role === 'admin' ? 'user' : 'admin';
     const label = role === 'admin' ? '设为管理员' : '取消管理员';
-    const confirmed = await confirmAction({
+    const reason = await askRejectReason({
       title: '修改用户权限',
-      message: `确定要${label}「${user.displayName}」吗？`,
+      message: `请填写${label}「${user.displayName}」的原因，用户会在站内通知与邮件中看到`,
+      label: '修改原因',
+      placeholder: '请填写修改原因',
       okText: label,
-      danger: role !== 'admin',
     });
-    if (!confirmed) return;
+    if (reason === null) return;
     try {
       const data = await request(`/api/admin/users/${encodeURIComponent(user.id)}/role`, {
         method: 'POST',
-        body: { role },
+        body: { role, reason },
       });
       if (Array.isArray(data.users)) state.users = data.users;
       toast(role === 'admin' ? '已设为管理员' : '已取消管理员', 'success');
@@ -2310,17 +2311,18 @@
     const labels = { sponsor: '赞助者', artist: '画师' };
     const label = labels[badge] || '标识';
     const next = !user[badge];
-    const confirmed = await confirmAction({
+    const reason = await askRejectReason({
       title: next ? `设为${label}` : `取消${label}`,
-      message: `确定要${next ? '设为' : '取消'}${label}「${user.displayName}」吗？`,
+      message: `请填写${next ? '设为' : '取消'}${label}「${user.displayName}」的原因，用户会在站内通知与邮件中看到`,
+      label: '修改原因',
+      placeholder: '请填写修改原因',
       okText: next ? '设为' : '取消',
-      danger: false,
     });
-    if (!confirmed) return;
+    if (reason === null) return;
     try {
       const data = await request(`/api/admin/users/${encodeURIComponent(user.id)}/badge`, {
         method: 'POST',
-        body: { badge, value: next },
+        body: { badge, value: next, reason },
       });
       if (Array.isArray(data.users)) state.users = data.users;
       toast(next ? `已设为${label}` : `已取消${label}`, 'success');
@@ -2423,15 +2425,25 @@
     const body = el('div', 'admin-user-body');
     const head = el('div', 'admin-user-head');
     head.appendChild(el('strong', 'admin-user-name', user.displayName || '未命名用户'));
-    const roleLabel =
-      user.isOwner ? '站长' : user.role === 'admin' ? '管理员' : '普通用户';
-    head.appendChild(
-      el(
-        'span',
-        `admin-badge ${user.isOwner ? 'official' : user.role === 'admin' ? 'admin' : ''}`,
-        roleLabel,
-      ),
-    );
+    const hasOtherBadges = Boolean(user.banned || user.sponsor || user.artist);
+    const roleLabel = user.isOwner
+      ? '站长'
+      : user.testAccount
+        ? '测试账号（管理员）'
+        : user.role === 'admin'
+          ? '管理员'
+          : '普通用户';
+    if (user.isOwner || user.testAccount || user.role === 'admin' || !hasOtherBadges) {
+      head.appendChild(
+        el(
+          'span',
+          `admin-badge ${
+            user.isOwner ? 'official' : user.role === 'admin' || user.testAccount ? 'admin' : ''
+          }`,
+          roleLabel,
+        ),
+      );
+    }
     if (user.banned) head.appendChild(el('span', 'admin-badge rejected', '已封禁'));
     if (user.sponsor) head.appendChild(el('span', 'admin-badge sponsor', '赞助者'));
     if (user.artist) head.appendChild(el('span', 'admin-badge artist', '画师'));

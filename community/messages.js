@@ -93,7 +93,7 @@
           button.appendChild(el('span', 'notification-note', notice.body));
         }
         if (notice.reason) {
-          button.appendChild(el('span', 'notification-reason', `处理原因：${notice.reason}`));
+          button.appendChild(el('span', 'notification-reason', `原因：${notice.reason}`));
         }
         body.appendChild(button);
       });
