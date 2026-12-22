@@ -2036,6 +2036,46 @@
     }
   }
 
+  function openAdminPostDetail(post) {
+    const wrapper = el('div', 'admin-post-detail');
+    const meta = el('div', 'admin-detail-meta');
+    meta.appendChild(
+      el('span', '', `作者：${post.author ? post.author.displayName : '—'}`),
+    );
+    meta.appendChild(el('span', '', fmtDate(post.createdAt)));
+    meta.appendChild(el('span', '', post.id));
+    meta.appendChild(el('span', '', `♥ ${post.likes || 0}`));
+    meta.appendChild(el('span', '', `评论 ${post.comments || 0}`));
+    wrapper.appendChild(meta);
+
+    const body = el('div', 'admin-post-detail-body');
+    body.textContent = post.body || '（无正文）';
+    wrapper.appendChild(body);
+
+    const images = Array.isArray(post.images) ? post.images : [];
+    if (images.length) {
+      const grid = el('div', 'admin-post-detail-images');
+      images.forEach((image) => {
+        const img = el('img');
+        const fullUrl = adminAsset(image.url);
+        img.src = adminAsset(image.thumbUrl || image.url);
+        img.alt = post.title || '帖子图片';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.addEventListener('error', () => {
+          if (img.getAttribute('src') !== fullUrl) img.src = fullUrl;
+        });
+        img.addEventListener('click', () => {
+          window.open(fullUrl, '_blank', 'noopener,noreferrer');
+        });
+        grid.appendChild(img);
+      });
+      wrapper.appendChild(grid);
+    }
+
+    openDetail(post.title || '帖子详情', wrapper);
+  }
+
   function renderPostsManage(root) {
     root.appendChild(sectionHead('帖子管理', '查看、搜索和管理用户发布的帖子'));
     const toolbar = el('div', 'admin-toolbar');
@@ -2082,15 +2122,40 @@
         card.appendChild(
           el('p', 'admin-post-manage-body', String(post.body || '').replace(/\s+/g, ' ').slice(0, 260)),
         );
-        const imageCount = Array.isArray(post.images) ? post.images.length : 0;
+        const images = Array.isArray(post.images) ? post.images : [];
+        const imageCount = images.length;
         const stats = el('div', 'admin-post-manage-stats');
         stats.appendChild(el('span', '', `♥ ${post.likes || 0}`));
         stats.appendChild(el('span', '', `评论 ${post.comments || 0}`));
         stats.appendChild(el('span', '', `图片 ${imageCount}`));
         card.appendChild(stats);
+        if (images.length) {
+          const imageGrid = el('div', 'admin-post-image-grid');
+          images.forEach((image) => {
+            const preview = el('img', 'admin-post-image-preview');
+            const fullUrl = adminAsset(image.url);
+            preview.src = adminAsset(image.thumbUrl || image.url);
+            preview.alt = post.title || '帖子图片';
+            preview.loading = 'lazy';
+            preview.decoding = 'async';
+            preview.addEventListener('error', () => {
+              if (preview.getAttribute('src') !== fullUrl) preview.src = fullUrl;
+            });
+            preview.addEventListener('click', (event) => {
+              event.stopPropagation();
+              openAdminPostDetail(post);
+            });
+            imageGrid.appendChild(preview);
+          });
+          card.appendChild(imageGrid);
+        }
         const actions = el('div', 'admin-review-actions');
         actions.appendChild(button('删除', 'admin-btn danger small', () => removeAdminPost(post)));
         card.appendChild(actions);
+        card.addEventListener('click', (event) => {
+          if (event.target.closest('button, a')) return;
+          openAdminPostDetail(post);
+        });
         wrapper.appendChild(card);
       });
       count.textContent = `${posts.length} 条帖子`;
@@ -2425,25 +2490,18 @@
     const body = el('div', 'admin-user-body');
     const head = el('div', 'admin-user-head');
     head.appendChild(el('strong', 'admin-user-name', user.displayName || '未命名用户'));
-    const hasOtherBadges = Boolean(user.banned || user.sponsor || user.artist);
-    const roleLabel = user.isOwner
-      ? '站长'
-      : user.testAccount
-        ? '测试账号（管理员）'
-        : user.role === 'admin'
-          ? '管理员'
-          : '普通用户';
-    if (user.isOwner || user.testAccount || user.role === 'admin' || !hasOtherBadges) {
+    const hasOtherBadges = Boolean(user.banned || user.sponsor || user.artist || user.testAccount);
+    const roleLabel = user.isOwner ? '站长' : user.role === 'admin' ? '管理员' : '普通用户';
+    if (user.isOwner || user.role === 'admin' || !hasOtherBadges) {
       head.appendChild(
         el(
           'span',
-          `admin-badge ${
-            user.isOwner ? 'official' : user.role === 'admin' || user.testAccount ? 'admin' : ''
-          }`,
+          `admin-badge ${user.isOwner ? 'official' : user.role === 'admin' ? 'admin' : ''}`,
           roleLabel,
         ),
       );
     }
+    if (user.testAccount) head.appendChild(el('span', 'admin-badge test', '测试账号'));
     if (user.banned) head.appendChild(el('span', 'admin-badge rejected', '已封禁'));
     if (user.sponsor) head.appendChild(el('span', 'admin-badge sponsor', '赞助者'));
     if (user.artist) head.appendChild(el('span', 'admin-badge artist', '画师'));
@@ -2503,7 +2561,11 @@
         button(user.banned ? '解封' : '封禁', 'admin-btn ghost small', () => toggleUserBan(user)),
       );
       if (state.user?.isOwner) {
-        actions.appendChild(button('删除用户', 'admin-btn danger small', () => removeUser(user)));
+        if (user.testAccount) {
+          actions.appendChild(el('span', 'admin-muted', '   测试账号'));
+        } else {
+          actions.appendChild(button('删除用户', 'admin-btn danger small', () => removeUser(user)));
+        }
       }
     }
     body.appendChild(actions);
@@ -2618,7 +2680,7 @@
       el(
         'p',
         'admin-hint',
-        `服务端完整保留审核记录；页面显示最近 ${audit.limit || 50} 条（共 ${fmtNumber(audit.total || stats.total || logs.length)} 条）`,
+        `共 ${fmtNumber(audit.total || stats.total || logs.length)} 条记录`,
       ),
     );
     return panel;
@@ -2755,10 +2817,10 @@
         keyField,
         modelField,
         enabledLabel,
-        imageEnabledLabel,
         imageEndpointField,
         imageKeyField,
         imageModelField,
+        imageEnabledLabel,
         hint,
         submit,
       );
@@ -2852,6 +2914,7 @@
       } else if (user.role === 'admin') {
         label.appendChild(el('span', 'admin-badge admin', '管理员'));
       }
+      if (user.testAccount) label.appendChild(el('span', 'admin-badge test', '测试账号'));
       row.appendChild(label);
       row.appendChild(
         el('span', 'admin-info-value', `@${user.username || '—'} · ${fmtAgo(user.createdAt)}`),
@@ -2877,8 +2940,9 @@
     searchInput.value = state.userQuery;
     search.appendChild(searchInput);
     toolbar.appendChild(search);
-    const adminCount = state.users.filter((user) => user.role === 'admin').length;
-    const count = el('span', 'admin-count', `${state.users.length} 个用户 · ${adminCount} 个管理员`);
+    const countedUsers = state.users.filter((user) => !user.testAccount);
+    const adminCount = countedUsers.filter((user) => user.role === 'admin').length;
+    const count = el('span', 'admin-count', `${countedUsers.length} 个用户 · ${adminCount} 个管理员`);
     toolbar.appendChild(count);
     root.appendChild(toolbar);
 
@@ -2898,8 +2962,8 @@
       matches.forEach((user) => list.appendChild(userCard(user)));
       filterEmpty.hidden = matches.length > 0;
       count.textContent = query
-        ? `${matches.length} / ${state.users.length} 个用户 · ${adminCount} 个管理员`
-        : `${state.users.length} 个用户 · ${adminCount} 个管理员`;
+        ? `${matches.length} 条结果 · ${countedUsers.length} 个用户 · ${adminCount} 个管理员`
+        : `${countedUsers.length} 个用户 · ${adminCount} 个管理员`;
     };
     searchInput.addEventListener('input', () => {
       state.userQuery = searchInput.value;

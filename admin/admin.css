@@ -1304,6 +1304,65 @@ img {
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.84);
   box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+
+.admin-post-manage:hover {
+  border-color: rgba(255, 111, 168, 0.38);
+  box-shadow: var(--shadow-md);
+}
+
+.admin-post-image-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.admin-post-image-preview {
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: #fff;
+  object-fit: cover;
+  cursor: zoom-in;
+}
+
+.admin-post-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-post-detail-body {
+  max-height: 50vh;
+  padding: 12px 14px;
+  overflow: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.admin-post-detail-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  gap: 10px;
+}
+
+.admin-post-detail-images img {
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  object-fit: cover;
+  cursor: zoom-in;
 }
 
 .admin-post-manage-head {
@@ -1469,9 +1528,7 @@ img {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-height: 480px;
   margin-top: 12px;
-  overflow: auto;
 }
 
 .admin-ai-log {
@@ -1763,8 +1820,13 @@ img {
 }
 
 .admin-badge.admin {
-  background: rgba(120, 190, 255, 0.3);
-  color: #24618f;
+  background: rgba(136, 221, 68, 0.26);
+  color: #4f8f1e;
+}
+
+.admin-badge.test {
+  background: rgba(148, 128, 140, 0.16);
+  color: #6e5a67;
 }
 
 .admin-badge.artist {

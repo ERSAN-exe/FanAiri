@@ -121,8 +121,8 @@
     const nameLine = el('div', 'profile-hover-name');
     nameLine.appendChild(el('strong', '', user.displayName || '匿名'));
     if (user.isOwner) nameLine.appendChild(el('span', 'tag owner-tag', '站长'));
-    else if (user.isTestAccount) nameLine.appendChild(el('span', 'tag admin-tag', '测试账号（管理员）'));
     else if (user.isAdmin) nameLine.appendChild(el('span', 'tag admin-tag', '管理员'));
+    if (user.isTestAccount) nameLine.appendChild(el('span', 'tag test-tag', '测试账号'));
     if (user.isSponsor) nameLine.appendChild(el('span', 'tag sponsor-tag', '赞助者'));
     if (user.isArtist) nameLine.appendChild(el('span', 'tag artist-tag', '画师'));
     identity.appendChild(nameLine);

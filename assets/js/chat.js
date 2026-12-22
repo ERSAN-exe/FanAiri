@@ -286,6 +286,9 @@
       } else if (message.author && message.author.isAdmin) {
         meta.appendChild(el('span', 'tag admin-tag', '管理员'));
       }
+      if (message.author && message.author.isTestAccount) {
+        meta.appendChild(el('span', 'tag test-tag', '测试账号'));
+      }
       if (message.author && message.author.isSponsor) {
         meta.appendChild(el('span', 'tag sponsor-tag', '赞助者'));
       }

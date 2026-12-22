@@ -882,7 +882,11 @@
 }
 
 .profile-summary-text .profile-badges .tag.admin-tag {
-  color: #24618f;
+  color: #4f8f1e;
+}
+
+.profile-summary-text .profile-badges .tag.test-tag {
+  color: #6e5a67;
 }
 
 .profile-summary-text .profile-badges .tag.artist-tag {
@@ -949,8 +953,13 @@
 }
 
 .tag.admin-tag {
-  background: rgba(120, 190, 255, 0.3);
-  color: #24618f;
+  background: rgba(136, 221, 68, 0.28);
+  color: #4f8f1e;
+}
+
+.tag.test-tag {
+  background: rgba(148, 128, 140, 0.16);
+  color: #6e5a67;
 }
 
 .tag.artist-tag {
@@ -3160,6 +3169,12 @@
   text-underline-offset: 3px;
 }
 
+.sponsor-support-card {
+  width: 100%;
+  max-width: none;
+  margin: 14px 0 0;
+}
+
 .event-timeline {
   position: relative;
   display: flex;
@@ -3967,7 +3982,7 @@
 .chibi-stage {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 5;
 }
 
 .chibi-stage canvas {
@@ -3981,7 +3996,7 @@
 .chibi-bubbles {
   position: absolute;
   inset: 0;
-  z-index: 4;
+  z-index: 6;
   overflow: hidden;
   pointer-events: none;
 }
@@ -4127,7 +4142,7 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  z-index: 6;
+  z-index: 7;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -4167,7 +4182,7 @@
   position: absolute;
   bottom: 12%;
   left: 50%;
-  z-index: 7;
+  z-index: 8;
   transform: translateX(-50%);
 }
 
