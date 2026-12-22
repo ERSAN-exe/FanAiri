@@ -838,6 +838,21 @@
   }
 
   function init() {
+    const workDialog = $('#workDialog');
+    if (workDialog && workDialog.dataset.refreshBound !== '1') {
+      workDialog.dataset.refreshBound = '1';
+      workDialog.addEventListener('close', () => {
+        state.currentWork = null;
+        state.comments = [];
+        state.commentsWorkId = null;
+        if (state.commentPickerCleanup) {
+          state.commentPickerCleanup();
+          state.commentPickerCleanup = null;
+        }
+        load();
+      });
+    }
+
     const tabs = $('#illustTabs');
     tabs?.addEventListener('click', (event) => {
       const button = event.target.closest('[data-filter]');

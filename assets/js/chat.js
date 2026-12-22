@@ -209,8 +209,11 @@
     const end = input.selectionEnd ?? start;
     input.value = `${input.value.slice(0, start)}${token}${input.value.slice(end)}`;
     const next = start + token.length;
-    input.focus();
-    input.setSelectionRange(next, next);
+    try {
+      input.setSelectionRange(next, next);
+    } catch {
+      /* 部分输入控件不支持设置选区 */
+    }
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }
 

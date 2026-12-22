@@ -137,7 +137,14 @@
       render();
       notify();
       toast('已退出登录，期待再见～', 'success');
-      if (window.location.hostname.startsWith('account.')) window.location.href = accountUrl('/login');
+      if (window.location.hostname.startsWith('account.')) {
+        const pathname = window.location.pathname.replace(/\/+$/, '');
+        const isAuthPage = /\/(?:account\/)?(?:login|signup|recover|reset)$/.test(pathname);
+        const next = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        window.location.href = isAuthPage
+          ? accountUrl('/login')
+          : `${accountUrl('/login')}?next=${encodeURIComponent(next)}`;
+      }
     });
 
     menu.append(myWorks, notifications, settings);

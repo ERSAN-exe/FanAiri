@@ -1735,7 +1735,10 @@
   }
 
   function workCard(work) {
-    const row = el('div', 'admin-review');
+    const row = el('div', 'admin-review is-clickable');
+    row.tabIndex = 0;
+    row.setAttribute('role', 'button');
+    row.title = '点击查看插画详情';
     const media = el('div', 'admin-review-media');
     const img = el('img');
     const original = adminAsset(work.url);
@@ -1747,7 +1750,10 @@
     img.addEventListener('error', () => {
       if (img.getAttribute('src') !== original) img.src = original;
     });
-    img.addEventListener('click', () => openWorkDetail(work));
+    img.addEventListener('click', (event) => {
+      event.stopPropagation();
+      openWorkDetail(work);
+    });
     media.appendChild(img);
     row.appendChild(media);
 
@@ -1767,10 +1773,19 @@
     if (work.description) body.appendChild(el('p', 'admin-review-desc', work.description));
 
     const actions = el('div', 'admin-review-actions');
-    actions.appendChild(button('查看', 'admin-btn ghost small', () => openWorkDetail(work)));
     actions.appendChild(button('删除', 'admin-btn danger small', () => removeWork(work)));
     body.appendChild(actions);
     row.appendChild(body);
+    row.addEventListener('click', (event) => {
+      if (event.target.closest('button, a')) return;
+      openWorkDetail(work);
+    });
+    row.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      if (event.target.closest('button, a')) return;
+      event.preventDefault();
+      openWorkDetail(work);
+    });
     return row;
   }
 
@@ -2108,6 +2123,9 @@
       wrapper.textContent = '';
       posts.forEach((post) => {
         const card = el('article', 'admin-post-manage');
+        card.tabIndex = 0;
+        card.setAttribute('role', 'button');
+        card.title = '点击查看帖子详情';
         const head = el('div', 'admin-post-manage-head');
         head.appendChild(el('strong', 'admin-review-title', post.title || '无标题帖子'));
         head.appendChild(el('span', 'admin-badge approved', '已发布'));
@@ -2154,6 +2172,12 @@
         card.appendChild(actions);
         card.addEventListener('click', (event) => {
           if (event.target.closest('button, a')) return;
+          openAdminPostDetail(post);
+        });
+        card.addEventListener('keydown', (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          if (event.target.closest('button, a')) return;
+          event.preventDefault();
           openAdminPostDetail(post);
         });
         wrapper.appendChild(card);

@@ -1268,6 +1268,16 @@ img {
   box-shadow: var(--shadow-sm);
 }
 
+.admin-review.is-clickable {
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+
+.admin-review.is-clickable:hover {
+  border-color: rgba(255, 111, 168, 0.38);
+  box-shadow: var(--shadow-md);
+}
+
 .admin-review-media {
   position: relative;
   flex: 0 0 118px;

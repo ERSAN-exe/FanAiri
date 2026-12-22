@@ -74,6 +74,29 @@
     return authPageTarget(nextTarget()) || referrerTarget() || fallbackLanding();
   }
 
+  function userAwareTarget(user) {
+    const target = returnTarget();
+    if (!target || !user?.username) return target;
+    try {
+      const url = new URL(target, window.location.origin);
+      const pathname = url.pathname.replace(/\/+$/, '');
+      const match = /^(?:\/account)?\/([^/]+)$/.exec(pathname);
+      if (!match) return target;
+      let segment = match[1];
+      try {
+        segment = decodeURIComponent(segment);
+      } catch {
+        /* 保留原始路径段 */
+      }
+      if (segment.toLowerCase() !== String(user.username).toLowerCase()) {
+        return profileUrl(user.username);
+      }
+    } catch {
+      /* 解析失败时使用原始目标 */
+    }
+    return target;
+  }
+
   function showError(form, message) {
     const node = form?.querySelector('[data-error]');
     if (!node) return;
@@ -150,7 +173,7 @@
       if (!data?.user) throw new Error('登录失败');
       await FA.auth.update(data.user);
       toast('登录成功，欢迎回来！', 'success');
-      redirect(returnTarget());
+      redirect(userAwareTarget(data.user));
     } catch (error) {
       showError(form, error.message || '登录失败');
     } finally {
@@ -186,7 +209,7 @@
       if (!data?.user) throw new Error('注册失败');
       await FA.auth.update(data.user);
       toast('注册成功，欢迎加入 FanAiri！', 'success');
-      redirect(returnTarget());
+      redirect(userAwareTarget(data.user));
     } catch (error) {
       showError(form, error.message || '注册失败');
     } finally {
@@ -564,7 +587,7 @@
       }
       FA.auth.update(null);
       toast('已退出登录', 'success');
-      redirect(accountUrl('/login'));
+      redirect(loginUrl());
     });
 
     const emailDialog = $('#accountEmailDialog');
@@ -799,7 +822,7 @@
 
     FA.auth.onChange((nextUser) => {
       if (!nextUser) {
-        if (page === 'profile') redirect(accountUrl('/login'));
+        if (page === 'profile') redirect(loginUrl());
         return;
       }
       fillProfile(nextUser);

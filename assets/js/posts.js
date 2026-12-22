@@ -761,7 +761,6 @@
         const start = textarea.selectionStart ?? textarea.value.length;
         const end = textarea.selectionEnd ?? start;
         textarea.setRangeText(snippet, start, end, 'end');
-        textarea.focus();
         updateCounter(counter, textarea);
         toast('图片已插入帖子', 'success');
       } catch (error) {
@@ -830,6 +829,16 @@
   }
 
   function bindToolbar() {
+    const detailDialog = $('#postCommentsDialog');
+    if (detailDialog && detailDialog.dataset.refreshBound !== '1') {
+      detailDialog.dataset.refreshBound = '1';
+      detailDialog.addEventListener('close', () => {
+        state.commentsPost = null;
+        state.comments = [];
+        closeCommentPicker();
+        loadPosts();
+      });
+    }
     $('#postPublishBtn')?.addEventListener('click', openPostDialog);
     const search = $('#postsSearch');
     const clear = $('#postsSearchClear');

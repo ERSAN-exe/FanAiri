@@ -61,15 +61,19 @@
     return svg;
   }
 
-  function insert(input, id) {
+  function insert(input, id, { focus = false } = {}) {
     if (!input || input.disabled || input.readOnly) return;
     const token = TOKEN(id);
     const start = input.selectionStart ?? input.value.length;
     const end = input.selectionEnd ?? start;
     input.value = `${input.value.slice(0, start)}${token}${input.value.slice(end)}`;
     const next = start + token.length;
-    input.focus();
-    input.setSelectionRange(next, next);
+    if (focus) input.focus();
+    try {
+      input.setSelectionRange(next, next);
+    } catch {
+      /* 部分输入控件不支持设置选区 */
+    }
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
@@ -178,7 +182,6 @@
         picker.hidden = !open;
         button.setAttribute('aria-expanded', String(open));
         if (open) {
-          input.focus();
           reposition();
           window.requestAnimationFrame(reposition);
         }
