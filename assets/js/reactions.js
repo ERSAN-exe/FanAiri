@@ -77,6 +77,37 @@
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
+  function tokenByDeletion(text, caret, direction) {
+    PATTERN.lastIndex = 0;
+    for (const match of String(text).matchAll(PATTERN)) {
+      if (!isReactionId(Number(match[1]))) continue;
+      const start = match.index;
+      const end = start + match[0].length;
+      if (direction === 'backward') {
+        if (start < caret && caret <= end) return { start, end };
+      } else if (start <= caret && caret < end) {
+        return { start, end };
+      }
+    }
+    return null;
+  }
+
+  function expandSelectionTokens(text, start, end) {
+    PATTERN.lastIndex = 0;
+    let nextStart = start;
+    let nextEnd = end;
+    for (const match of String(text).matchAll(PATTERN)) {
+      if (!isReactionId(Number(match[1]))) continue;
+      const tokenStart = match.index;
+      const tokenEnd = tokenStart + match[0].length;
+      if (tokenStart < end && tokenEnd > start) {
+        nextStart = Math.min(nextStart, tokenStart);
+        nextEnd = Math.max(nextEnd, tokenEnd);
+      }
+    }
+    return { start: nextStart, end: nextEnd };
+  }
+
   function renderInto(node, value) {
     if (!node) return;
     node.textContent = '';
@@ -150,9 +181,163 @@
     picker.style.top = `${Math.round(top)}px`;
   }
 
+  /** 在输入框上方显示表情包图片预览，隐藏原始 [[reactionXXXXX]] 文本 */
+  function enhanceInput(input) {
+    if (!input || input.dataset.reactionMirror === '1') return;
+    if (input.tagName === 'INPUT' && !['text', 'search'].includes(input.type)) return;
+    if (!['INPUT', 'TEXTAREA'].includes(input.tagName)) return;
+    const host = input.parentElement;
+    if (!host) return;
+    input.dataset.reactionMirror = '1';
+    const style = window.getComputedStyle(host);
+    if (style.position === 'static') host.classList.add('reaction-mirror-host');
+    const mirror = document.createElement('div');
+    mirror.className = 'reaction-input-mirror';
+    mirror.hidden = true;
+    mirror.setAttribute('aria-hidden', 'true');
+    host.appendChild(mirror);
+    const sync = () => {
+      const value = input.value || '';
+      const hasReaction = /\[\[reaction\d{5}\]\]/.test(value);
+      if (!hasReaction) {
+        mirror.hidden = true;
+        mirror.textContent = '';
+        input.classList.remove('has-reaction-mirror');
+        return;
+      }
+      const computed = window.getComputedStyle(input);
+      const props = [
+        'fontFamily',
+        'fontSize',
+        'fontWeight',
+        'lineHeight',
+        'letterSpacing',
+        'paddingTop',
+        'paddingRight',
+        'paddingBottom',
+        'paddingLeft',
+        'textAlign',
+        'wordBreak',
+        'overflowWrap',
+        'tabSize',
+      ];
+      props.forEach((prop) => {
+        mirror.style[prop] = computed[prop];
+      });
+      mirror.style.top = `${input.offsetTop}px`;
+      mirror.style.left = `${input.offsetLeft}px`;
+      mirror.style.width = `${input.offsetWidth}px`;
+      mirror.style.height = `${input.offsetHeight}px`;
+      mirror.style.border = `${computed.borderWidth} solid transparent`;
+      mirror.textContent = '';
+      let last = 0;
+      let match;
+      PATTERN.lastIndex = 0;
+      while ((match = PATTERN.exec(value))) {
+        if (match.index > last) {
+          mirror.appendChild(document.createTextNode(value.slice(last, match.index)));
+        }
+        const id = Number(match[1]);
+        if (isReactionId(id)) {
+          const image = document.createElement('img');
+          image.className = 'reaction-input-image';
+          image.src = URL(id);
+          image.alt = `表情包 ${id}`;
+          image.loading = 'lazy';
+          image.decoding = 'async';
+          mirror.appendChild(image);
+        } else {
+          mirror.appendChild(document.createTextNode(match[0]));
+        }
+        last = match.index + match[0].length;
+      }
+      if (last < value.length) mirror.appendChild(document.createTextNode(value.slice(last)));
+      mirror.hidden = false;
+      input.classList.add('has-reaction-mirror');
+      mirror.scrollTop = input.scrollTop;
+    };
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        sync();
+      });
+    };
+    const applyDeletion = (start, end) => {
+      const value = input.value || '';
+      input.value = `${value.slice(0, start)}${value.slice(end)}`;
+      try {
+        input.setSelectionRange(start, start);
+      } catch {
+        /* 部分输入控件不支持设置选区 */
+      }
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      schedule();
+    };
+    const resolveDeletion = (direction) => {
+      const value = input.value || '';
+      if (!/\[\[reaction\d{5}\]\]/.test(value)) return false;
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+      if (typeof start !== 'number' || typeof end !== 'number') return false;
+      if (start !== end) {
+        const expanded = expandSelectionTokens(value, start, end);
+        if (expanded.start === start && expanded.end === end) return false;
+        applyDeletion(expanded.start, expanded.end);
+        return true;
+      }
+      const token = tokenByDeletion(value, start, direction);
+      if (!token) return false;
+      applyDeletion(token.start, token.end);
+      return true;
+    };
+    let skipBeforeInput = false;
+    input.addEventListener('keydown', (event) => {
+      if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+      const direction =
+        event.key === 'Backspace' ? 'backward' : event.key === 'Delete' ? 'forward' : '';
+      if (!direction) return;
+      if (resolveDeletion(direction)) {
+        skipBeforeInput = true;
+        window.setTimeout(() => {
+          skipBeforeInput = false;
+        }, 0);
+        event.preventDefault();
+      }
+    });
+    input.addEventListener('beforeinput', (event) => {
+      if (event.defaultPrevented) return;
+      if (skipBeforeInput) {
+        skipBeforeInput = false;
+        return;
+      }
+      const direction =
+        event.inputType === 'deleteContentBackward'
+          ? 'backward'
+          : event.inputType === 'deleteContentForward'
+            ? 'forward'
+            : '';
+      if (!direction) return;
+      if (resolveDeletion(direction)) event.preventDefault();
+    });
+    input.addEventListener('input', schedule);
+    input.addEventListener('scroll', () => {
+      if (!mirror.hidden) mirror.scrollTop = input.scrollTop;
+    }, { passive: true });
+    window.addEventListener('resize', schedule);
+    if ('ResizeObserver' in window) {
+      const observer = new ResizeObserver(schedule);
+      observer.observe(input);
+      input.addEventListener('fa:reaction-mirror-cleanup', () => observer.disconnect(), { once: true });
+    }
+    sync();
+  }
+
   /** 绑定按钮、选择器和输入框，返回用于页面重绘时清理的函数 */
   function createPicker({ button, picker, input }) {
     if (!button || !picker || !input) return () => {};
+    enhanceInput(input);
     const controller = new AbortController();
     const { signal } = controller;
     let disposed = false;
@@ -240,6 +425,7 @@
     picker.dataset.reactionPicker = '1';
     return () => {
       disposed = true;
+      input.dispatchEvent(new Event('fa:reaction-mirror-cleanup'));
       controller.abort();
     };
   }
@@ -258,5 +444,6 @@
     renderInto,
     renderHtml,
     createPicker,
+    enhanceInput,
   };
 })();

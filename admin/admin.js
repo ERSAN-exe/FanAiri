@@ -64,6 +64,58 @@
     return node;
   }
 
+  function escapeAdminHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function communityContentUrl(type, id) {
+    const production = /(^|\.)fanairi\.top$/i.test(window.location.hostname);
+    const base = production ? 'https://community.fanairi.top' : '/community';
+    return type === 'work'
+      ? `${base}/illustrations?work=${encodeURIComponent(id)}`
+      : `${base}/posts?post=${encodeURIComponent(id)}`;
+  }
+
+  function absoluteCommunityContentUrl(type, id) {
+    try {
+      return new URL(communityContentUrl(type, id), window.location.origin).href;
+    } catch {
+      return communityContentUrl(type, id);
+    }
+  }
+
+  async function copyAdminText(value) {
+    const text = String(value ?? '');
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      /* 使用兼容方案 */
+    }
+    const field = el('textarea');
+    field.value = text;
+    field.setAttribute('readonly', '');
+    field.style.position = 'fixed';
+    field.style.opacity = '0';
+    document.body.appendChild(field);
+    field.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    field.remove();
+    return ok;
+  }
+
   let REACTION_IDS = [];
   let reactionLoadPromise = null;
   const ADMIN_ASSET_PREFIXES = [
@@ -963,7 +1015,7 @@
     return `${(bits / 1_000_000_000).toFixed(2)} Gbps`;
   }
 
-  function meterCard(label, percent, valueText, note, tone) {
+  function meterCard(label, percent, valueText, note, tone, segments = null) {
     const card = el('div', 'admin-meter');
     if (tone) card.dataset.meter = tone;
     const head = el('div', 'admin-meter-head');
@@ -973,11 +1025,21 @@
     head.appendChild(value);
     card.appendChild(head);
     const track = el('div', 'admin-meter-track');
-    const fill = el('div', `admin-meter-fill ${tone || ''}`.trim());
-    fill.dataset.meterFill = '';
-    const safe = Number(percent);
-    fill.style.width = `${Number.isFinite(safe) ? Math.max(0, Math.min(100, safe)) : 0}%`;
-    track.appendChild(fill);
+    if (Array.isArray(segments) && segments.length) {
+      segments.forEach((segment) => {
+        const fill = el('div', `admin-meter-fill ${segment.className || ''}`.trim());
+        fill.dataset.meterSegment = segment.key || '';
+        const safe = Number(segment.percent);
+        fill.style.width = `${Number.isFinite(safe) ? Math.max(0, Math.min(100, safe)) : 0}%`;
+        track.appendChild(fill);
+      });
+    } else {
+      const fill = el('div', `admin-meter-fill ${tone || ''}`.trim());
+      fill.dataset.meterFill = '';
+      const safe = Number(percent);
+      fill.style.width = `${Number.isFinite(safe) ? Math.max(0, Math.min(100, safe)) : 0}%`;
+      track.appendChild(fill);
+    }
     card.appendChild(track);
     if (note) {
       const noteNode = el('span', 'admin-meter-note', note);
@@ -987,18 +1049,49 @@
     return card;
   }
 
-  function updateMeter(tone, percent, valueText, note) {
+  function updateMeter(tone, percent, valueText, note, segments = null) {
     const card = $(`[data-meter="${tone}"]`);
     if (!card) return;
     const value = card.querySelector('[data-meter-value]');
-    const fill = card.querySelector('[data-meter-fill]');
     const noteNode = card.querySelector('[data-meter-note]');
     if (value) value.textContent = valueText;
-    if (fill) {
-      const safe = Number(percent);
-      fill.style.width = `${Number.isFinite(safe) ? Math.max(0, Math.min(100, safe)) : 0}%`;
+    if (Array.isArray(segments)) {
+      segments.forEach((segment) => {
+        const fill = card.querySelector(`[data-meter-segment="${segment.key}"]`);
+        if (!fill) return;
+        const safe = Number(segment.percent);
+        fill.style.width = `${Number.isFinite(safe) ? Math.max(0, Math.min(100, safe)) : 0}%`;
+      });
+    } else {
+      const fill = card.querySelector('[data-meter-fill]');
+      if (fill) {
+        const safe = Number(percent);
+        fill.style.width = `${Number.isFinite(safe) ? Math.max(0, Math.min(100, safe)) : 0}%`;
+      }
     }
     if (noteNode && note !== undefined) noteNode.textContent = note;
+  }
+
+  function memoryMeterSegments(systemMemory) {
+    const other = Number(systemMemory?.otherPercent);
+    const service = Number(systemMemory?.servicePercent);
+    return [
+      {
+        key: 'other',
+        percent: Number.isFinite(other) ? other : Number(systemMemory?.usedPercent) || 0,
+        className: 'memory-other',
+      },
+      { key: 'service', percent: Number.isFinite(service) ? service : 0, className: 'memory-service' },
+    ];
+  }
+
+  function memoryMeterNote(systemMemory) {
+    if (!Number.isFinite(Number(systemMemory?.otherUsed))) {
+      return `${fmtBytes(systemMemory?.used)} / ${fmtBytes(systemMemory?.total)}`;
+    }
+    return `其他进程： ${fmtBytes(systemMemory.otherUsed)} + FanAiri服务：  ${fmtBytes(
+      systemMemory.serviceUsed,
+    )} / 总内存： ${fmtBytes(systemMemory.total)}`;
   }
 
   function updateLiveServer(server) {
@@ -1032,7 +1125,8 @@
       'memory',
       systemMemory.usedPercent,
       fmtPercent(systemMemory.usedPercent),
-      `${fmtBytes(systemMemory.used)} / ${fmtBytes(systemMemory.total)}`,
+      memoryMeterNote(systemMemory),
+      memoryMeterSegments(systemMemory),
     );
     updateMeter(
       'network',
@@ -1328,11 +1422,23 @@
     const bottom = 18;
     const drawWidth = width - left - right;
     const drawHeight = height - top - bottom;
-    const values = points.flatMap((point) =>
-      series
-        .map((item) => historyValue(point[item.key]))
-        .filter((value) => value !== null),
+    const stacked = Boolean(options.stacked);
+    const seriesValues = series.map((item) =>
+      points.map((point) => historyValue(point[item.key])),
     );
+    const stackedValues = series.map((item, seriesIndex) =>
+      points.map((point, pointIndex) => {
+        let total = 0;
+        for (let index = 0; index <= seriesIndex; index += 1) {
+          const value = seriesValues[index][pointIndex];
+          if (value !== null) total += Math.max(0, value);
+        }
+        return total;
+      }),
+    );
+    const values = stacked
+      ? stackedValues.flat()
+      : seriesValues.flat().filter((value) => value !== null);
     const axisMax =
       Number(options.maxValue) > 0
         ? Number(options.maxValue)
@@ -1341,6 +1447,11 @@
       left + (points.length <= 1 ? drawWidth / 2 : (drawWidth * index) / (points.length - 1));
     const yFor = (value) =>
       top + drawHeight * (1 - Math.max(0, Math.min(1, Number(value) / axisMax)));
+    const valueForSeries = (seriesIndex, pointIndex) => {
+      const value = seriesValues[seriesIndex][pointIndex];
+      if (value === null) return null;
+      return stacked ? stackedValues[seriesIndex][pointIndex] : value;
+    };
     const svg = svgNode('svg', {
       viewBox: `0 0 ${width} ${height}`,
       role: 'img',
@@ -1371,21 +1482,60 @@
       svg.appendChild(label);
     }
 
-    series.forEach((item) => {
+    series.forEach((item, seriesIndex) => {
+      const validPoints = [];
       let started = false;
-      let path = '';
+      let linePath = '';
       points.forEach((point, index) => {
-        const value = historyValue(point[item.key]);
-        if (value === null) {
+        const rawValue = historyValue(point[item.key]);
+        const value = valueForSeries(seriesIndex, index);
+        if (rawValue === null || value === null) {
           started = false;
           return;
         }
-        path += `${started ? 'L' : 'M'} ${xFor(index).toFixed(2)} ${yFor(value).toFixed(2)} `;
+        const baseValue =
+          stacked && seriesIndex > 0
+            ? stackedValues[seriesIndex - 1][index] ?? 0
+            : 0;
+        validPoints.push({
+          x: xFor(index),
+          y: yFor(value),
+          baseY: yFor(baseValue),
+        });
+        linePath += `${started ? 'L' : 'M'} ${xFor(index).toFixed(2)} ${yFor(value).toFixed(2)} `;
         started = true;
       });
-      if (!path) return;
+      if (!validPoints.length) return;
+
+      const first = validPoints[0];
+      const last = validPoints[validPoints.length - 1];
+      const areaPath =
+        validPoints.length === 1
+          ? `M ${first.x.toFixed(2)} ${first.baseY.toFixed(2)} L ${first.x.toFixed(
+              2,
+            )} ${first.y.toFixed(2)} L ${(first.x + 1).toFixed(2)} ${first.baseY.toFixed(2)} Z`
+          : [
+              `M ${first.x.toFixed(2)} ${first.baseY.toFixed(2)}`,
+              ...validPoints.map(
+                (point) => `L ${point.x.toFixed(2)} ${point.y.toFixed(2)}`,
+              ),
+              ...validPoints
+                .slice()
+                .reverse()
+                .map((point) => `L ${point.x.toFixed(2)} ${point.baseY.toFixed(2)}`),
+              'Z',
+            ].join(' ');
+      const area = svgNode('path', {
+        d: areaPath,
+        class: 'admin-line-area admin-history-area',
+      });
+      area.style.fill = item.color;
+      area.style.fillOpacity = stacked ? (seriesIndex === 0 ? '0.24' : '0.18') : '0.16';
+      svg.appendChild(area);
+
+      if (!linePath) return;
       const node = svgNode('path', {
-        d: path.trim(),
+        d: linePath.trim(),
         class: 'admin-line-path admin-history-series',
       });
       node.style.stroke = item.color;
@@ -1394,9 +1544,10 @@
 
     if (points.length <= 60) {
       points.forEach((point, index) => {
-        series.forEach((item) => {
-          const value = historyValue(point[item.key]);
-          if (value === null) return;
+        series.forEach((item, seriesIndex) => {
+          const rawValue = historyValue(point[item.key]);
+          const value = valueForSeries(seriesIndex, index);
+          if (rawValue === null || value === null) return;
           const circle = svgNode('circle', {
             cx: xFor(index),
             cy: yFor(value),
@@ -1405,7 +1556,7 @@
           });
           circle.style.stroke = item.color;
           const title = svgNode('title');
-          const shown = options.formatValue ? options.formatValue(value) : String(value);
+          const shown = options.formatValue ? options.formatValue(rawValue) : String(rawValue);
           title.textContent = `${formatHistoryTime(point.t, range)} · ${item.label} ${shown}`;
           circle.appendChild(title);
           svg.appendChild(circle);
@@ -1436,14 +1587,15 @@
       titleFor: (index) => formatHistoryTime(points[index].t, range),
       rowsFor: (index, point) =>
         series
-          .map((item) => {
+          .map((item, seriesIndex) => {
             const value = historyValue(point[item.key]);
-            if (value === null) return null;
+            const displayValue = valueForSeries(seriesIndex, index);
+            if (value === null || displayValue === null) return null;
             return {
               label: item.label,
               color: item.color,
               value: options.formatValue ? options.formatValue(value) : String(value),
-              y: yFor(value),
+              y: yFor(displayValue),
             };
           })
           .filter(Boolean),
@@ -1484,6 +1636,7 @@
           maxValue: options.maxValue,
           formatAxis: options.formatAxis,
           formatValue: options.formatValue,
+          stacked: options.stacked,
         }),
       );
     }
@@ -1545,14 +1698,18 @@
           id: 'memory',
           range,
           title: '内存使用率',
-          note: '整机内存使用率',
+          note: '服务器内存占用',
           current: fmtPercent(last.memory),
           points,
-          series: [{ key: 'memory', label: '内存', color: '#8565d9' }],
+          stacked: true,
+          series: [
+            { key: 'memoryOther', label: '其他进程', color: '#f09a63' },
+            { key: 'memoryService', label: 'FanAiri服务', color: '#8565d9' },
+          ],
           maxValue: 100,
           formatAxis: (value) => `${Math.round(value)}%`,
           formatValue: fmtPercent,
-          label: '内存使用率折线图',
+          label: '内存使用率叠加折线图',
         }),
       );
       const networkAvailable = history?.networkAvailable !== false;
@@ -1683,8 +1840,9 @@
         '内存使用率',
         systemMemory.usedPercent,
         fmtPercent(systemMemory.usedPercent),
-        `${fmtBytes(systemMemory.used)} / ${fmtBytes(systemMemory.total)}`,
+        memoryMeterNote(systemMemory),
         'memory',
+        memoryMeterSegments(systemMemory),
       ),
       meterCard(
         '网络使用率',
@@ -1773,6 +1931,12 @@
     if (work.description) body.appendChild(el('p', 'admin-review-desc', work.description));
 
     const actions = el('div', 'admin-review-actions');
+    actions.appendChild(
+      button('在社区中查看', 'admin-btn ghost small', (event) => {
+        event.stopPropagation();
+        window.open(communityContentUrl('work', work.id), '_blank', 'noopener,noreferrer');
+      }),
+    );
     actions.appendChild(button('删除', 'admin-btn danger small', () => removeWork(work)));
     body.appendChild(actions);
     row.appendChild(body);
@@ -1825,13 +1989,42 @@
     return el('span', `admin-badge ${className}`, REPORT_STATUS_LABELS[status] || status);
   }
 
-  function reportTargetUrl(report) {
-    const production = /(^|\.)fanairi\.top$/i.test(window.location.hostname);
-    const base = production ? 'https://community.fanairi.top' : '/community';
-    if (report.targetType === 'work') {
-      return `${base}/illustrations?work=${encodeURIComponent(report.targetId)}`;
+  async function openReportTarget(report) {
+    const kind = report.targetType === 'work' ? '插画' : '帖子';
+    try {
+      if (report.targetType === 'work') {
+        let work = state.works.find((item) => item.id === report.targetId) || null;
+        if (!work) {
+          const data = await request(`/api/works/${encodeURIComponent(report.targetId)}`);
+          work = data?.work || null;
+        }
+        if (work) {
+          openWorkDetail(work);
+          return;
+        }
+      } else {
+        let post = state.adminPosts.find((item) => item.id === report.targetId) || null;
+        if (!post) {
+          const data = await request(`/api/posts/${encodeURIComponent(report.targetId)}`);
+          post = data?.post || null;
+        }
+        if (post) {
+          openAdminPostDetail(post);
+          return;
+        }
+      }
+    } catch {
+      /* 内容已被删除或接口不可用时显示占位弹窗 */
     }
-    return `${base}/posts?post=${encodeURIComponent(report.targetId)}`;
+    const wrapper = el('div');
+    wrapper.appendChild(
+      el('p', 'admin-detail-text', `该${kind}内容已不存在或已被删除，无法查看正文。`),
+    );
+    const meta = el('div', 'admin-detail-meta');
+    meta.appendChild(el('span', '', `标题：${report.targetTitle || '未命名内容'}`));
+    meta.appendChild(el('span', '', `内容 ID：${report.targetId}`));
+    wrapper.appendChild(meta);
+    openDetail(report.targetTitle || `${kind}内容`, wrapper);
   }
 
   const REPORT_ACTION_LABELS = {
@@ -1937,7 +2130,7 @@
     if (report.action !== 'delete') {
       actions.appendChild(
         button('查看内容', 'admin-btn ghost small', () => {
-          window.open(reportTargetUrl(report), '_blank', 'noopener,noreferrer');
+          openReportTarget(report);
         }),
       );
     }
@@ -2051,42 +2244,124 @@
     }
   }
 
-  function openAdminPostDetail(post) {
-    const wrapper = el('div', 'admin-post-detail');
-    const meta = el('div', 'admin-detail-meta');
-    meta.appendChild(
-      el('span', '', `作者：${post.author ? post.author.displayName : '—'}`),
-    );
-    meta.appendChild(el('span', '', fmtDate(post.createdAt)));
-    meta.appendChild(el('span', '', post.id));
-    meta.appendChild(el('span', '', `♥ ${post.likes || 0}`));
-    meta.appendChild(el('span', '', `评论 ${post.comments || 0}`));
-    wrapper.appendChild(meta);
-
-    const body = el('div', 'admin-post-detail-body');
-    body.textContent = post.body || '（无正文）';
-    wrapper.appendChild(body);
-
-    const images = Array.isArray(post.images) ? post.images : [];
-    if (images.length) {
-      const grid = el('div', 'admin-post-detail-images');
-      images.forEach((image) => {
-        const img = el('img');
-        const fullUrl = adminAsset(image.url);
-        img.src = adminAsset(image.thumbUrl || image.url);
-        img.alt = post.title || '帖子图片';
-        img.loading = 'lazy';
-        img.decoding = 'async';
-        img.addEventListener('error', () => {
-          if (img.getAttribute('src') !== fullUrl) img.src = fullUrl;
-        });
-        img.addEventListener('click', () => {
-          window.open(fullUrl, '_blank', 'noopener,noreferrer');
-        });
-        grid.appendChild(img);
+  function renderAdminPostMarkdown(post) {
+    const source = String(post.body || '');
+    if (window.FA?.markdown?.render) {
+      const images = new Map(
+        (Array.isArray(post.images) ? post.images : []).map((image) => {
+          try {
+            return [new URL(image.url, window.location.origin).pathname, image];
+          } catch {
+            return ['', image];
+          }
+        }),
+      );
+      return window.FA.markdown.render(source, {
+        imageResolver(rawUrl, alt) {
+          let pathname = '';
+          try {
+            pathname = new URL(rawUrl, window.location.origin).pathname;
+          } catch {
+            return '';
+          }
+          if (!pathname.startsWith('/post-image/')) return '';
+          const image = images.get(pathname);
+          if (!image) return '';
+          const src = adminAsset(image.url);
+          return `<img src="${escapeAdminHtml(src)}" alt="${escapeAdminHtml(
+            alt || post.title || '帖子图片',
+          )}" loading="eager" decoding="async">`;
+        },
       });
-      wrapper.appendChild(grid);
     }
+    return escapeAdminHtml(source).replace(/\n/g, '<br>');
+  }
+
+  function adminCommentStat(post) {
+    const stat = el('span', 'post-stat post-comment-stat post-detail-comment-count');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'post-stat-icon');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.8');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    const bubble = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    bubble.setAttribute(
+      'd',
+      'M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7a8.5 8.5 0 0 1-.9-3.8A8.4 8.4 0 0 1 12.5 3h.5a8.5 8.5 0 0 1 8 8v.5Z',
+    );
+    svg.appendChild(bubble);
+    stat.appendChild(svg);
+    stat.appendChild(el('span', 'post-stat-value', String(post.comments || 0)));
+    const label = `共 ${post.comments || 0} 条评论`;
+    stat.title = label;
+    stat.setAttribute('aria-label', label);
+    return stat;
+  }
+
+  function openAdminPostDetail(post) {
+    const wrapper = el('div', 'post-detail-card admin-post-community-detail');
+    const head = el('header', 'post-detail-head');
+    if (post.author) {
+      const author = el('div', 'post-author');
+      const avatarNode = el('span', 'avatar avatar-md');
+      avatarNode.style.setProperty('--avatar', post.author.avatarColor || '#FFAACC');
+      if (post.author.avatarUrl) {
+        const image = el('img');
+        image.src = adminAsset(post.author.avatarUrl);
+        image.alt = post.author.displayName || '';
+        avatarNode.appendChild(image);
+      } else {
+        avatarNode.textContent = Array.from(post.author.displayName || '?')[0] || '?';
+      }
+      author.appendChild(avatarNode);
+      const identity = el('div', 'post-author-text');
+      identity.appendChild(el('strong', '', post.author.displayName || '匿名'));
+      identity.appendChild(el('span', '', `@${post.author.username || '—'}`));
+      author.appendChild(identity);
+      head.appendChild(author);
+    } else {
+      head.appendChild(el('strong', 'post-author-fallback', '已注销用户'));
+    }
+    const meta = el('div', 'post-meta');
+    meta.appendChild(el('span', 'post-badge', '后台查看'));
+    const time = el('time', '', fmtDate(post.createdAt));
+    meta.appendChild(time);
+    head.appendChild(meta);
+    wrapper.appendChild(head);
+
+    if (post.title) wrapper.appendChild(el('h2', 'post-detail-title', post.title));
+    if (post.body) {
+      const body = el('div', 'post-detail-body');
+      body.innerHTML = renderAdminPostMarkdown(post);
+      wrapper.appendChild(body);
+    } else {
+      wrapper.appendChild(el('p', 'post-detail-empty', '这条帖子没有正文'));
+    }
+
+    const footer = el('footer', 'post-detail-actions');
+    const like = el('span', 'like-btn post-detail-like', `♥ ${post.likes || 0}`);
+    like.title = `点赞数 ${post.likes || 0}`;
+    like.setAttribute('aria-label', `点赞数 ${post.likes || 0}`);
+    footer.appendChild(like);
+    footer.appendChild(adminCommentStat(post));
+    const share = button('分享', 'post-share-btn', async () => {
+      const ok = await copyAdminText(absoluteCommunityContentUrl('post', post.id));
+      if (ok) toast('分享链接已复制', 'success');
+      else toast(absoluteCommunityContentUrl('post', post.id), 'info');
+    });
+    share.type = 'button';
+    footer.appendChild(share);
+    const viewCommunity = button('在社区中查看', 'post-share-btn', (event) => {
+      event.stopPropagation();
+      window.open(communityContentUrl('post', post.id), '_blank', 'noopener,noreferrer');
+    });
+    viewCommunity.type = 'button';
+    footer.appendChild(viewCommunity);
+    wrapper.appendChild(footer);
 
     openDetail(post.title || '帖子详情', wrapper);
   }
@@ -2168,6 +2443,12 @@
           card.appendChild(imageGrid);
         }
         const actions = el('div', 'admin-review-actions');
+        actions.appendChild(
+          button('在社区中查看', 'admin-btn ghost small', (event) => {
+            event.stopPropagation();
+            window.open(communityContentUrl('post', post.id), '_blank', 'noopener,noreferrer');
+          }),
+        );
         actions.appendChild(button('删除', 'admin-btn danger small', () => removeAdminPost(post)));
         card.appendChild(actions);
         card.addEventListener('click', (event) => {
@@ -2324,6 +2605,11 @@
     const actions = el('div', 'admin-btn-row');
     actions.style.marginTop = '14px';
     actions.appendChild(
+      button('在社区中查看', 'admin-btn ghost small', () => {
+        window.open(communityContentUrl('work', work.id), '_blank', 'noopener,noreferrer');
+      }),
+    );
+    actions.appendChild(
       button('删除', 'admin-btn danger small', () => {
         removeWork(work).then((ok) => {
           if (ok) closeDetail();
@@ -2397,7 +2683,7 @@
   }
 
   async function toggleUserBadge(user, badge) {
-    const labels = { sponsor: '赞助者', artist: '画师' };
+    const labels = { sponsor: '赞助者' };
     const label = labels[badge] || '标识';
     const next = !user[badge];
     const reason = await askRejectReason({
@@ -2514,7 +2800,7 @@
     const body = el('div', 'admin-user-body');
     const head = el('div', 'admin-user-head');
     head.appendChild(el('strong', 'admin-user-name', user.displayName || '未命名用户'));
-    const hasOtherBadges = Boolean(user.banned || user.sponsor || user.artist || user.testAccount);
+    const hasOtherBadges = Boolean(user.banned || user.sponsor || user.testAccount);
     const roleLabel = user.isOwner ? '站长' : user.role === 'admin' ? '管理员' : '普通用户';
     if (user.isOwner || user.role === 'admin' || !hasOtherBadges) {
       head.appendChild(
@@ -2528,7 +2814,6 @@
     if (user.testAccount) head.appendChild(el('span', 'admin-badge test', '测试账号'));
     if (user.banned) head.appendChild(el('span', 'admin-badge rejected', '已封禁'));
     if (user.sponsor) head.appendChild(el('span', 'admin-badge sponsor', '赞助者'));
-    if (user.artist) head.appendChild(el('span', 'admin-badge artist', '画师'));
     body.appendChild(head);
 
     const meta = el('div', 'admin-user-meta');
@@ -2574,13 +2859,6 @@
       );
       sponsorButton.disabled = identityLocked;
       actions.appendChild(sponsorButton);
-      const artistButton = button(
-        user.artist ? '取消画师' : '设为画师',
-        'admin-btn soft small',
-        () => toggleUserBadge(user, 'artist'),
-      );
-      artistButton.disabled = identityLocked;
-      actions.appendChild(artistButton);
       actions.appendChild(
         button(user.banned ? '解封' : '封禁', 'admin-btn ghost small', () => toggleUserBan(user)),
       );
@@ -2671,14 +2949,14 @@
         : !config.apiKeySet
           ? '请输入有效的APIkey'
           : stats.lastAt
-            ? `AI 审核已启用，最近一次审核发生在 ${fmtDate(stats.lastAt)}`
-            : 'AI 审核已启用，但还没有执行过任何审核',
+            ? `AI 审核已启用，本次服务最近一次审核发生在 ${fmtDate(stats.lastAt)}`
+            : 'AI 审核已启用，本次服务还没有执行过任何审核',
     );
     panel.appendChild(note);
 
     const logs = Array.isArray(audit.logs) ? audit.logs : [];
     if (!logs.length) {
-      panel.appendChild(empty('还没有 AI 审核记录'));
+      panel.appendChild(empty('本次服务运行以来还没有 AI 审核记录'));
       return panel;
     }
     const list = el('div', 'admin-ai-logs');
@@ -2704,7 +2982,9 @@
       el(
         'p',
         'admin-hint',
-        `共 ${fmtNumber(audit.total || stats.total || logs.length)} 条记录`,
+        `本次服务运行共 ${fmtNumber(
+          audit.total || stats.total || logs.length,
+        )} 条记录，服务关闭后会保存到 logs/AIusage-*.txt`,
       ),
     );
     return panel;
@@ -2966,7 +3246,12 @@
     toolbar.appendChild(search);
     const countedUsers = state.users.filter((user) => !user.testAccount);
     const adminCount = countedUsers.filter((user) => user.role === 'admin').length;
-    const count = el('span', 'admin-count', `${countedUsers.length} 个用户 · ${adminCount} 个管理员`);
+    const sponsorCount = countedUsers.filter((user) => user.sponsor).length;
+    const count = el(
+      'span',
+      'admin-count',
+      `${countedUsers.length} 个用户 · ${adminCount} 个管理员 · ${sponsorCount} 个赞助者`,
+    );
     toolbar.appendChild(count);
     root.appendChild(toolbar);
 
@@ -2986,8 +3271,8 @@
       matches.forEach((user) => list.appendChild(userCard(user)));
       filterEmpty.hidden = matches.length > 0;
       count.textContent = query
-        ? `${matches.length} 条结果 · ${countedUsers.length} 个用户 · ${adminCount} 个管理员`
-        : `${countedUsers.length} 个用户 · ${adminCount} 个管理员`;
+        ? `${matches.length} 条结果 · ${countedUsers.length} 个用户 · ${adminCount} 个管理员 · ${sponsorCount} 个赞助者`
+        : `${countedUsers.length} 个用户 · ${adminCount} 个管理员 · ${sponsorCount} 个赞助者`;
     };
     searchInput.addEventListener('input', () => {
       state.userQuery = searchInput.value;
@@ -3186,6 +3471,7 @@
       picker: reactionPicker,
       input: bodyInput,
     });
+    window.FA?.reactions?.enhanceInput?.(bodyInput);
 
     const pinSwitch = adminSwitch({
       label: '置顶这条公告',
@@ -3203,6 +3489,7 @@
       form.reset();
       titleInput.value = '';
       bodyInput.value = '';
+      bodyInput.dispatchEvent(new Event('input', { bubbles: true }));
       pinSwitch.input.checked = false;
       formTitle.textContent = '发布公告';
       submit.textContent = '发布公告';
@@ -3212,6 +3499,7 @@
       state.announcementEditing = item.id;
       titleInput.value = item.title || '';
       bodyInput.value = item.body || '';
+      bodyInput.dispatchEvent(new Event('input', { bubbles: true }));
       pinSwitch.input.checked = Boolean(item.pinned);
       formTitle.textContent = '编辑公告';
       submit.textContent = '保存修改';
@@ -3277,7 +3565,15 @@
         card.appendChild(el('p', 'admin-announcement-body', item.body));
         const meta = el('div', 'admin-announcement-meta');
         meta.appendChild(el('span', '', item.author ? item.author.displayName : '站长'));
-        meta.appendChild(el('span', '', fmtDate(item.createdAt)));
+        meta.appendChild(
+          el(
+            'span',
+            '',
+            item.updatedAt
+              ? `${fmtDate(item.createdAt)} 修改于 ${fmtDate(item.updatedAt)}`
+              : fmtDate(item.createdAt),
+          ),
+        );
         card.appendChild(meta);
         const actions = el('div', 'admin-review-actions');
         const pinSwitch = adminSwitch({
@@ -3343,6 +3639,7 @@
     }
     layout.appendChild(listPanel);
     root.appendChild(layout);
+    if (editing) bodyInput.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
   document.addEventListener('click', (event) => {

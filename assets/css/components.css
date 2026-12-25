@@ -889,10 +889,6 @@
   color: #6e5a67;
 }
 
-.profile-summary-text .profile-badges .tag.artist-tag {
-  color: #6240a0;
-}
-
 .profile-avatar-upload {
   cursor: pointer;
 }
@@ -960,11 +956,6 @@
 .tag.test-tag {
   background: rgba(148, 128, 140, 0.16);
   color: #6e5a67;
-}
-
-.tag.artist-tag {
-  background: rgba(185, 160, 255, 0.3);
-  color: #6240a0;
 }
 
 .tag-btn {
@@ -2603,7 +2594,7 @@
 }
 
 .card-fact-skill dt small {
-  font-size: 10px;
+  font-size: inherit;
   color: var(--ink-mute);
 }
 
@@ -2611,11 +2602,13 @@
   display: block;
   margin-bottom: 2px;
   color: var(--ink-soft);
+  font-size: inherit;
 }
 
 .card-skill-desc {
   display: block;
   color: var(--ink-mute);
+  font-size: inherit;
 }
 
 .card-detail-hint {
@@ -4998,6 +4991,29 @@ a.friend-link-card:hover {
   font-size: 11px;
 }
 
+.friend-projects-section {
+  margin-top: 28px;
+}
+
+.friend-projects-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+
+.friend-projects-head h3 {
+  font-family: var(--font-display);
+  font-size: 19px;
+}
+
+.friend-projects-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
 .airi-emoji-section {
   margin-top: 34px;
   padding-top: 22px;
@@ -5138,6 +5154,10 @@ a[download].is-cooling {
   }
 
   .friend-extra-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .friend-projects-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -6023,6 +6043,41 @@ a[download].is-cooling {
     opacity: 1;
     transform: scale(1);
   }
+}
+
+.reaction-mirror-host {
+  position: relative;
+}
+
+.reaction-input-mirror {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  overflow: hidden;
+  pointer-events: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: transparent;
+}
+
+.reaction-input-mirror[hidden] {
+  display: none;
+}
+
+.reaction-input-image {
+  display: inline-block;
+  width: 1.5em;
+  height: 1.5em;
+  margin: 0 2px;
+  object-fit: contain;
+  vertical-align: middle;
+}
+
+.has-reaction-mirror {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--ink);
 }
 
 .reaction-controls {

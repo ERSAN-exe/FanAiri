@@ -1,6 +1,6 @@
 (function () {
   const FA = (window.FA = window.FA || {});
-  const { $, el, avatar, timeAgo, toast } = FA.ui;
+  const { $, el, avatar, timeAgo, exactTime, toast } = FA.ui;
 
   const state = { items: [], sponsors: [] };
 
@@ -199,7 +199,15 @@
       card.appendChild(body);
       const meta = el('div', 'announcement-meta');
       meta.appendChild(el('span', '', item.author ? item.author.displayName : '站长'));
-      meta.appendChild(el('span', '', timeAgo(item.createdAt)));
+      meta.appendChild(
+        el(
+          'span',
+          '',
+          item.updatedAt
+            ? `${exactTime(item.createdAt)} 修改于 ${exactTime(item.updatedAt)}`
+            : timeAgo(item.createdAt),
+        ),
+      );
       card.appendChild(meta);
       list.appendChild(card);
     });

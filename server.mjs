@@ -90,6 +90,8 @@ import {
   saveAiConfig,
   moderateText,
   moderateImage,
+  initAiSessionAudit,
+  finalizeAiUsageLogSync,
 } from './lib/ai.mjs';
 import {
   listWorks,
@@ -381,6 +383,9 @@ router.post('/api/auth/register', async (ctx) => {
     throw new HttpError(400, '两次输入的密码不一致', 'password_mismatch');
   }
   const email = normalizeEmail(body.email);
+  if (await isEmailTaken(email)) {
+    throw new HttpError(409, '这个邮箱已经被使用啦', 'email_taken');
+  }
   await assertTextAllowed(body.displayName, '昵称');
   await verifyEmailCode({ email, purpose: 'register', code: body.code });
   const user = await register({
@@ -928,7 +933,9 @@ router.post('/api/chat', async (ctx) => {
   const user = requireUser(ctx);
   enforce(`chat:${user.id}`, 12, 60 * 1000, '发送太快了，请稍后再试');
   const body = await readJson(ctx.req, 8 * 1024);
-  await assertTextAllowed(body.body, '聊天室聊天');
+  const text = typeof body.body === 'string' ? body.body.trim() : '';
+  const reactionOnly = /^(?:\s*\[\[reaction\d{5}\]\]\s*)+$/.test(text);
+  if (!reactionOnly) await assertTextAllowed(body.body, '聊天室聊天');
   const message = await createMessage({ actor: user, body: body.body });
   recordContent('messages');
   sendJson(ctx.res, 201, { message });
@@ -1081,7 +1088,7 @@ router.post('/api/admin/users/:id/badge', async (ctx) => {
   const users = await setUserBadge(ctx.params.id, badge, value, admin);
   const after = users.find((user) => user.id === ctx.params.id) || null;
   if (before && after && Boolean(before[badge]) !== Boolean(after[badge])) {
-    const label = badge === 'sponsor' ? '赞助者' : '画师';
+    const label = badge === 'sponsor' ? '赞助者' : badge;
     const changeText = `${label}标识已${value ? '开通' : '取消'}`;
     await addUserNotice(after.id, {
       type: 'account',
@@ -2125,6 +2132,7 @@ async function shutdown(signal) {
   console.log(`\n收到 ${signal}，正在保存会话与统计数据…`);
   recordLog('info', `收到 ${signal}，服务正在关闭，正在保存运行日志`);
   finalizeRuntimeLogsSync();
+  finalizeAiUsageLogSync();
   server.close();
   try {
     await Promise.all([
@@ -2142,12 +2150,14 @@ process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('exit', () => {
   finalizeRuntimeLogsSync();
+  finalizeAiUsageLogSync();
 });
 process.on('unhandledRejection', (reason) => console.error('[unhandled]', reason));
 
 async function main() {
   await ensureDirs();
   await initRuntimeLogs();
+  initAiSessionAudit();
   installConsoleCapture();
   await initAuth();
   await initMetrics();

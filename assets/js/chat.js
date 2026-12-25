@@ -295,9 +295,6 @@
       if (message.author && message.author.isSponsor) {
         meta.appendChild(el('span', 'tag sponsor-tag', '赞助者'));
       }
-      if (message.author && message.author.isArtist) {
-        meta.appendChild(el('span', 'tag artist-tag', '画师'));
-      }
       const time = el('time', '', messageTime(message));
       time.title = exactTime(message.createdAt);
       meta.appendChild(time);
@@ -379,6 +376,7 @@
       if (input) {
         input.value = '';
         input.style.height = '';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
       }
       const counter = $('#chatCount');
       if (counter) counter.textContent = '0 / 500';
@@ -528,6 +526,7 @@
     const form = $('#chatForm');
     const input = $('#chatInput');
     const counter = $('#chatCount');
+    if (input && FA.reactions?.enhanceInput) FA.reactions.enhanceInput(input);
     state.abortController?.abort();
     state.abortController = new AbortController();
     const { signal } = state.abortController;

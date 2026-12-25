@@ -314,6 +314,8 @@
     head.appendChild(title);
     section.appendChild(head);
 
+    let reactionControls = null;
+    let commentTextarea = null;
     if (FA.auth.isLoggedIn()) {
       const form = el('form', 'work-comment-form');
       form.id = 'workCommentForm';
@@ -323,6 +325,7 @@
       textarea.maxLength = 500;
       textarea.placeholder = '写下你对这幅插画的想法…';
       textarea.setAttribute('aria-label', '评论内容');
+      commentTextarea = textarea;
       const actions = el('div', 'work-comment-form-actions');
       const counter = el('span', 'work-comment-counter', '0 / 500');
       const submit = el('button', 'btn btn-primary work-comment-submit', '发表评论');
@@ -341,11 +344,7 @@
         picker.hidden = true;
         picker.setAttribute('aria-label', '站内表情包');
         reactionWrap.append(reactionBtn, picker);
-        state.commentPickerCleanup = FA.reactions.createPicker({
-          button: reactionBtn,
-          picker,
-          input: textarea,
-        });
+        reactionControls = { button: reactionBtn, picker };
         submitGroup.appendChild(reactionWrap);
       }
       submitGroup.appendChild(submit);
@@ -388,6 +387,13 @@
     }
     section.appendChild(list);
     mount.appendChild(section);
+    if (reactionControls && commentTextarea) {
+      state.commentPickerCleanup = FA.reactions.createPicker({
+        button: reactionControls.button,
+        picker: reactionControls.picker,
+        input: commentTextarea,
+      });
+    }
   }
 
   async function loadComments(workId) {
@@ -544,12 +550,20 @@
     renderComments(work);
   }
 
+  function syncWorkUrl(id) {
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set('work', id);
+    else url.searchParams.delete('work');
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  }
+
   function openWork(work) {
     state.currentWork = work;
     state.comments = [];
     state.commentsWorkId = work.id;
     state.commentsLoading = true;
     state.commentsError = '';
+    syncWorkUrl(work.id);
     renderDetail(work);
     openDialog($('#workDialog'));
     loadComments(work.id);
@@ -845,6 +859,7 @@
         state.currentWork = null;
         state.comments = [];
         state.commentsWorkId = null;
+        syncWorkUrl(null);
         if (state.commentPickerCleanup) {
           state.commentPickerCleanup();
           state.commentPickerCleanup = null;

@@ -293,6 +293,7 @@
       const actions = el('div', 'post-comment-form-actions');
       const counter = el('span', 'post-comment-counter', '0 / 500');
       const right = el('div', 'post-comment-submit-actions');
+      let reactionControls = null;
       if (FA.reactions) {
         const reactionWrap = el('div', 'reaction-controls');
         const reactionButton = el('button', 'reaction-trigger');
@@ -304,11 +305,7 @@
         picker.hidden = true;
         picker.setAttribute('aria-label', '站内表情包');
         reactionWrap.append(reactionButton, picker);
-        state.commentPickerCleanup = FA.reactions.createPicker({
-          button: reactionButton,
-          picker,
-          input: textarea,
-        });
+        reactionControls = { button: reactionButton, picker };
         right.appendChild(reactionWrap);
       }
       const submit = el('button', 'btn btn-primary', '发表评论');
@@ -343,6 +340,13 @@
         }
       });
       mount.appendChild(form);
+      if (reactionControls) {
+        state.commentPickerCleanup = FA.reactions.createPicker({
+          button: reactionControls.button,
+          picker: reactionControls.picker,
+          input: textarea,
+        });
+      }
     } else {
       const hint = el('div', 'work-comment-login-hint');
       hint.appendChild(el('span', '', '登录后可以参与评论 '));
@@ -493,12 +497,20 @@
     mount.appendChild(article);
   }
 
+  function syncPostUrl(id) {
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set('post', id);
+    else url.searchParams.delete('post');
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  }
+
   function openPostDetail(post) {
     if (!post) return;
     state.commentsPost = post;
     state.comments = [];
     state.commentsLoading = true;
     state.commentsError = '';
+    syncPostUrl(post.id);
     renderPostDetail(post);
     renderPostComments();
     const dialog = $('#postCommentsDialog');
@@ -761,6 +773,7 @@
         const start = textarea.selectionStart ?? textarea.value.length;
         const end = textarea.selectionEnd ?? start;
         textarea.setRangeText(snippet, start, end, 'end');
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
         updateCounter(counter, textarea);
         toast('图片已插入帖子', 'success');
       } catch (error) {
@@ -803,6 +816,7 @@
         await FA.api.post('/api/posts', { title, body });
         titleInput.value = '';
         textarea.value = '';
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
         updateCounter(counter, textarea);
         toast('帖子已发布', 'success');
         FA.ui.closeDialog($('#postDialog'));
@@ -835,6 +849,7 @@
       detailDialog.addEventListener('close', () => {
         state.commentsPost = null;
         state.comments = [];
+        syncPostUrl(null);
         closeCommentPicker();
         loadPosts();
       });

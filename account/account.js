@@ -260,7 +260,6 @@
     else if (user.isAdmin) entries.push(['tag admin-tag', '管理员']);
     if (user.isTestAccount) entries.push(['tag test-tag', '测试账号']);
     if (user.isSponsor) entries.push(['tag sponsor-tag', '赞助者']);
-    if (user.isArtist) entries.push(['tag artist-tag', '画师']);
     return entries;
   }
 

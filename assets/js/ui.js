@@ -59,7 +59,7 @@
     return text ? text.slice(0, 2).toUpperCase() : '?';
   }
 
-  function avatar(user, size = '') {
+  function avatar(user, size = '', { hover = true } = {}) {
     const node = el('span', `avatar${size ? ` ${size}` : ''}`);
     node.style.setProperty('--avatar', (user && user.avatarColor) || '#FFAACC');
     if (user && user.displayName) node.title = user.displayName;
@@ -71,6 +71,9 @@
       node.appendChild(img);
     } else {
       node.textContent = initials(user && user.displayName);
+    }
+    if (hover && user && (user.id || user.username)) {
+      bindProfileHover(node, () => user);
     }
     return node;
   }
@@ -116,7 +119,7 @@
     node.textContent = '';
 
     const head = el('div', 'profile-hover-head');
-    head.appendChild(avatar(user, 'avatar-lg'));
+    head.appendChild(avatar(user, 'avatar-lg', { hover: false }));
     const identity = el('div', 'profile-hover-identity');
     const nameLine = el('div', 'profile-hover-name');
     nameLine.appendChild(el('strong', '', user.displayName || '匿名'));
@@ -124,7 +127,6 @@
     else if (user.isAdmin) nameLine.appendChild(el('span', 'tag admin-tag', '管理员'));
     if (user.isTestAccount) nameLine.appendChild(el('span', 'tag test-tag', '测试账号'));
     if (user.isSponsor) nameLine.appendChild(el('span', 'tag sponsor-tag', '赞助者'));
-    if (user.isArtist) nameLine.appendChild(el('span', 'tag artist-tag', '画师'));
     identity.appendChild(nameLine);
     identity.appendChild(el('small', '', `@${user.username || '—'}`));
     head.appendChild(identity);
@@ -146,10 +148,16 @@
   /** 为任意作者节点绑定悬停资料卡（头像 / 昵称 / @用户名 / 简介）  */
   function bindProfileHover(node, getUser) {
     if (!node || typeof getUser !== 'function') return;
+    if (node.dataset.profileHoverBound === '1') return;
+    node.dataset.profileHoverBound = '1';
     node.classList.add('has-profile-hover');
     node.addEventListener('mouseenter', (event) => showProfileCard(getUser(), event.clientX, event.clientY));
     node.addEventListener('mousemove', (event) => moveProfileCard(event.clientX, event.clientY));
-    node.addEventListener('mouseleave', hideProfileCard);
+    node.addEventListener('mouseleave', (event) => {
+      const parent = node.parentElement?.closest('.has-profile-hover');
+      if (parent && event.relatedTarget && parent.contains(event.relatedTarget)) return;
+      hideProfileCard();
+    });
     node.addEventListener('focus', () => {
       const rect = node.getBoundingClientRect();
       showProfileCard(getUser(), rect.right, rect.top);
