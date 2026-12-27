@@ -60,15 +60,71 @@
     });
   }
 
+  const REACTION_TOKEN_PATTERN = /\[\[reaction(\d{5})\]\]/g;
+
+  function truncateAnnouncementExcerpt(value, limit = 160) {
+    const text = String(value || '');
+    let result = '';
+    let index = 0;
+    while (index < text.length && result.length < limit) {
+      const token = /^\[\[reaction\d{5}\]\]/.exec(text.slice(index));
+      if (token) {
+        if (result.length + token[0].length > limit && result.length > 0) break;
+        result += token[0];
+        index += token[0].length;
+        continue;
+      }
+      result += text[index];
+      index += 1;
+    }
+    return result.trim();
+  }
+
   function announcementExcerpt(value) {
-    return String(value || '')
+    const source = String(value || '');
+    const withoutCode = source.replace(/```[\s\S]*?```/g, ' ');
+    const imageCount =
+      (withoutCode.match(/!\[[^\]]*]\([^)]*\)/g) || []).length +
+      (withoutCode.match(/<img\b[^>]*>/gi) || []).length;
+    const plain = withoutCode
       .replace(/!\[[^\]]*]\([^)]*\)/g, ' ')
+      .replace(/<img\b[^>]*>/gi, ' ')
       .replace(/\[([^\]]+)]\([^)]*\)/g, '$1')
-      .replace(/```[\s\S]*?```/g, ' ')
       .replace(/[#>*_`~-]+/g, ' ')
       .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 160);
+      .trim();
+    return {
+      text: truncateAnnouncementExcerpt(plain, 160),
+      imageCount,
+    };
+  }
+
+  function renderAnnouncementExcerpt(node, text) {
+    if (!node) return;
+    node.textContent = '';
+    const source = String(text || '');
+    REACTION_TOKEN_PATTERN.lastIndex = 0;
+    let last = 0;
+    let match;
+    while ((match = REACTION_TOKEN_PATTERN.exec(source))) {
+      if (match.index > last) {
+        node.appendChild(document.createTextNode(source.slice(last, match.index)));
+      }
+      const id = Number(match[1]);
+      if (Number.isInteger(id) && id > 0 && id <= 99999) {
+        const image = document.createElement('img');
+        image.className = 'markdown-reaction';
+        image.src = `/res/items/reactions/reaction${String(id).padStart(5, '0')}.png`;
+        image.alt = `表情包 ${id}`;
+        image.loading = 'lazy';
+        image.decoding = 'async';
+        node.appendChild(image);
+      } else {
+        node.appendChild(document.createTextNode(match[0]));
+      }
+      last = match.index + match[0].length;
+    }
+    if (last < source.length) node.appendChild(document.createTextNode(source.slice(last)));
   }
 
   async function loadLatestAnnouncement() {
@@ -84,8 +140,14 @@
         return itemTime > currentTime ? item : current;
       });
       document.getElementById('navAnnouncementTitle').textContent = latest.title || '公告';
-      document.getElementById('navAnnouncementExcerpt').textContent =
-        announcementExcerpt(latest.markdown || latest.body) || '点击查看公告详情';
+      const excerpt = announcementExcerpt(latest.markdown || latest.body || '');
+      const imageSuffix =
+        excerpt.imageCount > 0 ? `[${excerpt.imageCount}张图片]` : '';
+      const excerptText = [excerpt.text, imageSuffix].filter(Boolean).join(' ');
+      renderAnnouncementExcerpt(
+        document.getElementById('navAnnouncementExcerpt'),
+        excerptText || '点击查看公告详情',
+      );
       const time = document.getElementById('navAnnouncementTime');
       time.dateTime = latest.createdAt || '';
       time.textContent = FA.ui.timeAgo(latest.createdAt);

@@ -1639,6 +1639,9 @@ const PLAYGROUND_PAGE_ROUTES = new Map([
   ['/playground/rank', { file: 'playground/rank.html', canonical: '/rank' }],
   ['/playground/rank/', { file: 'playground/rank.html', canonical: '/rank' }],
   ['/playground/rank.html', { file: 'playground/rank.html', canonical: '/rank' }],
+  ['/playground/news', { file: 'playground/news.html', canonical: '/news' }],
+  ['/playground/news/', { file: 'playground/news.html', canonical: '/news' }],
+  ['/playground/news.html', { file: 'playground/news.html', canonical: '/news' }],
   ['/rank', { file: 'playground/rank.html', canonical: '/rank' }],
   ['/rank/', { file: 'playground/rank.html', canonical: '/rank' }],
   ['/rank.html', { file: 'playground/rank.html', canonical: '/rank' }],
@@ -2046,6 +2049,17 @@ async function handleStatic(req, res, pathname) {
       pathname === '/playground/index.html'
     ) {
       return redirect('/');
+    }
+    if (pathname === '/news' || pathname === '/news/' || pathname === '/news.html') {
+      await serveFile(req, res, path.join(ROOT, 'playground/news.html'));
+      return true;
+    }
+    if (
+      pathname === '/playground/news' ||
+      pathname === '/playground/news/' ||
+      pathname === '/playground/news.html'
+    ) {
+      return redirect('/news');
     }
     if (playgroundPage) {
       await serveFile(req, res, path.join(ROOT, playgroundPage.file));

@@ -38,6 +38,7 @@
     }
     if (path === '/') return '/playground';
     if (path === '/rank') return '/playground/rank';
+    if (path === '/news') return '/playground/news';
     return path;
   };
   const brandTitle =
@@ -68,7 +69,7 @@
         { id: 'chibidino', href: playgroundUrl('/chibidino'), label: 'ChibiDino' },
         { id: 'chibitower', href: playgroundUrl('/chibitower'), label: '叠叠乐' },
         { id: 'playground-rank', href: playgroundUrl('/rank'), label: '排行榜' },
-        { id: 'playground-news', href: mainUrl('/news'), label: '公告' },
+        { id: 'playground-news', href: playgroundUrl('/news'), label: '公告' },
         { id: 'main', href: mainUrl('/'), label: '主站↗' },
         { id: 'community', href: communityUrl('/illustrations'), label: '社区↗' },
         { id: 'sekai', href: chibiUrl('/home'), label: '世界小屋↗' },

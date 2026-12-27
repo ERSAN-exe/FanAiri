@@ -23,6 +23,7 @@
     }
     if (path === '/') return '/playground';
     if (path === '/rank') return '/playground/rank';
+    if (path === '/news') return '/playground/news';
     return path;
   }
 

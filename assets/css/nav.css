@@ -56,6 +56,13 @@ body[data-page="nav"] .header-actions {
   -webkit-line-clamp: 2;
 }
 
+.portal-announcement p .markdown-reaction {
+  width: 24px;
+  height: 24px;
+  margin: 0 2px;
+  vertical-align: -7px;
+}
+
 .portal-announcement-meta {
   display: flex;
   flex-shrink: 0;

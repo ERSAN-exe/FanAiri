@@ -6,12 +6,18 @@
   const DIFFICULTY = 'normal';
   const GRAVITY = 2300;
   const LAYER_RATIO = 62;
+  const SHOT_WIDTH = 1080;
+  const SHOT_SCALE = 2.4;
+  const SHOT_MAX_TOWER_PIXELS = 1280;
+  const SHOT_SKY_MARGIN = 180;
+  const SHOT_GROUND_BAND = 160;
+  const SHOT_SIDE_MARGIN = 96;
   const JUDGMENT_STYLES = {
-    PERFECT: { from: '#8ff1ff', mid: '#ffb8e8', to: '#fff1a6', glow: 'rgba(255,170,230,0.75)' },
-    GREAT: { from: '#b18cff', mid: '#ff9de0', to: '#ffc4f0', glow: 'rgba(210,140,255,0.7)' },
-    GOOD: { from: '#79d4ff', mid: '#a8efff', to: '#6ec1ff', glow: 'rgba(110,200,255,0.65)' },
-    BAD: { from: '#79efb8', mid: '#a7ffd0', to: '#67e49a', glow: 'rgba(100,235,170,0.65)' },
-    MISS: { from: '#ffffff', mid: '#eef2ff', to: '#cbd5f2', glow: 'rgba(220,230,255,0.55)' },
+    PERFECT: { from: '#8ff1ff', mid: '#ffb8e8', to: '#fff1a6' },
+    GREAT: { from: '#b18cff', mid: '#ff9de0', to: '#ffc4f0' },
+    GOOD: { from: '#79d4ff', mid: '#a8efff', to: '#6ec1ff' },
+    BAD: { from: '#79efb8', mid: '#a7ffd0', to: '#67e49a' },
+    MISS: { from: '#ffffff', mid: '#eef2ff', to: '#cbd5f2' },
   };
   let canvas;
   let stage;
@@ -268,6 +274,7 @@
     }
     const actions = [
       makeButton('再玩一次', 'btn btn-primary', () => startGame()),
+      makeButton('保存截图', 'btn btn-ghost', () => saveTowerScreenshot()),
       makeButton('排行榜', 'btn btn-ghost', () => P.openLeaderboardDialog(GAME_ID)),
       (() => {
         const link = el('a', 'btn btn-ghost', '返回小游戏');
@@ -276,6 +283,104 @@
       })(),
     ];
     showOverlay(improved ? '新纪录！' : '游戏结束', `本次叠了 ${score} 层，最高记录 ${best} 层`, actions);
+  }
+
+  function buildTowerScreenshot() {
+    const tower = state?.tower || [];
+    if (!tower.length) return null;
+    const metrics = P.chibiMetrics(1);
+    const towerHeightUnits = Math.max(
+      metrics.height,
+      (tower.length - 1) * LAYER_RATIO + metrics.height,
+    );
+    const xs = tower.map((entry) => Number(entry.x) || 0);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const centerX = (minX + maxX) / 2;
+    // 固定输出宽度与缩放规则，导出尺寸只由塔的层数决定，不受设备屏幕 / DPR 影响
+    const scale = Math.max(
+      0.2,
+      Math.min(SHOT_SCALE, SHOT_MAX_TOWER_PIXELS / towerHeightUnits),
+    );
+    const shotHeight = Math.ceil(
+      SHOT_SKY_MARGIN + towerHeightUnits * scale + SHOT_GROUND_BAND,
+    );
+    const shotCanvas = document.createElement('canvas');
+    shotCanvas.width = SHOT_WIDTH;
+    shotCanvas.height = shotHeight;
+    const shotCtx = shotCanvas.getContext('2d');
+    if (!shotCtx) return null;
+    const groundRatio = (shotHeight - SHOT_GROUND_BAND) / shotHeight;
+    const backgroundGroundY = P.drawGameBackground(
+      shotCtx,
+      SHOT_WIDTH,
+      shotHeight,
+      atmosphere,
+      visualTime,
+      { groundRatio },
+    );
+    const maxOffsetX = SHOT_WIDTH / 2 - SHOT_SIDE_MARGIN;
+    const horizontalHalf = Math.max(
+      1,
+      (maxX - minX) / 2 + metrics.bodyHalfWidth,
+    );
+    const horizontalScale = Math.min(scale, maxOffsetX / horizontalHalf);
+    tower.forEach((entry, index) => {
+      P.drawChibi(shotCtx, {
+        x: SHOT_WIDTH / 2 + ((Number(entry.x) || 0) - centerX) * horizontalScale,
+        y: backgroundGroundY - index * LAYER_RATIO * scale,
+        scale,
+        character: entry.character || character,
+        costumeIndex: entry.costumeIndex ?? profile?.costumeIndex ?? 0,
+        expression: 'happy',
+        pose: 'idle',
+        rotation: 0,
+        time: visualTime,
+        showShadow: index === 0,
+      });
+    });
+    return { canvas: shotCanvas, layers: tower.length };
+  }
+
+  function downloadCanvasFile(sourceCanvas, filename) {
+    const trigger = (url, revoke) => {
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      if (revoke) window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    };
+    try {
+      if (typeof sourceCanvas.toBlob === 'function') {
+        sourceCanvas.toBlob((blob) => {
+          if (!blob) {
+            toast('截图生成失败，请重试', 'error');
+            return;
+          }
+          trigger(URL.createObjectURL(blob), true);
+          toast('截图已保存', 'success', 1800);
+        }, 'image/png');
+        return;
+      }
+      trigger(sourceCanvas.toDataURL('image/png'), false);
+      toast('截图已保存', 'success', 1800);
+    } catch (error) {
+      console.error('[chibitower] screenshot failed', error);
+      toast('截图保存失败', 'error');
+    }
+  }
+
+  function saveTowerScreenshot() {
+    const shot = buildTowerScreenshot();
+    if (!shot) {
+      toast('当前没有可保存的游戏画面', 'error');
+      return;
+    }
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    downloadCanvasFile(shot.canvas, `fanairi-chibitower-${shot.layers}层-${stamp}.png`);
   }
 
   function update(dt) {
@@ -414,6 +519,10 @@
     const fontSize = Math.max(24, Math.min(30, Math.round(width * 0.034)));
     ctx.save();
     ctx.globalAlpha *= alpha;
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
     ctx.font = `900 ${fontSize}px "Arial Black", "Helvetica Neue", "PingFang SC", sans-serif`;
     if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.max(1, Math.round(fontSize * 0.06))}px`;
     ctx.textAlign = 'center';
@@ -434,8 +543,6 @@
     ctx.lineWidth = Math.max(4, fontSize * 0.12);
     ctx.strokeText(text, x, y);
     ctx.fillStyle = gradient;
-    ctx.shadowColor = style.glow;
-    ctx.shadowBlur = 16;
     ctx.fillText(text, x, y);
     ctx.restore();
   }

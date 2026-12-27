@@ -180,6 +180,7 @@ res/
 | --- | --- |
 | `/playground` | 小游戏主页、游戏卡片与实时预览 |
 | `/playground/rank` | 全部小游戏与难度的排行榜 |
+| `/playground/news` | 小游戏公告 |
 | `/chibijump` | ChibiJUMP（简单 / 普通 / 困难） |
 | `/flappychibi` | FlappyChibi |
 | `/chibidino` | ChibiDino|
@@ -343,6 +344,7 @@ http://localhost:3000/mychibi              世界小屋 · 我的小屋
 http://localhost:3000/sekai/news           世界小屋 · 公告
 http://localhost:3000/playground           小游戏主页
 http://localhost:3000/playground/rank      小游戏排行榜
+http://localhost:3000/playground/news      小游戏公告
 http://localhost:3000/chibijump            小游戏 · ChibiJUMP
 http://localhost:3000/flappychibi          小游戏 · FlappyChibi
 http://localhost:3000/chibidino            小游戏 · ChibiDino
@@ -425,7 +427,7 @@ sudo -u fanairi bash -lc 'npm install --omit=dev && npm run check'
 | `ADMIN_USER` | 空 | 可选的额外管理员用户名站长账号由种子数据内置 |
 | `EMAIL_CODE_SECRET` | 内置本地值 | 验证码哈希密钥，生产必须改成随机长字符串 |
 | `EMAIL_DEV_MODE` | 空 | 本地开发验证码模式生产自动忽略 |
-| `SMTP_HOST` | 空 | SMTP 地址，例如 `smtp.163.com` |
+| `SMTP_HOST` | 空 | SMTP 地址，例如 `smtp.163.com`；连接时强制解析为 IPv4（不支持 IPv6 SMTP 主机） |
 | `SMTP_PORT` | 按模式 | 465 / 587 |
 | `SMTP_SECURE` | 空 | 465 端口通常设为 `1` |
 | `SMTP_TLS_MODE` | 按端口 | `ssl` 或 `starttls` |

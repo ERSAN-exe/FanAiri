@@ -375,7 +375,8 @@ body[data-shell="playground"] .header-actions {
 }
 
 /* 游戏页面 */
-.playground-game-page {
+.playground-game-page,
+.playground-news-page {
   padding-top: clamp(26px, 4vw, 46px);
   padding-bottom: 34px;
 }
@@ -620,10 +621,6 @@ body[data-shell="playground-nav"] .header-inner {
   gap: 14px;
 }
 
-body[data-shell="playground-nav"] .brand-text small {
-  display: none;
-}
-
 body[data-shell="playground-nav"] .main-nav {
   gap: 0;
 }
@@ -757,12 +754,6 @@ body[data-shell="playground-nav"] .main-nav .nav-link {
 @media (max-width: 900px) {
   .playground-card-grid {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 960px) {
-  body[data-shell="playground-nav"] .brand-text small {
-    display: none;
   }
 }
 
