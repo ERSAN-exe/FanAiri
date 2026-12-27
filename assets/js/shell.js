@@ -5,16 +5,20 @@
   const authOnly = shellMode === 'auth-only';
   const communityMode = shellMode === 'community';
   const accountMode = shellMode === 'account';
+  const playgroundMode = shellMode === 'playground';
+  const playgroundNavMode = shellMode === 'playground-nav';
   const accountProfileMode = accountMode && document.body.dataset.accountPage === 'profile';
   const skipFooter = shellMode === 'sekai';
-  const simpleHeader = authOnly || accountMode;
+  const simpleHeader = authOnly || accountMode || playgroundMode;
   const compactAtLoad = window.matchMedia('(max-width: 960px)').matches;
   const mainOrigin = 'https://airi.fanairi.top';
   const communityOrigin = 'https://community.fanairi.top';
   const chibiOrigin = 'https://chibi.fanairi.top';
+  const playgroundOrigin = 'https://playground.fanairi.top';
   const navOrigin = 'https://fanairi.top';
   const docsOrigin = 'https://docs.fanairi.top';
   const accountOrigin = 'https://account.fanairi.top';
+  const playgroundHost = window.location.hostname === 'playground.fanairi.top';
   const navUrl = () => (production ? `${navOrigin}/` : '/nav');
   const docsUrl = (path = '/docs/privacy') => {
     if (!production) return path;
@@ -27,7 +31,23 @@
   const chibiUrl = (path = '/home') => (production ? `${chibiOrigin}${path}` : path);
   const accountUrl = (path = '/login') =>
     production ? `${accountOrigin}/account${path}` : `/account${path}`;
-  const brandTitle = accountMode ? 'FanAiri账户' : communityMode ? 'FanAiri社区' : 'FanAiri';
+  const playgroundUrl = (path = '/') => {
+    if (production) {
+      if (playgroundHost) return path;
+      return `${playgroundOrigin}${path}`;
+    }
+    if (path === '/') return '/playground';
+    if (path === '/rank') return '/playground/rank';
+    return path;
+  };
+  const brandTitle =
+    accountMode || playgroundMode || playgroundNavMode
+      ? accountMode
+        ? 'FanAiri账户'
+        : 'FanAiri小游戏'
+      : communityMode
+        ? 'FanAiri社区'
+        : 'FanAiri';
   const brandSubtitle = accountMode
     ? 'FANAIRI ACCOUNT'
     : communityMode
@@ -37,56 +57,81 @@
     ? accountUrl('/login')
     : communityMode
       ? communityUrl('/illustrations')
-      : mainUrl('/');
-  const navItems = communityMode
+      : playgroundMode || playgroundNavMode
+        ? playgroundUrl('/')
+        : mainUrl('/');
+  const navItems = playgroundNavMode
     ? [
-        { id: 'illustrations', href: communityUrl('/illustrations'), label: '插画' },
-        { id: 'posts', href: communityUrl('/posts'), label: '帖子' },
-        { id: 'my-works', href: communityUrl('/my-works'), label: '我的作品' },
-        { id: 'messages', href: communityUrl('/messages'), label: '消息' },
-        { id: 'forum', href: communityUrl('/forum'), label: '聊天室' },
-        { id: 'news', href: communityUrl('/news'), label: '公告' },
-        { id: 'main', href: mainUrl('/'), label: '主站 ↗' },
-        { id: 'sekai', href: chibiUrl('/home'), label: '「世界」小屋 ↗' },
+        { id: 'playground', href: playgroundUrl('/'), label: '小游戏' },
+        { id: 'chibijump', href: playgroundUrl('/chibijump'), label: 'ChibiJUMP' },
+        { id: 'flappychibi', href: playgroundUrl('/flappychibi'), label: 'FlappyChibi' },
+        { id: 'chibidino', href: playgroundUrl('/chibidino'), label: 'ChibiDino' },
+        { id: 'chibitower', href: playgroundUrl('/chibitower'), label: '叠叠乐' },
+        { id: 'playground-rank', href: playgroundUrl('/rank'), label: '排行榜' },
+        { id: 'playground-news', href: mainUrl('/news'), label: '公告' },
+        { id: 'main', href: mainUrl('/'), label: '主站↗' },
+        { id: 'community', href: communityUrl('/illustrations'), label: '社区↗' },
+        { id: 'sekai', href: chibiUrl('/home'), label: '世界小屋↗' },
       ]
-    : accountMode
+    : communityMode
       ? [
-          { id: 'home', href: mainUrl('/'), label: '主页' },
-          { id: 'trivia', href: mainUrl('/trivia'), label: '小知识' },
-          { id: 'cards', href: mainUrl('/cards'), label: '卡面一览' },
-          { id: 'music', href: mainUrl('/music'), label: '音乐' },
-          { id: 'news', href: mainUrl('/news'), label: '公告' },
-          { id: 'activities', href: mainUrl('/activities'), label: '活动' },
-          { id: 'comic', href: mainUrl('/comic'), label: '四格漫画' },
-          { id: 'friends', href: mainUrl('/friends'), label: '友情链接' },
-          { id: 'community', href: communityUrl('/forum'), label: '社区 ↗' },
+          { id: 'illustrations', href: communityUrl('/illustrations'), label: '插画' },
+          { id: 'posts', href: communityUrl('/posts'), label: '帖子' },
+          { id: 'my-works', href: communityUrl('/my-works'), label: '我的作品' },
+          { id: 'messages', href: communityUrl('/messages'), label: '消息' },
+          { id: 'forum', href: communityUrl('/forum'), label: '聊天室' },
+          { id: 'news', href: communityUrl('/news'), label: '公告' },
+          { id: 'playground', href: playgroundUrl('/'), label: '小游戏 ↗' },
+          { id: 'main', href: mainUrl('/'), label: '主站 ↗' },
           { id: 'sekai', href: chibiUrl('/home'), label: '「世界」小屋 ↗' },
         ]
-      : [
-          { id: 'home', href: '/', label: '主页' },
-          { id: 'trivia', href: '/trivia', label: '小知识' },
-          { id: 'cards', href: '/cards', label: '卡面一览' },
-          { id: 'music', href: '/music', label: '音乐' },
-          { id: 'news', href: '/news', label: '公告', updateKey: 'announcements' },
-          { id: 'activities', href: '/activities', label: '活动' },
-          { id: 'comic', href: '/comic', label: '四格漫画' },
-          { id: 'friends', href: '/friends', label: '友情链接' },
-          { id: 'community', href: communityUrl('/forum'), label: '社区 ↗' },
-          { id: 'sekai', href: chibiUrl('/home'), label: '「世界」小屋 ↗' },
-        ];
+      : accountMode
+        ? [
+            { id: 'home', href: mainUrl('/'), label: '主页' },
+            { id: 'trivia', href: mainUrl('/trivia'), label: '小知识' },
+            { id: 'cards', href: mainUrl('/cards'), label: '卡面一览' },
+            { id: 'music', href: mainUrl('/music'), label: '音乐' },
+            { id: 'news', href: mainUrl('/news'), label: '公告' },
+            { id: 'activities', href: mainUrl('/activities'), label: '活动' },
+            { id: 'comic', href: mainUrl('/comic'), label: '四格漫画' },
+            { id: 'friends', href: mainUrl('/friends'), label: '友情链接' },
+            { id: 'playground', href: playgroundUrl('/'), label: '小游戏 ↗' },
+            { id: 'community', href: communityUrl('/forum'), label: '社区 ↗' },
+            { id: 'sekai', href: chibiUrl('/home'), label: '「世界」小屋 ↗' },
+          ]
+        : [
+            { id: 'home', href: '/', label: '主页' },
+            { id: 'trivia', href: '/trivia', label: '小知识' },
+            { id: 'cards', href: '/cards', label: '卡面一览' },
+            { id: 'music', href: '/music', label: '音乐' },
+            { id: 'news', href: '/news', label: '公告', updateKey: 'announcements' },
+            { id: 'activities', href: '/activities', label: '活动' },
+            { id: 'comic', href: '/comic', label: '四格漫画' },
+            { id: 'friends', href: '/friends', label: '友情链接' },
+            { id: 'playground', href: playgroundUrl('/'), label: '小游戏 ↗' },
+            { id: 'community', href: communityUrl('/forum'), label: '社区 ↗' },
+            { id: 'sekai', href: chibiUrl('/home'), label: '「世界」小屋 ↗' },
+          ];
 
-  const navLinks = navItems
-    .map(
-      (item) =>
-        `<a href="${item.href}" class="nav-link${item.id === page ? ' is-active' : ''}"${
-          item.id === page ? ' aria-current="page"' : ''
-        }>${item.label}${
-          item.updateKey
-            ? `<span class="nav-dot" data-update-dot="${item.updateKey}" aria-hidden="true" hidden></span>`
-            : ''
-        }</a>`,
-    )
-    .join('');
+  const renderNavLinks = (items) =>
+    items
+      .map(
+        (item) =>
+          `<a href="${item.href}" class="nav-link${item.id === page ? ' is-active' : ''}"${
+            item.id === page ? ' aria-current="page"' : ''
+          }>${item.label}${
+            item.updateKey
+              ? `<span class="nav-dot" data-update-dot="${item.updateKey}" aria-hidden="true" hidden></span>`
+              : ''
+          }</a>`,
+      )
+      .join('');
+  const navLinks = renderNavLinks(navItems);
+  const drawerNavItems =
+    playgroundNavMode && navItems.length
+      ? navItems.map((item, index) => (index === 0 ? { ...item, label: '← 返回小游戏' } : item))
+      : navItems;
+  const drawerNavLinks = renderNavLinks(drawerNavItems);
   const background = `
     <div class="bg-decor" aria-hidden="true">
       <span class="bg-blob blob-a"></span>
@@ -100,7 +145,13 @@
     <header class="site-header${compactAtLoad ? ' is-nav-compact' : ''}" id="siteHeader">
       <div class="container header-inner">
         <a class="brand" href="${brandHref}" aria-label="${
-          accountMode ? '回到账户首页' : communityMode ? '回到社区首页' : '回到首页'
+          accountMode
+            ? '回到账户首页'
+            : communityMode
+              ? '回到社区首页'
+              : playgroundMode || playgroundNavMode
+                ? '回到小游戏首页'
+                : '回到首页'
         }">
           <span class="brand-mark" aria-hidden="true"><img src="/assets/img/icon.svg" alt=""></span>
           <span class="brand-text">
@@ -139,7 +190,7 @@
           <strong>站点导航</strong>
         </div>
       </div>
-      ${navLinks}
+      ${drawerNavLinks}
       <div class="nav-drawer-foot">
         <span>${communityMode ? 'FanAiri社区' : '桃井爱莉 · FanAiri'}</span>
       </div>
@@ -188,6 +239,7 @@
       <a href="/nav" data-nav-home>导航页</a>
       <a href="/community/forum" data-community-page="/forum">社区</a>
       <a href="/home" data-sekai-home>「世界」小屋</a>
+      <a href="/playground" data-playground-home>小游戏</a>
       </nav>
           <div class="footer-social" aria-label="社交链接">
             <a href="https://github.com/ERSAN-exe/FanAiri" target="_blank" rel="noopener noreferrer">
@@ -208,11 +260,18 @@
           <p class="footer-small">© <span id="footerYear">2026</span> 铃一贰叁 · FanAiri</p>
           <p class="footer-credit"><a href="https://sekai.best/" target="_blank" rel="noopener noreferrer">SekaiViewer</a> 提供了本站所需的角色资源</p>
           <p class="footer-credit">部分人物信息来自 <a href="https://moegirl.uk/%E6%A1%83%E4%BA%95%E7%88%B1%E8%8E%89" target="_blank" rel="noopener noreferrer">萌娘百科</a> </p>
+          <p class="site-version" data-site-version></p>
         </div>
       </div>
     </footer>`;
 
-  const footerUrl = accountMode ? '/account/footer.html' : communityMode ? '/community/footer.html' : '';
+  const footerUrl = accountMode
+    ? '/account/footer.html'
+    : communityMode
+      ? '/community/footer.html'
+      : playgroundMode || playgroundNavMode
+        ? '/playground/footer.html'
+        : '';
 
   function syncSiteLinks() {
     document.querySelectorAll('[data-nav-home]').forEach((link) => {
@@ -241,6 +300,14 @@
     });
     document.querySelectorAll('[data-community-page]').forEach((link) => {
       link.href = communityUrl(link.dataset.communityPage || '/illustrations');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-playground-home]').forEach((link) => {
+      link.href = playgroundUrl('/');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-playground-page]').forEach((link) => {
+      link.href = playgroundUrl(link.dataset.playgroundPage || '/');
       link.dataset.externalConfirm = 'false';
     });
     document.querySelectorAll('[data-main-doc]').forEach((link) => {

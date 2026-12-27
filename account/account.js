@@ -80,7 +80,10 @@
     try {
       const url = new URL(target, window.location.origin);
       const pathname = url.pathname.replace(/\/+$/, '');
-      const match = /^(?:\/account)?\/([^/]+)$/.exec(pathname);
+      const accountHost = url.hostname === 'account.fanairi.top';
+      const accountMatch = /^\/account\/([^/]+)$/.exec(pathname);
+      const hostMatch = accountHost ? /^\/([^/]+)$/.exec(pathname) : null;
+      const match = accountMatch || hostMatch;
       if (!match) return target;
       let segment = match[1];
       try {
@@ -88,6 +91,8 @@
       } catch {
         /* 保留原始路径段 */
       }
+      const reserved = new Set(['login', 'signup', 'recover', 'reset']);
+      if (reserved.has(segment.toLowerCase())) return target;
       if (segment.toLowerCase() !== String(user.username).toLowerCase()) {
         return profileUrl(user.username);
       }

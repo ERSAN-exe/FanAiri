@@ -1,0 +1,531 @@
+(function () {
+  const FA = (window.FA = window.FA || {});
+  const { $, el, toast } = FA.ui;
+  const P = FA.playground;
+  const GAME_ID = 'chibitower';
+  const DIFFICULTY = 'normal';
+  const GRAVITY = 2300;
+  const LAYER_RATIO = 62;
+  const JUDGMENT_STYLES = {
+    PERFECT: { from: '#8ff1ff', mid: '#ffb8e8', to: '#fff1a6', glow: 'rgba(255,170,230,0.75)' },
+    GREAT: { from: '#b18cff', mid: '#ff9de0', to: '#ffc4f0', glow: 'rgba(210,140,255,0.7)' },
+    GOOD: { from: '#79d4ff', mid: '#a8efff', to: '#6ec1ff', glow: 'rgba(110,200,255,0.65)' },
+    BAD: { from: '#79efb8', mid: '#a7ffd0', to: '#67e49a', glow: 'rgba(100,235,170,0.65)' },
+    MISS: { from: '#ffffff', mid: '#eef2ff', to: '#cbd5f2', glow: 'rgba(220,230,255,0.55)' },
+  };
+  let canvas;
+  let stage;
+  let ctx;
+  let width = 960;
+  let height = 540;
+  let groundY = 443;
+  let profile = null;
+  let character = null;
+  let characters = [];
+  let atmosphere = P.randomAtmosphere();
+  let state = null;
+  let running = false;
+  let ended = false;
+  let visualTime = 0;
+  let lastFrame = 0;
+  let raf = 0;
+  let best = 0;
+  let chibiScale = 0.95;
+  let layerHeight = LAYER_RATIO * 0.95;
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+  function makeButton(label, className, onClick) {
+    const node = el('button', className, label);
+    node.type = 'button';
+    if (onClick) node.addEventListener('click', onClick);
+    return node;
+  }
+
+  function showOverlay(title, text, actions = []) {
+    const overlay = $('#gameOverlay');
+    if (!overlay) return;
+    const titleNode = $('#overlayTitle');
+    const textNode = $('#overlayText');
+    const actionNode = $('#overlayActions');
+    if (titleNode) titleNode.textContent = title;
+    if (textNode) textNode.textContent = text;
+    if (actionNode) {
+      actionNode.textContent = '';
+      actions.forEach((action) => actionNode.appendChild(action));
+    }
+    overlay.hidden = false;
+  }
+
+  function hideOverlay() {
+    const overlay = $('#gameOverlay');
+    if (overlay) overlay.hidden = true;
+  }
+
+  function updateHud() {
+    const scoreNode = $('#hudScore');
+    const bestNode = $('#hudBest');
+    const current = state?.tower?.length || 1;
+    if (scoreNode) scoreNode.textContent = String(current);
+    if (bestNode) bestNode.textContent = String(Math.max(best, current));
+  }
+
+  function updateMetrics() {
+    groundY = Math.round(height * 0.82);
+    chibiScale = clamp(height / 520, 0.95, 1.25);
+    layerHeight = LAYER_RATIO * chibiScale;
+  }
+
+  function fitStage() {
+    const fit = P.fitGameCanvas(canvas, stage);
+    const oldWidth = width;
+    const oldHeight = height;
+    ctx = fit.ctx;
+    width = fit.width;
+    height = fit.height;
+    updateMetrics();
+    if (state && oldWidth > 1 && oldHeight > 1 && (oldWidth !== width || oldHeight !== height)) {
+      const sx = width / oldWidth;
+      const sy = height / oldHeight;
+      state.tower.forEach((entry) => {
+        entry.x *= sx;
+      });
+      state.pending.x *= sx;
+      state.pending.y *= sy;
+      state.camera *= sy;
+      state.targetCamera *= sy;
+      state.groundY *= sy;
+    }
+  }
+
+  function randomStackChibi() {
+    const list = characters.length ? characters : [character];
+    const picked = list[Math.floor(Math.random() * list.length)] || character;
+    const costumeIndex = Math.floor(Math.random() * Math.max(1, picked.costumes.length));
+    return { character: picked, costumeIndex, x: width / 2, y: 0, expression: 'normal' };
+  }
+
+  function preloadPendingSprites(pending) {
+    if (!pending?.character) return;
+    const spine = pending.character.costumes?.[pending.costumeIndex]?.spine || '';
+    if (!spine) return;
+    P.preloadSpriteList(
+      ['idle', 'surprise'].map((animation) => ({
+        characterId: pending.character.id,
+        spine,
+        animation,
+      })),
+    );
+  }
+
+  function createState() {
+    updateMetrics();
+    const base = {
+      character,
+      costumeIndex: profile?.costumeIndex || 0,
+      x: width / 2,
+      expression: 'happy',
+    };
+    const pendingChar = randomStackChibi();
+    state = {
+      tower: [base],
+      pending: {
+        ...pendingChar,
+        x: width / 2,
+        y: 0,
+        dropping: false,
+        vy: 0,
+        rotation: 0,
+      },
+      camera: 0,
+      targetCamera: 0,
+      wobble: 0,
+      wobbleVel: 0,
+      score: 1,
+      startRecord: best,
+      recordNotified: false,
+      judgment: null,
+      stackFlash: 0,
+      collapsing: false,
+      collapseTime: 0,
+      groundY,
+    };
+    state.pending.y = pendingFeetY();
+    updateHud();
+  }
+
+  function towerTopFeetY(index) {
+    return groundY - index * layerHeight + state.camera;
+  }
+
+  function pendingFeetY() {
+    return towerTopFeetY(state.tower.length - 1) - layerHeight - 92;
+  }
+
+  function startGame() {
+    ended = false;
+    running = true;
+    document.activeElement?.blur?.();
+    atmosphere = P.randomAtmosphere();
+    createState();
+    hideOverlay();
+  }
+
+  function dropChibi() {
+    if (!state || !running || state.collapsing) return;
+    if (state.pending.dropping) return;
+    state.pending.dropping = true;
+    state.pending.vy = 0;
+    state.pending.rotation = 0;
+  }
+
+  function notifyRecord() {
+    if (!state || state.recordNotified) return;
+    if (state.score > state.startRecord && state.score > 1) {
+      state.recordNotified = true;
+      toast(`新纪录！已经叠到 ${state.score} 层啦！`, 'success', 2400);
+    }
+  }
+
+  function collapseTower(message, judgmentText = 'MISS') {
+    if (!state || state.collapsing) return;
+    state.collapsing = true;
+    state.collapseTime = 0;
+    state.judgment = { text: judgmentText, timer: 1.1 };
+    toast(message || '小人塔失去平衡，倒塌了！', 'error', 2200);
+  }
+
+  function checkBalance() {
+    const baseX = state.tower[0].x;
+    const average = state.tower.reduce((sum, entry) => sum + entry.x, 0) / state.tower.length;
+    if (Math.abs(average - baseX) > 36 * chibiScale || Math.abs(state.wobble) > 0.95) {
+      collapseTower('小人塔失去平衡，倒塌了！', 'BAD');
+    }
+  }
+
+  function resolveLanding() {
+    const pending = state.pending;
+    const top = state.tower[state.tower.length - 1];
+    const offset = pending.x - top.x;
+    const distance = Math.abs(offset);
+    let judgment = '';
+    if (distance <= 8 * chibiScale) {
+      judgment = 'PERFECT';
+    } else if (distance <= 18 * chibiScale) {
+      judgment = 'GREAT';
+    } else if (distance <= 30 * chibiScale) {
+      judgment = 'GOOD';
+    }
+    if (!judgment) {
+      pending.dropping = false;
+      pending.rotation = 1.2;
+      collapseTower('小人没有落到头顶，小人塔倒塌了！');
+      return;
+    }
+    state.tower.forEach((entry) => {
+      entry.expression = 'happy';
+    });
+    state.tower.push({
+      character: pending.character,
+      costumeIndex: pending.costumeIndex,
+      x: pending.x,
+      expression: 'happy',
+    });
+    state.stackFlash = 0.75;
+    state.score = state.tower.length;
+    state.wobbleVel += (offset / Math.max(10, 20 * chibiScale)) * 1.15;
+    state.judgment = { text: judgment, timer: 0.9 };
+    state.pending = {
+      ...randomStackChibi(),
+      x: width / 2,
+      y: 0,
+      dropping: false,
+      vy: 0,
+      rotation: 0,
+    };
+    state.pending.y = pendingFeetY();
+    preloadPendingSprites(state.pending);
+    updateHud();
+    notifyRecord();
+    checkBalance();
+  }
+
+  function endGame() {
+    if (ended) return;
+    ended = true;
+    running = false;
+    const score = state?.tower?.length || 1;
+    const improved = score > best && score > 1;
+    if (score > best) best = score;
+    if (score > (state?.startRecord || 0) && state?.score > 1 && !state.recordNotified) {
+      state.recordNotified = true;
+      toast(`新纪录！${score} 层！`, 'success', 2400);
+    }
+    updateHud();
+    if (score > 1) {
+      P.submitScore(GAME_ID, DIFFICULTY, score).then((result) => {
+        if (result?.rank) toast(`排行榜已更新：第 ${result.rank} 名`, 'info', 2200);
+      });
+    }
+    const actions = [
+      makeButton('再玩一次', 'btn btn-primary', () => startGame()),
+      makeButton('排行榜', 'btn btn-ghost', () => P.openLeaderboardDialog(GAME_ID)),
+      (() => {
+        const link = el('a', 'btn btn-ghost', '返回小游戏');
+        link.href = P.playgroundUrl('/');
+        return link;
+      })(),
+    ];
+    showOverlay(improved ? '新纪录！' : '游戏结束', `本次叠了 ${score} 层，最高记录 ${best} 层`, actions);
+  }
+
+  function update(dt) {
+    if (!state) return;
+    if (state.collapsing) {
+      state.collapseTime += dt;
+      state.wobble += dt * 1.4;
+      if (state.collapseTime > 0.85) endGame();
+      return;
+    }
+    const pending = state.pending;
+    const topIndex = state.tower.length - 1;
+    state.targetCamera = Math.max(0, topIndex * layerHeight - (groundY - height * 0.58));
+    state.camera += (state.targetCamera - state.camera) * Math.min(1, dt * 6);
+    state.wobbleVel += -state.wobble * 15 * dt;
+    state.wobbleVel *= Math.max(0, 1 - dt * 2.1);
+    state.wobble = clamp(state.wobble + state.wobbleVel * dt, -1.15, 1.15);
+    if (state.judgment) {
+      state.judgment.timer -= dt;
+      if (state.judgment.timer <= 0) state.judgment = null;
+    }
+    if (state.stackFlash > 0) state.stackFlash = Math.max(0, state.stackFlash - dt);
+    if (!pending.dropping) {
+      const speed = 1.45 + Math.min(1.15, state.tower.length * 0.045);
+      const range = Math.max(70, width * 0.3);
+      pending.x = clamp(width / 2 + Math.sin(visualTime * speed) * range, 46, width - 46);
+      pending.y = pendingFeetY() + Math.sin(visualTime * 3.2) * 5;
+      return;
+    }
+    pending.vy += GRAVITY * dt;
+    pending.y += pending.vy * dt;
+    pending.rotation = clamp(pending.vy / 2200, 0, 0.35);
+    const targetY = towerTopFeetY(state.tower.length - 1) - layerHeight;
+    if (pending.y >= targetY) {
+      pending.y = targetY;
+      resolveLanding();
+    }
+  }
+
+  function draw() {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, width, height);
+    groundY = P.drawGameBackground(ctx, width, height, atmosphere, visualTime, { groundRatio: 0.82 });
+    if (!state) return;
+    if (state.startRecord > 1) {
+      const recordY =
+        groundY - (state.startRecord - 1) * layerHeight + state.camera - layerHeight * 0.82;
+      if (recordY > 12 && recordY < groundY + 30) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([9, 8]);
+        ctx.beginPath();
+        ctx.moveTo(16, recordY);
+        ctx.lineTo(width - 16, recordY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(58,43,54,0.55)';
+        roundedRect(ctx, width / 2 - 76, recordY - 27, 152, 22, 11);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`最高记录 ${state.startRecord} 层`, width / 2, recordY - 12);
+        ctx.restore();
+      }
+    }
+
+    const towerCount = state.tower.length;
+    state.tower.forEach((entry, index) => {
+      const feetY = groundY - index * layerHeight + state.camera;
+      if (feetY < -90 || feetY > height + 90) return;
+      const fallRotate = state.collapsing
+        ? state.collapseTime * (0.7 + index * 0.36)
+        : state.wobble * 0.035 + Math.sin(visualTime * 1.8 + index * 0.7) * 0.004;
+      const collapseShift = state.collapsing
+        ? state.collapseTime * 110 * (index / Math.max(1, towerCount - 1))
+        : 0;
+      P.drawChibi(ctx, {
+        x: entry.x + state.wobble * index * 2 + collapseShift,
+        y: feetY,
+        scale: chibiScale,
+        character: entry.character,
+        costumeIndex: entry.costumeIndex,
+        expression: state.stackFlash > 0 ? 'stacked' : entry.expression || 'happy',
+        rotation: fallRotate,
+        pose: 'idle',
+        time: visualTime,
+        showShadow: index === 0,
+      });
+    });
+
+    const pending = state.pending;
+    if (pending && !state.collapsing) {
+      if (!pending.dropping) {
+        const targetY = towerTopFeetY(state.tower.length - 1) - layerHeight;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 6]);
+        ctx.beginPath();
+        ctx.moveTo(pending.x, pending.y - 18);
+        ctx.lineTo(pending.x, targetY);
+        ctx.stroke();
+        ctx.restore();
+      }
+      P.drawChibi(ctx, {
+        x: pending.x,
+        y: pending.y,
+        scale: chibiScale,
+        character: pending.character,
+        costumeIndex: pending.costumeIndex,
+        expression: pending.dropping ? 'jump' : 'normal',
+        pose: pending.dropping ? 'jump' : 'idle',
+        rotation: pending.rotation,
+        time: visualTime,
+        showShadow: false,
+      });
+    }
+
+    if (state.judgment && state.judgment.timer > 0) {
+      const textY = height - Math.max(46, height * 0.085);
+      drawJudgment(
+        ctx,
+        state.judgment.text,
+        width / 2,
+        textY,
+        width,
+        clamp(state.judgment.timer / 0.5, 0, 1),
+      );
+    }
+  }
+
+  function drawJudgment(ctx, text, x, y, width, alpha = 1) {
+    const style = JUDGMENT_STYLES[text] || JUDGMENT_STYLES.MISS;
+    const fontSize = Math.max(24, Math.min(30, Math.round(width * 0.034)));
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.font = `900 ${fontSize}px "Arial Black", "Helvetica Neue", "PingFang SC", sans-serif`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.max(1, Math.round(fontSize * 0.06))}px`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const measured = ctx.measureText(text).width;
+    const halfWidth = Math.max(measured / 2, fontSize);
+    const gradient = ctx.createLinearGradient(
+      x - halfWidth,
+      y - fontSize / 2,
+      x + halfWidth,
+      y + fontSize / 2,
+    );
+    gradient.addColorStop(0, style.from);
+    gradient.addColorStop(0.52, style.mid);
+    gradient.addColorStop(1, style.to);
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(28,30,62,0.55)';
+    ctx.lineWidth = Math.max(4, fontSize * 0.12);
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = gradient;
+    ctx.shadowColor = style.glow;
+    ctx.shadowBlur = 16;
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  }
+
+  function roundedRect(ctx2d, x, y, w, h, r) {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx2d.beginPath();
+    ctx2d.moveTo(x + radius, y);
+    ctx2d.arcTo(x + w, y, x + w, y + h, radius);
+    ctx2d.arcTo(x + w, y + h, x, y + h, radius);
+    ctx2d.arcTo(x, y + h, x, y, radius);
+    ctx2d.arcTo(x, y, x + w, y, radius);
+    ctx2d.closePath();
+  }
+
+  function loop(now) {
+    if (!lastFrame) lastFrame = now;
+    const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
+    lastFrame = now;
+    visualTime += dt;
+    if (state && running) update(dt);
+    draw();
+    raf = window.requestAnimationFrame(loop);
+  }
+
+  async function init() {
+    canvas = $('#gameCanvas');
+    stage = $('#gameStage');
+    if (!canvas || !stage) return;
+    await P.ready();
+    characters = await P.loadCharacters();
+    profile = await P.ensureChibiForGame();
+    if (!profile) {
+      if (!FA.auth?.getUser?.()) return;
+      window.location.href = P.playgroundUrl('/');
+      return;
+    }
+    character = profile.character;
+    const info = $('#chibiInfo');
+    if (info) info.textContent = `${character.name} · ${profile.costume?.costume || '校服'}`;
+    await P.preloadProfileSprites(profile, ['idle', 'surprise']);
+    best = await P.bestFor(GAME_ID, DIFFICULTY);
+    fitStage();
+    createState();
+    if (state?.pending) {
+      const pendingSpine =
+        state.pending.character.costumes?.[state.pending.costumeIndex]?.spine || '';
+      if (pendingSpine) {
+        await P.preloadSpriteList(
+          ['idle', 'surprise'].map((animation) => ({
+            characterId: state.pending.character.id,
+            spine: pendingSpine,
+            animation,
+          })),
+        );
+      }
+    }
+    updateHud();
+    P.attachLeaveGuard(() => running);
+    stage.addEventListener('pointerdown', (event) => {
+      if (!running) return;
+      event.preventDefault();
+      dropChibi();
+    });
+    window.addEventListener('keydown', (event) => {
+      if (event.code !== 'Space' && event.key !== ' ') return;
+      if (event.repeat) return;
+      if (event.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      if (!running) return;
+      event.preventDefault();
+      dropChibi();
+    });
+    window.addEventListener('resize', fitStage);
+    $('#restartBtn')?.addEventListener('click', () => startGame());
+    $('#rankBtn')?.addEventListener('click', () => P.openLeaderboardDialog(GAME_ID));
+    showOverlay(
+      '准备叠叠乐',
+      '点击开始，然后点击游戏区域或按空格让移动的小人落下吧！',
+      [
+        makeButton('开始游戏', 'btn btn-primary', () => startGame()),
+        makeButton('排行榜', 'btn btn-ghost', () => P.openLeaderboardDialog(GAME_ID)),
+      ],
+    );
+    raf = window.requestAnimationFrame(loop);
+  }
+
+  P.ready()
+    .then(init)
+    .catch((error) => {
+      console.error('[chibitower] init failed', error);
+      showOverlay('加载失败', error.message || '游戏加载失败，请刷新重试', []);
+    });
+})();

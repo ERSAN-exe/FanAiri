@@ -2018,7 +2018,7 @@
     }
     const wrapper = el('div');
     wrapper.appendChild(
-      el('p', 'admin-detail-text', `该${kind}内容已不存在或已被删除，无法查看正文。`),
+      el('p', 'admin-detail-text', `该${kind}内容已不存在或已被删除，无法查看正文`),
     );
     const meta = el('div', 'admin-detail-meta');
     meta.appendChild(el('span', '', `标题：${report.targetTitle || '未命名内容'}`));

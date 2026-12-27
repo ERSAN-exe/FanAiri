@@ -516,3 +516,44 @@ code {
   background-clip: content-box;
 }
 
+/* 世界小屋与小游戏渲染区域：移动端点击不显示高亮选择框 */
+.chibi-room,
+.chibi-room *,
+.playground-stage,
+.playground-stage *,
+.playground-preview,
+.playground-preview * {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.chibi-room,
+.chibi-stage,
+.chibi-stage canvas,
+.chibi-canvas,
+.playground-stage,
+.playground-stage canvas,
+.playground-preview,
+.playground-preview canvas {
+  outline: none;
+}
+
+.chibi-room ::selection,
+.playground-stage ::selection,
+.playground-preview ::selection {
+  background: transparent;
+  color: inherit;
+}
+
+/* 页脚网站版本信息 */
+.site-version {
+  margin-top: 4px;
+  color: var(--ink-mute);
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+}
+

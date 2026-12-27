@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>叠叠乐 · FanAiri小游戏</title>
+  <meta name="description" content="叠叠乐：点击或按空格让移动的小人落下，在头顶叠出高高的 chibi 小人塔">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <script src="/assets/js/boot.js"></script>
+  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261227-3">
+  <link rel="stylesheet" href="/assets/css/layout.css?v=20261212-2">
+  <link rel="stylesheet" href="/assets/css/components.css?v=20261227-3">
+  <link rel="stylesheet" href="/playground/playground.css?v=20261227-3">
+</head>
+<body data-page="chibitower" data-shell="playground-nav" data-game="chibitower">
+  <div id="siteHeaderMount"></div>
+  <main id="mainContent">
+    <section class="section playground-game-page">
+      <div class="container">
+        <header class="section-head playground-game-page-head" data-reveal>
+          <div>
+            <span class="eyebrow">CHIBI TOWER</span>
+            <h1>叠叠乐</h1>
+            <p class="section-sub">！叠叠乐！点击游戏区域或按空格，让移动的小人落到上一个小人的头上</p>
+          </div>
+        </header>
+        <div class="playground-game-layout">
+          <div class="playground-game-frame">
+            <div class="playground-stage" id="gameStage" role="application" aria-label="叠叠乐游戏区域">
+              <canvas id="gameCanvas"></canvas>
+              <div class="playground-hud">
+                <div class="playground-hud-left">
+                  <span class="playground-hud-chip"> <strong id="hudScore">1</strong> / 最佳记录： <strong id="hudBest">0</strong> 层</span>
+                </div>
+              </div>
+              <div class="playground-stage-overlay" id="gameOverlay">
+                <div class="playground-overlay-card">
+                  <h2 id="overlayTitle">准备叠叠乐</h2>
+                  <p id="overlayText">正在准备小人和场景…</p>
+                  <div class="playground-overlay-actions" id="overlayActions"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <aside class="playground-game-side">
+            <div class="playground-side-card">
+              <h2>玩法说明</h2>
+              <p>小人会在一定高度左右移动，点击游戏区域或按空格空降小人，尽量落在上一个小人的头顶正中央！</p>
+              <ul>
+                <li>PERFECT / GREAT / GOOD 都会成功叠上去</li>
+                <li>偏得太多会掉下去，塔太歪也会倒塌</li>
+              </ul>
+            </div>
+            <div class="playground-side-actions">
+              <button class="btn btn-ghost" id="restartBtn" type="button">重新开始</button>
+              <button class="btn btn-ghost" id="rankBtn" type="button">查看排行榜</button>
+              <a class="btn btn-ghost" href="/playground" data-playground-home>← 返回小游戏</a>
+            </div>
+            <div class="playground-side-card">
+              <h3>当前小人</h3>
+              <p id="chibiInfo">—</p>
+              <a class="btn btn-ghost" href="/mychibi" data-sekai-my>前往世界小屋更换角色</a>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="siteFooterMount"></div>
+  <script src="/assets/js/shell.js?v=20261227-3"></script>
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js?v=20261222-2"></script>
+  <script src="/assets/js/auth.js?v=20261222-2"></script>
+  <script src="/assets/js/chibi.js?v=20261227-3"></script>
+  <script src="/playground/shared.js?v=20261227-3"></script>
+  <script src="/playground/chibitower/game.js?v=20261227-3"></script>
+  <script src="/assets/js/site-version.js?v=20261227-3"></script>
+</body>
+</html>

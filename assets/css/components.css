@@ -2601,13 +2601,13 @@
 .card-skill-name {
   display: block;
   margin-bottom: 2px;
-  color: var(--ink-soft);
+  color: var(--ink);
   font-size: inherit;
 }
 
 .card-skill-desc {
   display: block;
-  color: var(--ink-mute);
+  color: var(--ink);
   font-size: inherit;
 }
 

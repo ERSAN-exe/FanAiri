@@ -4,6 +4,7 @@
   const mainOrigin = 'https://airi.fanairi.top';
   const communityOrigin = 'https://community.fanairi.top';
   const chibiOrigin = 'https://chibi.fanairi.top';
+  const playgroundOrigin = 'https://playground.fanairi.top';
   const navOrigin = 'https://fanairi.top';
   const docsOrigin = 'https://docs.fanairi.top';
 
@@ -11,6 +12,7 @@
   const communityUrl = (path = '/illustrations') =>
     production ? `${communityOrigin}${path}` : `/community${path}`;
   const chibiUrl = (path = '/home') => (production ? `${chibiOrigin}${path}` : path);
+  const playgroundUrl = (path = '/') => (production ? `${playgroundOrigin}${path}` : '/playground');
   const navUrl = () => (production ? `${navOrigin}/` : '/nav');
   const docsUrl = (path = '/docs/privacy') => {
     if (!production) return path;
@@ -46,6 +48,10 @@
     });
     document.querySelectorAll('[data-community-home]').forEach((link) => {
       link.href = communityUrl('/illustrations');
+      link.dataset.externalConfirm = 'false';
+    });
+    document.querySelectorAll('[data-playground-home]').forEach((link) => {
+      link.href = playgroundUrl('/');
       link.dataset.externalConfirm = 'false';
     });
     document.querySelectorAll('[data-community-page]').forEach((link) => {

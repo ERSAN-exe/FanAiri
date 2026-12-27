@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>排行榜 · FanAiri小游戏</title>
+  <meta name="description" content="FanAiri 小游戏排行榜，查看各个游戏与难度下的玩家排名">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <script src="/assets/js/boot.js"></script>
+  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261227-3">
+  <link rel="stylesheet" href="/assets/css/layout.css?v=20261212-2">
+  <link rel="stylesheet" href="/assets/css/components.css?v=20261227-3">
+  <link rel="stylesheet" href="/playground/playground.css?v=20261227-3">
+</head>
+<body data-page="playground-rank" data-shell="playground-nav">
+  <div id="siteHeaderMount"></div>
+  <main id="mainContent">
+    <section class="section playground-rank-page">
+      <div class="container">
+        <header class="section-head" data-reveal>
+          <div>
+            <span class="eyebrow">RANKING</span>
+            <h2 class="section-title">小游戏排行榜</h2>
+            <p class="section-sub">何排行？</p>
+          </div>
+          <div class="playground-hero-actions">
+            <a class="btn btn-ghost" href="/playground" data-playground-home>← 返回小游戏</a>
+          </div>
+        </header>
+        <div class="playground-rank-groups" id="playgroundRankGroups" aria-live="polite">
+          <div class="playground-rank-empty">正在加载排行榜…</div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="siteFooterMount"></div>
+  <script src="/assets/js/shell.js?v=20261227-3"></script>
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js?v=20261222-2"></script>
+  <script src="/assets/js/auth.js?v=20261222-2"></script>
+  <script src="/playground/shared.js?v=20261227-3"></script>
+  <script src="/playground/rank.js?v=20261226-1"></script>
+  <script src="/assets/js/site-version.js?v=20261227-3"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 import http from 'node:http';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import fsp from 'node:fs/promises';
 import { Router } from './lib/router.mjs';
 import {
@@ -152,6 +153,11 @@ import {
   listChibisForUsers,
 } from './lib/chibi.mjs';
 import { characterById } from './lib/sekai-characters.mjs';
+import {
+  getPlaygroundScores,
+  submitPlaygroundScore,
+  PLAYGROUND_GAMES,
+} from './lib/playground.mjs';
 import { listMessages, createMessage, deleteMessage, searchMessages } from './lib/chat.mjs';
 import {
   listWorkComments,
@@ -292,6 +298,31 @@ async function assertImageAllowed(image, context) {
   }
 }
 
+let siteVersionCache = null;
+
+function getSiteVersion() {
+  if (siteVersionCache) return siteVersionCache;
+  let commit = String(process.env.SITE_COMMIT || '').trim();
+  let updatedAt = String(process.env.SITE_UPDATED_AT || '').trim();
+  if (!commit) {
+    try {
+      const output = execFileSync('git', ['log', '-1', '--format=%h%n%cI'], {
+        cwd: ROOT,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        timeout: 5000,
+      }).trim();
+      const [hash = '', date = ''] = output.split(/\r?\n/);
+      if (!commit) commit = hash.trim();
+      if (!updatedAt) updatedAt = date.trim();
+    } catch {
+      /* 非 git 部署或 git 不可用时忽略版本信息 */
+    }
+  }
+  siteVersionCache = { commit, updatedAt };
+  return siteVersionCache;
+}
+
 router.get('/api/health', (ctx) => {
   sendJson(ctx.res, 200, {
     ok: true,
@@ -299,6 +330,10 @@ router.get('/api/health', (ctx) => {
     users: userCount(),
     online: onlineUsers().length,
   });
+});
+
+router.get('/api/site-version', (ctx) => {
+  sendJson(ctx.res, 200, getSiteVersion());
 });
 
 router.get('/api/airimojis', async (ctx) => {
@@ -651,6 +686,28 @@ router.post('/api/chibi/feed', async (ctx) => {
   const chibi = await feedChibi(user.id);
   if (!chibi) throw new HttpError(404, '这个用户还没有领养小人', 'chibi_not_found');
   sendJson(ctx.res, 200, { chibi: chibiView(chibi, user) });
+});
+
+router.get('/api/playground/scores', async (ctx) => {
+  const data = await getPlaygroundScores(ctx.user);
+  sendJson(ctx.res, 200, data);
+});
+
+router.post('/api/playground/scores', async (ctx) => {
+  const user = requireUser(ctx);
+  enforce(`playground-score:${user.id}`, 60, 60 * 1000, '成绩提交太频繁了，请稍后再试');
+  const body = await readJson(ctx.req, 4 * 1024);
+  const result = await submitPlaygroundScore({
+    userId: user.id,
+    game: body.game,
+    difficulty: body.difficulty,
+    score: body.score,
+  });
+  sendJson(ctx.res, 200, result);
+});
+
+router.get('/api/playground/games', (ctx) => {
+  sendJson(ctx.res, 200, { games: PLAYGROUND_GAMES });
 });
 
 router.get('/api/library', async (ctx) => {
@@ -1512,6 +1569,7 @@ const MAIN_ORIGIN = process.env.MAIN_ORIGIN || 'https://airi.fanairi.top';
 const NAV_ORIGIN = process.env.NAV_ORIGIN || 'https://fanairi.top';
 const ACCOUNT_ORIGIN = process.env.ACCOUNT_ORIGIN || 'https://account.fanairi.top';
 const DOCS_ORIGIN = process.env.DOCS_ORIGIN || 'https://docs.fanairi.top';
+const PLAYGROUND_ORIGIN = process.env.PLAYGROUND_ORIGIN || 'https://playground.fanairi.top';
 const SHARED_COOKIE_DOMAIN = process.env.SHARED_COOKIE_DOMAIN || '.fanairi.top';
 const DOCS_PAGE_ROUTES = new Map([
   ['/privacy', 'docs/privacy.html'],
@@ -1573,6 +1631,37 @@ const ACCOUNT_PAGE_ROUTES = new Map([
   ['/account/signup', 'account/signup.html'],
   ['/account/signup/', 'account/signup.html'],
   ['/account/signup.html', 'account/signup.html'],
+]);
+const PLAYGROUND_PAGE_ROUTES = new Map([
+  ['/playground', { file: 'playground/index.html', canonical: '/' }],
+  ['/playground/', { file: 'playground/index.html', canonical: '/' }],
+  ['/playground/index.html', { file: 'playground/index.html', canonical: '/' }],
+  ['/playground/rank', { file: 'playground/rank.html', canonical: '/rank' }],
+  ['/playground/rank/', { file: 'playground/rank.html', canonical: '/rank' }],
+  ['/playground/rank.html', { file: 'playground/rank.html', canonical: '/rank' }],
+  ['/rank', { file: 'playground/rank.html', canonical: '/rank' }],
+  ['/rank/', { file: 'playground/rank.html', canonical: '/rank' }],
+  ['/rank.html', { file: 'playground/rank.html', canonical: '/rank' }],
+  ['/chibijump', { file: 'playground/chibijump/index.html', canonical: '/chibijump' }],
+  ['/chibijump/', { file: 'playground/chibijump/index.html', canonical: '/chibijump' }],
+  ['/chibijump/index.html', { file: 'playground/chibijump/index.html', canonical: '/chibijump' }],
+  ['/playground/chibijump', { file: 'playground/chibijump/index.html', canonical: '/chibijump' }],
+  ['/playground/chibijump/', { file: 'playground/chibijump/index.html', canonical: '/chibijump' }],
+  ['/flappychibi', { file: 'playground/flappychibi/index.html', canonical: '/flappychibi' }],
+  ['/flappychibi/', { file: 'playground/flappychibi/index.html', canonical: '/flappychibi' }],
+  ['/flappychibi/index.html', { file: 'playground/flappychibi/index.html', canonical: '/flappychibi' }],
+  ['/playground/flappychibi', { file: 'playground/flappychibi/index.html', canonical: '/flappychibi' }],
+  ['/playground/flappychibi/', { file: 'playground/flappychibi/index.html', canonical: '/flappychibi' }],
+  ['/chibidino', { file: 'playground/chibidino/index.html', canonical: '/chibidino' }],
+  ['/chibidino/', { file: 'playground/chibidino/index.html', canonical: '/chibidino' }],
+  ['/chibidino/index.html', { file: 'playground/chibidino/index.html', canonical: '/chibidino' }],
+  ['/playground/chibidino', { file: 'playground/chibidino/index.html', canonical: '/chibidino' }],
+  ['/playground/chibidino/', { file: 'playground/chibidino/index.html', canonical: '/chibidino' }],
+  ['/chibitower', { file: 'playground/chibitower/index.html', canonical: '/chibitower' }],
+  ['/chibitower/', { file: 'playground/chibitower/index.html', canonical: '/chibitower' }],
+  ['/chibitower/index.html', { file: 'playground/chibitower/index.html', canonical: '/chibitower' }],
+  ['/playground/chibitower', { file: 'playground/chibitower/index.html', canonical: '/chibitower' }],
+  ['/playground/chibitower/', { file: 'playground/chibitower/index.html', canonical: '/chibitower' }],
 ]);
 const COMMUNITY_PAGE_ROUTES = new Map([
   ['/community', 'community/illustrations.html'],
@@ -1638,6 +1727,7 @@ function isSiteAuthHost(hostname) {
     hostname === 'airi.fanairi.top' ||
     hostname === 'community.fanairi.top' ||
     hostname === 'chibi.fanairi.top' ||
+    hostname === 'playground.fanairi.top' ||
     hostname === 'account.fanairi.top'
   );
 }
@@ -1718,6 +1808,12 @@ const STATIC_MOUNTS = [
   {
     prefix: '/community/',
     base: path.join(ROOT, 'community'),
+    allowed: ASSET_EXT,
+    cache: 'no-cache',
+  },
+  {
+    prefix: '/playground/',
+    base: path.join(ROOT, 'playground'),
     allowed: ASSET_EXT,
     cache: 'no-cache',
   },
@@ -1808,10 +1904,12 @@ async function handleStatic(req, res, pathname) {
   const chibiHost = hostname === 'chibi.fanairi.top';
   const accountHost = hostname === 'account.fanairi.top';
   const docsHost = hostname === 'docs.fanairi.top';
+  const playgroundHost = hostname === 'playground.fanairi.top';
   const searchSuffix = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
   const worldFile = WORLD_PAGE_ROUTES.get(pathname);
   const communityFile = COMMUNITY_PAGE_ROUTES.get(pathname);
   const accountFile = ACCOUNT_PAGE_ROUTES.get(pathname);
+  const playgroundPage = PLAYGROUND_PAGE_ROUTES.get(pathname);
 
   const redirect = (location) => {
     res.writeHead(302, { Location: location });
@@ -1937,6 +2035,29 @@ async function handleStatic(req, res, pathname) {
     return redirect(`${NAV_ORIGIN}/`);
   }
 
+  if (playgroundHost) {
+    if (pathname === '/' || pathname === '/index.html') {
+      await serveFile(req, res, path.join(ROOT, 'playground/index.html'));
+      return true;
+    }
+    if (
+      pathname === '/playground' ||
+      pathname === '/playground/' ||
+      pathname === '/playground/index.html'
+    ) {
+      return redirect('/');
+    }
+    if (playgroundPage) {
+      await serveFile(req, res, path.join(ROOT, playgroundPage.file));
+      return true;
+    }
+    if (pathname === '/docs' || pathname.startsWith('/docs/')) {
+      return redirect(`${DOCS_ORIGIN}${docsCanonicalPath(pathname) || '/privacy'}`);
+    }
+    if (pathname === '/api' || pathname.startsWith('/api/')) return false;
+    return false;
+  }
+
   if (communityHost) {
     if (pathname === '/' || pathname === '/index.html') return redirect('/illustrations');
     if (communityFile) {
@@ -1966,6 +2087,9 @@ async function handleStatic(req, res, pathname) {
     }
     if (LEGACY_WORLD_PATHS.has(pathname) || worldFile) {
       return redirect(`${CHIBI_ORIGIN}${worldPathFor(pathname)}`);
+    }
+    if (playgroundPage) {
+      return redirect(`${PLAYGROUND_ORIGIN}${playgroundPage.canonical}`);
     }
     return redirect(`${MAIN_ORIGIN}${pathname}${searchSuffix}`);
   }
@@ -1998,6 +2122,13 @@ async function handleStatic(req, res, pathname) {
     if (!localHost) {
       const docsTarget = docsCanonicalPath(pathname);
       if (docsTarget) return redirect(`${DOCS_ORIGIN}${docsTarget}${searchSuffix}`);
+    }
+    if (playgroundPage) {
+      if (localHost) {
+        await serveFile(req, res, path.join(ROOT, playgroundPage.file));
+        return true;
+      }
+      return redirect(`${PLAYGROUND_ORIGIN}${playgroundPage.canonical}`);
     }
     if (LEGACY_COMMUNITY_PATHS.has(pathname)) {
       const target = LEGACY_COMMUNITY_PATHS.get(pathname);

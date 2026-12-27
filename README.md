@@ -28,7 +28,7 @@
 
 本网站提供以下功能：
 
-**角色资料、卡面、音乐、插画、帖子、聊天室、公告、活动、四格漫画**、**「世界」小屋**
+**角色资料、卡面、音乐、插画、帖子、聊天室、公告、活动、四格漫画**、**「世界」小屋**、**小游戏**
 
 # 功能
 
@@ -58,6 +58,14 @@
 - **消息**：社区消息页集中显示举报处理、评论和点赞通知
 - **账号**：登录、注册、昵称/简介/头像和账号安全管理
 - **友情链接**：[SekaiViewer](https://sekai.best/) [MoeSekai](https://pjsk.moe/zh-cn/) [Haruki 工具箱](https://haruki.seiunx.com/) QQ 群和爱莉 GIF表情 下载
+
+# 小游戏
+
+- **小游戏主页**：展示全部小游戏的玩法
+- **ChibiJUMP**：点击游戏区域或按空格起跳，落到左右移动的板子上不断向上；提供简单 / 普通 / 困难三档难度，板子宽度与移动速度随难度变化
+- **FlappyChibi**：FlappyBird 玩法，点击或按空格让小人向上飞，穿过管道障碍，通过障碍越多越好
+- **ChibiDino**：Chrome Dino 玩法，点击或按空格跳过地面三角障碍，同时避开头顶的倒三角障碍；小人带有行走动画，每前进 200 米奔跑速度提升一次，500 米后会偶尔出现连续两个地面尖刺
+- **叠叠乐**：点击游戏区域或按空格让左右移动的小人落下并叠到上一个小人头上，叠得越高越好；落点偏离过多或塔身失去平衡会倒塌
 
 # 「世界」小屋
 
@@ -89,6 +97,8 @@
 [![社区](https://img.shields.io/badge/社区-community.fanairi.top-99CCFF?style=for-the-badge&logo=googlechrome&logoColor=white)](https://community.fanairi.top)
 
 [![世界小屋](https://img.shields.io/badge/世界小屋-chibi.fanairi.top-33CCBB?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chibi.fanairi.top/home)
+
+[![小游戏](https://img.shields.io/badge/小游戏-playground.fanairi.top-AA99FF?style=for-the-badge&logo=googlechrome&logoColor=white)](https://playground.fanairi.top)
 
 # 贡献
 

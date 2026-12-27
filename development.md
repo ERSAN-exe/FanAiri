@@ -56,6 +56,18 @@ FanAiri/
 │     ├─ food/                角色食物图片
 │     ├─ logo/                组合 PNG Logo
 │     └─ …                    其他世界小屋素材
+├─ playground/                小游戏
+│  ├─ index.html              小游戏主页（/playground）
+│  ├─ index.js
+│  ├─ rank.html               排行榜（/playground/rank）
+│  ├─ rank.js
+│  ├─ shared.js               小人 / 场景 / 排行榜等公共绘制与交互
+│  ├─ playground.css
+│  ├─ footer.html
+│  ├─ chibijump/              ChibiJUMP（/chibijump）
+│  ├─ flappychibi/            FlappyChibi（/flappychibi）
+│  ├─ chibidino/              ChibiDino（/chibidino）
+│  └─ chibitower/             叠叠乐（/chibitower）
 ├─ admin/                     后台 CSS / JS
 ├─ assets/
 │  ├─ css/                    tokens.css · layout.css · components.css · nav.css
@@ -90,6 +102,7 @@ UsrContent/
 ├─ announcements/             公告元数据、Markdown 与图片
 ├─ covers/                    FLAC 内嵌封面缓存
 ├─ support.json               应援计数
+├─ playground-scores.json     小游戏排行榜（每游戏 / 难度保留最佳成绩）
 ├─ metrics.json               访问统计
 ├─ system-history.json        CPU / 内存 / 网络历史
 ├─ email-codes.json           邮箱验证码
@@ -161,11 +174,22 @@ res/
 | `/mychibi` | 我的小屋、服装与好感度 |
 | `/news` | 公告与赞助者名单 |
 
+## 小游戏
+
+| 路径 | 页面 |
+| --- | --- |
+| `/playground` | 小游戏主页、游戏卡片与实时预览 |
+| `/playground/rank` | 全部小游戏与难度的排行榜 |
+| `/chibijump` | ChibiJUMP（简单 / 普通 / 困难） |
+| `/flappychibi` | FlappyChibi |
+| `/chibidino` | ChibiDino|
+| `/chibitower` | 叠叠乐|
+
 ---
 
 # 架构
 
-生产环境使用八个域名，由**同一个 Node.js 进程**提供服务：
+生产环境使用九个域名，由**同一个 Node.js 进程**提供服务：
 
 ```text
 https://fanairi.top          导航页
@@ -174,6 +198,7 @@ https://airi.fanairi.top     主站
 https://community.fanairi.top 社区
 https://admin.fanairi.top    独立管理后台
 https://chibi.fanairi.top    「世界」小屋
+https://playground.fanairi.top 小游戏
 https://account.fanairi.top  登录 / 注册 / 个人账号
 https://docs.fanairi.top     文档与协议
 ```
@@ -182,9 +207,10 @@ https://docs.fanairi.top     文档与协议
 浏览器
   ├─ fanairi.top ───────────┐
   ├─ airi.fanairi.top ──────┤
-  ├─ community.fanairi.top ─┼─ Nginx ─ 127.0.0.1:3000 ─ server.mjs
-  ├─ admin.fanairi.top ─────┤                         ├─ /api/*
-  ├─ chibi.fanairi.top ─────┤                         ├─ /assets/*
+  ├─ community.fanairi.top ─┤
+  ├─ chibi.fanairi.top ─────┼─ Nginx ─ 127.0.0.1:3000 ─ server.mjs
+  ├─ playground.fanairi.top ┤                         ├─ /api/*
+  ├─ admin.fanairi.top ─────┤                         ├─ /assets/*
   ├─ account.fanairi.top ───┤                         ├─ /sekai/*
   └─ docs.fanairi.top ──────┘                         └─ UsrContent/*
 ```
@@ -315,6 +341,12 @@ http://localhost:3000/community/news       社区 · 公告
 http://localhost:3000/home                 「世界」小屋
 http://localhost:3000/mychibi              世界小屋 · 我的小屋
 http://localhost:3000/sekai/news           世界小屋 · 公告
+http://localhost:3000/playground           小游戏主页
+http://localhost:3000/playground/rank      小游戏排行榜
+http://localhost:3000/chibijump            小游戏 · ChibiJUMP
+http://localhost:3000/flappychibi          小游戏 · FlappyChibi
+http://localhost:3000/chibidino            小游戏 · ChibiDino
+http://localhost:3000/chibitower           小游戏 · 叠叠乐
 http://localhost:3000/admin/               控制后台
 http://localhost:3000/docs/privacy         用户政策
 ```
@@ -340,6 +372,7 @@ airi.fanairi.top     主站
 community.fanairi.top 社区
 admin.fanairi.top    独立后台
 chibi.fanairi.top    「世界」小屋
+playground.fanairi.top 小游戏
 ```
 
 ## 服务器初始化
@@ -387,7 +420,8 @@ sudo -u fanairi bash -lc 'npm install --omit=dev && npm run check'
 | `PUBLIC_SITE_URL` | 自动推断 | 邮件中的公开主站地址，例如 `https://airi.fanairi.top` |
 | `COMMUNITY_ORIGIN` | `https://community.fanairi.top` | 社区生产域名 |
 | `CHIBI_ORIGIN` | `https://chibi.fanairi.top` | 「世界」小屋生产域名 |
-| `SHARED_COOKIE_DOMAIN` | `.fanairi.top` | 主站、社区与世界小屋共享登录 Cookie 的域名 |
+| `PLAYGROUND_ORIGIN` | `https://playground.fanairi.top` | 小游戏生产域名 |
+| `SHARED_COOKIE_DOMAIN` | `.fanairi.top` | 主站、社区、世界小屋与小游戏共享登录 Cookie 的域名 |
 | `ADMIN_USER` | 空 | 可选的额外管理员用户名站长账号由种子数据内置 |
 | `EMAIL_CODE_SECRET` | 内置本地值 | 验证码哈希密钥，生产必须改成随机长字符串 |
 | `EMAIL_DEV_MODE` | 空 | 本地开发验证码模式生产自动忽略 |
@@ -421,6 +455,7 @@ COOKIE_SECURE=1
 PUBLIC_SITE_URL=https://airi.fanairi.top
 COMMUNITY_ORIGIN=https://community.fanairi.top
 CHIBI_ORIGIN=https://chibi.fanairi.top
+PLAYGROUND_ORIGIN=https://playground.fanairi.top
 SHARED_COOKIE_DOMAIN=.fanairi.top
 
 EMAIL_CODE_SECRET=替换成随机长字符串
@@ -580,6 +615,19 @@ server {
         return 301 https://chibi.fanairi.top$request_uri;
     }
 }
+
+server {
+    listen 80;
+    server_name playground.fanairi.top;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/html;
+    }
+
+    location / {
+        return 301 https://playground.fanairi.top$request_uri;
+    }
+}
 ```
 
 ```bash
@@ -599,6 +647,7 @@ certbot --nginx \
   -d community.fanairi.top \
   -d admin.fanairi.top \
   -d chibi.fanairi.top \
+  -d playground.fanairi.top \
   -d account.fanairi.top \
   -d docs.fanairi.top
 ```
@@ -954,6 +1003,54 @@ server {
 }
 ```
 
+### Nginx：小游戏
+
+创建小游戏配置文件
+
+```bash
+nano /etc/nginx/sites-available/fanairi-playground
+```
+
+写入以下内容
+
+```nginx
+server {
+    listen 80;
+    server_name playground.fanairi.top;
+    return 301 https://playground.fanairi.top$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name playground.fanairi.top;
+
+    ssl_certificate     /etc/letsencrypt/live/fanairi.top/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/fanairi.top/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    client_max_body_size 16m;
+    server_tokens off;
+
+    # 小游戏域名不暴露后台接口
+    location = /admin { return 404; }
+    location ^~ /admin/ { return 404; }
+    location ^~ /api/admin/ { return 404; }
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }
+}
+```
+
 ### 启用配置
 
 ```bash
@@ -965,6 +1062,9 @@ ln -sfn /etc/nginx/sites-available/fanairi-admin \
 
 ln -sfn /etc/nginx/sites-available/fanairi-chibi \
   /etc/nginx/sites-enabled/fanairi-chibi
+
+ln -sfn /etc/nginx/sites-available/fanairi-playground \
+  /etc/nginx/sites-enabled/fanairi-playground
 ```
 
 删除默认文件

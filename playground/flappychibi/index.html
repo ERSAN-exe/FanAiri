@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlappyChibi · FanAiri小游戏</title>
+  <meta name="description" content="FlappyChibi：点击或按空格让戴着竹蜻蜓的小人穿过几何障碍物">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <script src="/assets/js/boot.js"></script>
+  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261227-3">
+  <link rel="stylesheet" href="/assets/css/layout.css?v=20261212-2">
+  <link rel="stylesheet" href="/assets/css/components.css?v=20261227-3">
+  <link rel="stylesheet" href="/playground/playground.css?v=20261227-3">
+</head>
+<body data-page="flappychibi" data-shell="playground-nav" data-game="flappychibi">
+  <div id="siteHeaderMount"></div>
+  <main id="mainContent">
+    <section class="section playground-game-page">
+      <div class="container">
+        <header class="section-head playground-game-page-head" data-reveal>
+          <div>
+            <span class="eyebrow">CHIBI FLY</span>
+            <h1>FlappyChibi</h1>
+            <p class="section-sub">小人能飞。。。。。</p>
+          </div>
+        </header>
+        <div class="playground-game-layout">
+          <div class="playground-game-frame">
+            <div class="playground-stage" id="gameStage" role="application" aria-label="FlappyChibi游戏区域">
+              <canvas id="gameCanvas"></canvas>
+              <svg class="playground-copter" id="chibiCopter" viewBox="0 0 80 40" aria-hidden="true" hidden>
+                <rect x="37.5" y="15" width="5" height="23" rx="2.5" fill="#9c7358"/>
+                <circle cx="40" cy="15" r="5" fill="#ffd76a" stroke="#c98f2e" stroke-width="1.5"/>
+                <ellipse cx="40" cy="10" rx="34" ry="6" fill="rgba(122, 213, 200, 0.82)" stroke="rgba(255,255,255,0.9)" stroke-width="2"/>
+                <ellipse cx="40" cy="10" rx="12" ry="3.6" fill="rgba(255,255,255,0.65)"/>
+                <path d="M22 10 Q40 3 58 10" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="1.5"/>
+              </svg>
+              <div class="playground-hud">
+                <div class="playground-hud-right">
+                  <span class="playground-hud-chip"> <strong id="hudScore">0</strong> / 最佳记录： <strong id="hudBest">0</strong></span>
+                </div>
+              </div>
+              <div class="playground-stage-overlay" id="gameOverlay">
+                <div class="playground-overlay-card">
+                  <h2 id="overlayTitle">准备起飞</h2>
+                  <p id="overlayText">正在准备小人和场景…</p>
+                  <div class="playground-overlay-actions" id="overlayActions"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <aside class="playground-game-side">
+            <div class="playground-side-card">
+              <h2>玩法说明</h2>
+              <p>点击游戏区域或按空格，小人就会扇动竹蜻蜓向上飞 穿过几何图形障碍物，不要让小人碰到障碍或落到地面！</p>
+              <ul>
+                <li>经典的FlappyBird玩法！</li>
+              </ul>
+            </div>
+            <div class="playground-side-actions">
+              <button class="btn btn-ghost" id="restartBtn" type="button">重新开始</button>
+              <button class="btn btn-ghost" id="rankBtn" type="button">查看排行榜</button>
+              <a class="btn btn-ghost" href="/playground" data-playground-home>← 返回小游戏</a>
+            </div>
+            <div class="playground-side-card">
+              <h3>当前小人</h3>
+              <p id="chibiInfo">—</p>
+              <a class="btn btn-ghost" href="/mychibi" data-sekai-my>前往世界小屋更换角色</a>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="siteFooterMount"></div>
+  <script src="/assets/js/shell.js?v=20261227-3"></script>
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js?v=20261222-2"></script>
+  <script src="/assets/js/auth.js?v=20261222-2"></script>
+  <script src="/assets/js/chibi.js?v=20261227-3"></script>
+  <script src="/playground/shared.js?v=20261227-3"></script>
+  <script src="/playground/flappychibi/game.js?v=20261227-1"></script>
+  <script src="/assets/js/site-version.js?v=20261227-3"></script>
+</body>
+</html>

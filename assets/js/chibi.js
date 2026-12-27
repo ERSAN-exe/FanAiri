@@ -313,7 +313,7 @@
     return null;
   }
 
-  function createPixiApp(width, height, autoStart = true) {
+  function createPixiApp(width, height, autoStart = true, extraOptions = {}) {
     const base = {
       width,
       height,
@@ -322,6 +322,7 @@
       autoDensity: true,
       resolution: Math.min(window.devicePixelRatio || 1, 2),
       autoStart,
+      ...extraOptions,
     };
     try {
       return new PIXI.Application(base);
@@ -2256,7 +2257,309 @@
     });
   }
 
+  const GAME_SPRITE_WIDTH = 240;
+  const GAME_SPRITE_HEIGHT = 280;
+  const GAME_SPRITE_PADDING = 18;
+  const gameSpriteCache = new Map();
+  const gameSpritePending = new Map();
+  const gameSpriteTriggered = new Set();
+  const gameSpriteFrameCache = new Map();
+  const gameSpriteFramePending = new Map();
+  const gameSpriteFrameTriggered = new Set();
+  const GAME_SPRITE_DEFAULT_FRAMES = 8;
+
+  function gameSpriteKey(spineName, animation) {
+    return `${spineName}|${animation || 'idle'}`;
+  }
+
+  function gameSpriteFrameKey(spineName, animation, frameCount) {
+    return `${gameSpriteKey(spineName, animation)}|frames:${frameCount}`;
+  }
+
+  function normalizeGameFrameCount(frameCount) {
+    const count = Math.floor(Number(frameCount) || GAME_SPRITE_DEFAULT_FRAMES);
+    return Math.max(2, Math.min(12, count));
+  }
+
+  function normalizeGameSpine(spine) {
+    return String(spine || '').trim() || COSTUME_BY_ID.get('normal')?.spine || COSTUMES[0].spine;
+  }
+
+  async function renderGameSprite({ characterId = AIRI_ID, spine = '', costume = '', animation = 'idle' } = {}) {
+    await ensurePixi();
+    await loadCharacters();
+    const entry = { characterId, spine, costume };
+    const character = characterForEntry(entry);
+    const costumeInfo = costumeForEntry(entry);
+    const spineName = costumeInfo.spine;
+    const safeAnimation = String(animation || 'idle');
+    const key = gameSpriteKey(spineName, safeAnimation);
+    if (gameSpriteCache.has(key)) return gameSpriteCache.get(key);
+    if (gameSpritePending.has(key)) return gameSpritePending.get(key);
+    const promise = (async () => {
+      const data = await getSpineData(spineName);
+      const prefix =
+        {
+          cool: 'm_cool_',
+          happy: 'm_happy_',
+          pure: 'm_pure_',
+          normal: 'm_normal_',
+        }[character.personality] || ANIM_PREFIX;
+      const idleAnimation =
+        animName(data, 'idle', prefix) || data.animations[0]?.name;
+      const animationName = animName(data, safeAnimation, prefix) || idleAnimation;
+      const app = createPixiApp(GAME_SPRITE_WIDTH, GAME_SPRITE_HEIGHT, false, {
+        preserveDrawingBuffer: true,
+      });
+      const spineInstance = new PIXI.spine.Spine(data);
+      spineInstance.state.data.defaultMix = 0;
+      if (idleAnimation) spineInstance.state.setAnimation(0, idleAnimation, true);
+      spineInstance.update(0.05);
+      // 所有表情/动作共用 idle 的缩放与脚底锚点，避免切换表情时小人被拉伸或忽大忽小
+      const referenceBounds = spineInstance.getBounds();
+      const scale = Math.min(
+        (GAME_SPRITE_WIDTH - GAME_SPRITE_PADDING * 2) / Math.max(1, referenceBounds.width),
+        (GAME_SPRITE_HEIGHT - GAME_SPRITE_PADDING * 2) / Math.max(1, referenceBounds.height),
+      );
+      const referenceCenterX = referenceBounds.x + referenceBounds.width / 2;
+      const referenceBottom = referenceBounds.y + referenceBounds.height;
+      if (animationName && animationName !== idleAnimation) {
+        spineInstance.state.setAnimation(0, animationName, true);
+        spineInstance.update(0.35);
+      }
+      spineInstance.scale.set(scale);
+      spineInstance.x = GAME_SPRITE_WIDTH / 2 - referenceCenterX * scale;
+      spineInstance.y = GAME_SPRITE_HEIGHT - GAME_SPRITE_PADDING - referenceBottom * scale;
+      app.stage.addChild(spineInstance);
+      app.render();
+      // 直接复制完整的 renderer canvas（240x280 逻辑尺寸），不要使用 extract.canvas：
+      // extract.canvas 会按 Spine 包围盒裁剪成不同宽高比，再缩放到 240x280 会导致小人被压扁
+      const raw = document.createElement('canvas');
+      raw.width = GAME_SPRITE_WIDTH;
+      raw.height = GAME_SPRITE_HEIGHT;
+      const rawCtx = raw.getContext('2d', { willReadFrequently: true });
+      rawCtx.drawImage(app.view, 0, 0, raw.width, raw.height);
+      const pixels = rawCtx.getImageData(0, 0, raw.width, raw.height).data;
+      let contentBottom = -1;
+      for (let y = raw.height - 1; y >= 0 && contentBottom < 0; y -= 1) {
+        for (let x = 0; x < raw.width; x += 1) {
+          if (pixels[(y * raw.width + x) * 4 + 3] > 16) {
+            contentBottom = y;
+            break;
+          }
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = GAME_SPRITE_WIDTH;
+      canvas.height = GAME_SPRITE_HEIGHT;
+      const shift =
+        contentBottom >= 0 ? GAME_SPRITE_HEIGHT - GAME_SPRITE_PADDING - contentBottom : 0;
+      canvas.getContext('2d').drawImage(raw, 0, shift);
+      app.destroy(true, { children: true, texture: false, baseTexture: false });
+      return canvas;
+    })();
+    gameSpritePending.set(key, promise);
+    try {
+      const canvas = await promise;
+      gameSpriteCache.set(key, canvas);
+      return canvas;
+    } finally {
+      gameSpritePending.delete(key);
+    }
+  }
+
+  async function renderGameSpriteFrames({
+    characterId = AIRI_ID,
+    spine = '',
+    costume = '',
+    animation = 'walk',
+    frameCount = GAME_SPRITE_DEFAULT_FRAMES,
+  } = {}) {
+    await ensurePixi();
+    await loadCharacters();
+    const entry = { characterId, spine, costume };
+    const character = characterForEntry(entry);
+    const costumeInfo = costumeForEntry(entry);
+    const spineName = costumeInfo.spine;
+    const safeAnimation = String(animation || 'walk');
+    const safeFrames = normalizeGameFrameCount(frameCount);
+    const key = gameSpriteFrameKey(spineName, safeAnimation, safeFrames);
+    if (gameSpriteFrameCache.has(key)) return gameSpriteFrameCache.get(key);
+    if (gameSpriteFramePending.has(key)) return gameSpriteFramePending.get(key);
+    const promise = (async () => {
+      const data = await getSpineData(spineName);
+      const prefix =
+        {
+          cool: 'm_cool_',
+          happy: 'm_happy_',
+          pure: 'm_pure_',
+          normal: 'm_normal_',
+        }[character.personality] || ANIM_PREFIX;
+      const idleAnimation =
+        animName(data, 'idle', prefix) || data.animations[0]?.name;
+      const animationName = animName(data, safeAnimation, prefix) || idleAnimation;
+      const app = createPixiApp(GAME_SPRITE_WIDTH, GAME_SPRITE_HEIGHT, false, {
+        preserveDrawingBuffer: true,
+      });
+      try {
+        const spineInstance = new PIXI.spine.Spine(data);
+        spineInstance.state.data.defaultMix = 0;
+        if (idleAnimation) spineInstance.state.setAnimation(0, idleAnimation, true);
+        spineInstance.update(0.05);
+        // 与单帧精灵共用 idle 参考缩放与脚底锚点，保证动作切换时尺寸一致
+        const referenceBounds = spineInstance.getBounds();
+        const scale = Math.min(
+          (GAME_SPRITE_WIDTH - GAME_SPRITE_PADDING * 2) / Math.max(1, referenceBounds.width),
+          (GAME_SPRITE_HEIGHT - GAME_SPRITE_PADDING * 2) / Math.max(1, referenceBounds.height),
+        );
+        const referenceCenterX = referenceBounds.x + referenceBounds.width / 2;
+        const referenceBottom = referenceBounds.y + referenceBounds.height;
+        spineInstance.scale.set(scale);
+        spineInstance.x = GAME_SPRITE_WIDTH / 2 - referenceCenterX * scale;
+        spineInstance.y = GAME_SPRITE_HEIGHT - GAME_SPRITE_PADDING - referenceBottom * scale;
+        app.stage.addChild(spineInstance);
+        if (animationName) {
+          spineInstance.state.setAnimation(0, animationName, true);
+          spineInstance.update(0);
+        }
+        const animationEntry = data.animations.find((item) => item.name === animationName);
+        const rawDuration = Number(animationEntry?.duration);
+        const duration = Number.isFinite(rawDuration) && rawDuration > 0.05 ? rawDuration : 0.9;
+        const raw = document.createElement('canvas');
+        raw.width = GAME_SPRITE_WIDTH;
+        raw.height = GAME_SPRITE_HEIGHT;
+        const rawCtx = raw.getContext('2d', { willReadFrequently: true });
+        const rawFrames = [];
+        for (let index = 0; index < safeFrames; index += 1) {
+          app.render();
+          rawCtx.clearRect(0, 0, raw.width, raw.height);
+          rawCtx.drawImage(app.view, 0, 0, raw.width, raw.height);
+          const copy = document.createElement('canvas');
+          copy.width = GAME_SPRITE_WIDTH;
+          copy.height = GAME_SPRITE_HEIGHT;
+          copy.getContext('2d').drawImage(raw, 0, 0);
+          rawFrames.push(copy);
+          if (index < safeFrames - 1) spineInstance.update(duration / safeFrames);
+        }
+        // 整组帧使用同一底部偏移，保留行走时的上下起伏并让脚底落在 padding 上
+        const firstCtx = rawFrames[0]?.getContext('2d', { willReadFrequently: true });
+        const pixels = firstCtx?.getImageData(0, 0, GAME_SPRITE_WIDTH, GAME_SPRITE_HEIGHT).data;
+        let contentBottom = -1;
+        if (pixels) {
+          for (let y = GAME_SPRITE_HEIGHT - 1; y >= 0 && contentBottom < 0; y -= 1) {
+            for (let x = 0; x < GAME_SPRITE_WIDTH; x += 1) {
+              if (pixels[(y * GAME_SPRITE_WIDTH + x) * 4 + 3] > 16) {
+                contentBottom = y;
+                break;
+              }
+            }
+          }
+        }
+        const shift =
+          contentBottom >= 0 ? GAME_SPRITE_HEIGHT - GAME_SPRITE_PADDING - contentBottom : 0;
+        const frames = rawFrames.map((source) => {
+          const canvas = document.createElement('canvas');
+          canvas.width = GAME_SPRITE_WIDTH;
+          canvas.height = GAME_SPRITE_HEIGHT;
+          canvas.getContext('2d').drawImage(source, 0, shift);
+          return canvas;
+        });
+        return { frames, duration };
+      } finally {
+        app.destroy(true, { children: true, texture: false, baseTexture: false });
+      }
+    })();
+    gameSpriteFramePending.set(key, promise);
+    try {
+      const result = await promise;
+      gameSpriteFrameCache.set(key, result);
+      return result;
+    } finally {
+      gameSpriteFramePending.delete(key);
+    }
+  }
+
+  function getGameSpriteFrames({
+    characterId = AIRI_ID,
+    spine = '',
+    costume = '',
+    animation = 'walk',
+    frameCount = GAME_SPRITE_DEFAULT_FRAMES,
+  } = {}) {
+    const spineName = normalizeGameSpine(spine);
+    const safeAnimation = String(animation || 'walk');
+    const safeFrames = normalizeGameFrameCount(frameCount);
+    const key = gameSpriteFrameKey(spineName, safeAnimation, safeFrames);
+    if (gameSpriteFrameCache.has(key)) return gameSpriteFrameCache.get(key);
+    if (!gameSpriteFrameTriggered.has(key)) {
+      gameSpriteFrameTriggered.add(key);
+      renderGameSpriteFrames({
+        characterId,
+        spine: spineName,
+        costume,
+        animation: safeAnimation,
+        frameCount: safeFrames,
+      })
+        .catch(() => {})
+        .finally(() => gameSpriteFrameTriggered.delete(key));
+    }
+    return null;
+  }
+
+  function getGameSprite({ characterId = AIRI_ID, spine = '', costume = '', animation = 'idle' } = {}) {
+    const spineName = normalizeGameSpine(spine);
+    const safeAnimation = String(animation || 'idle');
+    const key = gameSpriteKey(spineName, safeAnimation);
+    if (gameSpriteCache.has(key)) return gameSpriteCache.get(key);
+    if (!gameSpriteTriggered.has(key)) {
+      gameSpriteTriggered.add(key);
+      renderGameSprite({ characterId, spine: spineName, costume, animation: safeAnimation })
+        .catch(() => {})
+        .finally(() => gameSpriteTriggered.delete(key));
+    }
+    return null;
+  }
+
+  async function preloadGameSprites(list = []) {
+    const items = Array.isArray(list) ? list.filter(Boolean) : [];
+    if (!items.length) return [];
+    const results = [];
+    for (const item of items) {
+      try {
+        results.push({ status: 'fulfilled', value: await renderGameSprite(item) });
+      } catch (reason) {
+        results.push({ status: 'rejected', reason });
+      }
+    }
+    return results;
+  }
+
+  async function preloadGameSpriteFrames(list = []) {
+    const items = Array.isArray(list) ? list.filter(Boolean) : [];
+    if (!items.length) return [];
+    const results = [];
+    for (const item of items) {
+      try {
+        results.push({ status: 'fulfilled', value: await renderGameSpriteFrames(item) });
+      } catch (reason) {
+        results.push({ status: 'rejected', reason });
+      }
+    }
+    return results;
+  }
+
   syncSiteLinks();
 
-  FA.chibi = { mountHome, mountPage, mountSekai, unmount };
+  FA.chibi = {
+    mountHome,
+    mountPage,
+    mountSekai,
+    unmount,
+    renderGameSprite,
+    renderGameSpriteFrames,
+    getGameSprite,
+    getGameSpriteFrames,
+    preloadGameSprites,
+    preloadGameSpriteFrames,
+  };
 })();

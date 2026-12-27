@@ -285,7 +285,7 @@
   }
 
   function isSpaUrl(url) {
-    return SITE_PAGES.has(normalizePath(url.pathname));
+    return url.origin === window.location.origin && SITE_PAGES.has(normalizePath(url.pathname));
   }
 
   function pageNameFromDoc(doc) {
