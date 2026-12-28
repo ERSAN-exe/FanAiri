@@ -130,7 +130,7 @@
   const navLinks = renderNavLinks(navItems);
   const drawerNavItems =
     playgroundNavMode && navItems.length
-      ? navItems.map((item, index) => (index === 0 ? { ...item, label: '← 返回小游戏' } : item))
+      ? navItems.map((item, index) => (index === 0 ? { ...item, label: '小游戏' } : item))
       : navItems;
   const drawerNavLinks = renderNavLinks(drawerNavItems);
   const background = `

@@ -217,16 +217,26 @@
     ctx.closePath();
   }
 
-  function drawCloud(ctx, x, y, scale, color) {
+  function drawCloud(ctx, x, y, scale, color, outline = 'rgba(116,104,114,0.52)') {
     ctx.save();
-    ctx.fillStyle = color;
-    ctx.globalAlpha = 0.86;
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
     ctx.beginPath();
-    ctx.ellipse(x, y, 38 * scale, 20 * scale, 0, 0, Math.PI * 2);
-    ctx.ellipse(x + 28 * scale, y - 8 * scale, 28 * scale, 20 * scale, 0, 0, Math.PI * 2);
-    ctx.ellipse(x - 30 * scale, y - 2 * scale, 25 * scale, 16 * scale, 0, 0, Math.PI * 2);
-    ctx.ellipse(x + 8 * scale, y + 7 * scale, 30 * scale, 14 * scale, 0, 0, Math.PI * 2);
+    ctx.moveTo(-34, 14);
+    ctx.bezierCurveTo(-48, 14, -50, -4, -34, -7);
+    ctx.bezierCurveTo(-32, -22, -13, -25, -4, -13);
+    ctx.bezierCurveTo(5, -31, 31, -31, 34, -8);
+    ctx.bezierCurveTo(49, -8, 51, 14, 33, 14);
+    ctx.closePath();
+    ctx.globalAlpha = 0.76;
+    ctx.fillStyle = color;
     ctx.fill();
+    ctx.globalAlpha = 0.62;
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 4.5;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -269,11 +279,14 @@
           ? '#c2c9e3'
           : '#e8edf2'
         : palette.cloud;
+    const cloudOutline =
+      atmo.time === 'night' ? 'rgba(225,232,255,0.62)' : 'rgba(116,104,114,0.52)';
+    const cloudBand = Math.min(height, Math.max(width, 360));
     for (let i = 0; i < 4; i += 1) {
       const drift = ((time * (7 + i * 2) + i * 140) % (width + 180)) - 90;
       const cloudX = i % 2 === 0 ? drift : width - drift;
-      const cloudY = height * (0.14 + (i % 3) * 0.065);
-      drawCloud(ctx, cloudX, cloudY, 0.7 + (i % 2) * 0.22, cloudTint);
+      const cloudY = cloudBand * (0.14 + (i % 3) * 0.065);
+      drawCloud(ctx, cloudX, cloudY, 0.7 + (i % 2) * 0.22, cloudTint, cloudOutline);
     }
     if (atmo.weather === 'cloudy' && atmo.time !== 'night') {
       ctx.fillStyle = 'rgba(120, 130, 150, 0.14)';
@@ -472,6 +485,15 @@
         spine,
         costume: costume?.costume,
         animation,
+      });
+    }
+    // 全角色游玩时新服装的对应表情可能仍在生成；先用 idle 占位，避免小人短暂消失
+    if (!sprite && animation !== 'idle') {
+      sprite = FA.chibi?.getGameSprite?.({
+        characterId: ch.id,
+        spine,
+        costume: costume?.costume,
+        animation: 'idle',
       });
     }
     if (!sprite) return;

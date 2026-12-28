@@ -6,12 +6,12 @@
   const DIFFICULTY = 'normal';
   const GRAVITY = 2300;
   const LAYER_RATIO = 62;
-  const SHOT_WIDTH = 1080;
   const SHOT_SCALE = 2.4;
   const SHOT_MAX_TOWER_PIXELS = 1280;
+  const SHOT_MIN_CHIBI_HEIGHT = 48;
   const SHOT_SKY_MARGIN = 180;
   const SHOT_GROUND_BAND = 160;
-  const SHOT_SIDE_MARGIN = 96;
+  const SHOT_SIDE_MARGIN = 24;
   const JUDGMENT_STYLES = {
     PERFECT: { from: '#8ff1ff', mid: '#ffb8e8', to: '#fff1a6' },
     GREAT: { from: '#b18cff', mid: '#ff9de0', to: '#ffc4f0' },
@@ -28,6 +28,7 @@
   let profile = null;
   let character = null;
   let characters = [];
+  let towerVariants = [];
   let atmosphere = P.randomAtmosphere();
   let state = null;
   let running = false;
@@ -103,11 +104,46 @@
     }
   }
 
+  function buildTowerVariants() {
+    const variants = [];
+    const seen = new Set();
+    const addVariant = (ch, costumeIndex = 0) => {
+      if (!ch) return;
+      const costumes =
+        Array.isArray(ch.costumes) && ch.costumes.length ? ch.costumes : [{ spine: '' }];
+      const index = Math.abs(Number(costumeIndex) || 0) % costumes.length;
+      const key = `${ch.id}|${index}|${costumes[index]?.spine || ''}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      variants.push({ character: ch, costumeIndex: index });
+    };
+    addVariant(profile?.character || character, profile?.costumeIndex || 0);
+    const list =
+      Array.isArray(characters) && characters.length ? characters : [character].filter(Boolean);
+    for (const ch of list) {
+      const costumes =
+        Array.isArray(ch.costumes) && ch.costumes.length ? ch.costumes : [{ spine: '' }];
+      for (let index = 0; index < costumes.length; index += 1) {
+        addVariant(ch, index);
+      }
+    }
+    return variants.length
+      ? variants
+      : [{ character, costumeIndex: profile?.costumeIndex || 0 }];
+  }
+
   function randomStackChibi() {
-    const list = characters.length ? characters : [character];
-    const picked = list[Math.floor(Math.random() * list.length)] || character;
-    const costumeIndex = Math.floor(Math.random() * Math.max(1, picked.costumes.length));
-    return { character: picked, costumeIndex, x: width / 2, y: 0, expression: 'normal' };
+    const list = towerVariants.length
+      ? towerVariants
+      : [{ character, costumeIndex: profile?.costumeIndex || 0 }];
+    const picked = list[Math.floor(Math.random() * list.length)] || list[0];
+    return {
+      character: picked.character,
+      costumeIndex: picked.costumeIndex,
+      x: width / 2,
+      y: 0,
+      expression: 'normal',
+    };
   }
 
   function preloadPendingSprites(pending) {
@@ -297,37 +333,39 @@
     const minX = Math.min(...xs);
     const maxX = Math.max(...xs);
     const centerX = (minX + maxX) / 2;
-    // 固定输出宽度与缩放规则，导出尺寸只由塔的层数决定，不受设备屏幕 / DPR 影响
-    const scale = Math.max(
-      0.2,
-      Math.min(SHOT_SCALE, SHOT_MAX_TOWER_PIXELS / towerHeightUnits),
+    // 固定缩放规则；窄幅画布宽度仅按小人与塔的横向偏移 + 少量边距计算
+    const minScale = SHOT_MIN_CHIBI_HEIGHT / Math.max(1, metrics.height);
+    const scale = Math.min(
+      SHOT_SCALE,
+      Math.max(minScale, SHOT_MAX_TOWER_PIXELS / towerHeightUnits),
+    );
+    const chibiHalfWidthUnits = metrics.height * 0.38;
+    const contentHalfWidth =
+      Math.max(chibiHalfWidthUnits, (maxX - minX) / 2 + chibiHalfWidthUnits);
+    const shotWidth = Math.max(
+      1,
+      Math.ceil(contentHalfWidth * 2 * scale + SHOT_SIDE_MARGIN * 2),
     );
     const shotHeight = Math.ceil(
       SHOT_SKY_MARGIN + towerHeightUnits * scale + SHOT_GROUND_BAND,
     );
     const shotCanvas = document.createElement('canvas');
-    shotCanvas.width = SHOT_WIDTH;
+    shotCanvas.width = shotWidth;
     shotCanvas.height = shotHeight;
     const shotCtx = shotCanvas.getContext('2d');
     if (!shotCtx) return null;
     const groundRatio = (shotHeight - SHOT_GROUND_BAND) / shotHeight;
     const backgroundGroundY = P.drawGameBackground(
       shotCtx,
-      SHOT_WIDTH,
+      shotWidth,
       shotHeight,
       atmosphere,
       visualTime,
       { groundRatio },
     );
-    const maxOffsetX = SHOT_WIDTH / 2 - SHOT_SIDE_MARGIN;
-    const horizontalHalf = Math.max(
-      1,
-      (maxX - minX) / 2 + metrics.bodyHalfWidth,
-    );
-    const horizontalScale = Math.min(scale, maxOffsetX / horizontalHalf);
     tower.forEach((entry, index) => {
       P.drawChibi(shotCtx, {
-        x: SHOT_WIDTH / 2 + ((Number(entry.x) || 0) - centerX) * horizontalScale,
+        x: shotWidth / 2 + ((Number(entry.x) || 0) - centerX) * scale,
         y: backgroundGroundY - index * LAYER_RATIO * scale,
         scale,
         character: entry.character || character,
@@ -584,6 +622,7 @@
     const info = $('#chibiInfo');
     if (info) info.textContent = `${character.name} · ${profile.costume?.costume || '校服'}`;
     await P.preloadProfileSprites(profile, ['idle', 'surprise']);
+    towerVariants = buildTowerVariants();
     best = await P.bestFor(GAME_ID, DIFFICULTY);
     fitStage();
     createState();

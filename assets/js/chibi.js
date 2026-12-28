@@ -2266,7 +2266,68 @@
   const gameSpriteFrameCache = new Map();
   const gameSpriteFramePending = new Map();
   const gameSpriteFrameTriggered = new Set();
+  const gameSpinePins = new Map();
   const GAME_SPRITE_DEFAULT_FRAMES = 8;
+
+  function pinGameSpine(spineName) {
+    if (!spineName) return;
+    gameSpinePins.set(spineName, (gameSpinePins.get(spineName) || 0) + 1);
+  }
+
+  async function disposeGameSpineSource(spineName) {
+    if (!spineName || state.mode) return;
+    const base = spineBase(spineName);
+    const key = `${base}/${spineName}`;
+    spineDataCache.delete(key);
+    const atlasPromise = atlasCache.get(key);
+    atlasCache.delete(key);
+    if (!atlasPromise) return;
+    let atlas = null;
+    try {
+      atlas = await atlasPromise;
+    } catch {
+      return;
+    }
+    const pages = Array.isArray(atlas?.pages) ? atlas.pages : [];
+    for (const page of pages) {
+      const baseTexture = page?.baseTexture;
+      if (!baseTexture) continue;
+      try {
+        baseTexture.dispose?.();
+      } catch {
+        /* ignore */
+      }
+      try {
+        if (!baseTexture.destroyed) baseTexture.destroy?.();
+      } catch {
+        /* ignore */
+      }
+    }
+    try {
+      atlas?.dispose?.();
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function unpinGameSpine(spineName) {
+    if (!spineName) return;
+    const next = (gameSpinePins.get(spineName) || 1) - 1;
+    if (next > 0) {
+      gameSpinePins.set(spineName, next);
+      return;
+    }
+    gameSpinePins.delete(spineName);
+    disposeGameSpineSource(spineName).catch(() => {});
+  }
+
+  function resolveGameSpineName({ characterId = AIRI_ID, spine = '', costume = '' } = {}) {
+    try {
+      return costumeForEntry({ characterId, spine, costume }).spine;
+    } catch {
+      return normalizeGameSpine(spine);
+    }
+  }
 
   function gameSpriteKey(spineName, animation) {
     return `${spineName}|${animation || 'idle'}`;
@@ -2296,6 +2357,7 @@
     const key = gameSpriteKey(spineName, safeAnimation);
     if (gameSpriteCache.has(key)) return gameSpriteCache.get(key);
     if (gameSpritePending.has(key)) return gameSpritePending.get(key);
+    pinGameSpine(spineName);
     const promise = (async () => {
       const data = await getSpineData(spineName);
       const prefix =
@@ -2357,7 +2419,9 @@
       canvas.getContext('2d').drawImage(raw, 0, shift);
       app.destroy(true, { children: true, texture: false, baseTexture: false });
       return canvas;
-    })();
+    })().finally(() => {
+      unpinGameSpine(spineName);
+    });
     gameSpritePending.set(key, promise);
     try {
       const canvas = await promise;
@@ -2386,6 +2450,7 @@
     const key = gameSpriteFrameKey(spineName, safeAnimation, safeFrames);
     if (gameSpriteFrameCache.has(key)) return gameSpriteFrameCache.get(key);
     if (gameSpriteFramePending.has(key)) return gameSpriteFramePending.get(key);
+    pinGameSpine(spineName);
     const promise = (async () => {
       const data = await getSpineData(spineName);
       const prefix =
@@ -2468,7 +2533,9 @@
       } finally {
         app.destroy(true, { children: true, texture: false, baseTexture: false });
       }
-    })();
+    })().finally(() => {
+      unpinGameSpine(spineName);
+    });
     gameSpriteFramePending.set(key, promise);
     try {
       const result = await promise;
@@ -2520,15 +2587,35 @@
     return null;
   }
 
+  function groupGameSpriteItemsBySpine(items) {
+    const groups = new Map();
+    for (const item of items) {
+      const spineName = resolveGameSpineName(item);
+      const group = groups.get(spineName);
+      if (group) group.push(item);
+      else groups.set(spineName, [item]);
+    }
+    return groups;
+  }
+
   async function preloadGameSprites(list = []) {
     const items = Array.isArray(list) ? list.filter(Boolean) : [];
     if (!items.length) return [];
+    await loadCharacters().catch(() => {});
     const results = [];
-    for (const item of items) {
+    for (const [spineName, groupItems] of groupGameSpriteItemsBySpine(items)) {
+      // 同一 Spine 的多个表情一起生成，全部完成后再释放图集/骨骼源缓存
+      pinGameSpine(spineName);
       try {
-        results.push({ status: 'fulfilled', value: await renderGameSprite(item) });
-      } catch (reason) {
-        results.push({ status: 'rejected', reason });
+        for (const item of groupItems) {
+          try {
+            results.push({ status: 'fulfilled', value: await renderGameSprite(item) });
+          } catch (reason) {
+            results.push({ status: 'rejected', reason });
+          }
+        }
+      } finally {
+        unpinGameSpine(spineName);
       }
     }
     return results;
@@ -2537,12 +2624,20 @@
   async function preloadGameSpriteFrames(list = []) {
     const items = Array.isArray(list) ? list.filter(Boolean) : [];
     if (!items.length) return [];
+    await loadCharacters().catch(() => {});
     const results = [];
-    for (const item of items) {
+    for (const [spineName, groupItems] of groupGameSpriteItemsBySpine(items)) {
+      pinGameSpine(spineName);
       try {
-        results.push({ status: 'fulfilled', value: await renderGameSpriteFrames(item) });
-      } catch (reason) {
-        results.push({ status: 'rejected', reason });
+        for (const item of groupItems) {
+          try {
+            results.push({ status: 'fulfilled', value: await renderGameSpriteFrames(item) });
+          } catch (reason) {
+            results.push({ status: 'rejected', reason });
+          }
+        }
+      } finally {
+        unpinGameSpine(spineName);
       }
     }
     return results;
