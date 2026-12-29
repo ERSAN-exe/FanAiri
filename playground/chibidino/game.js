@@ -18,7 +18,8 @@
   const GAP_COEFFICIENT = 0.6;
   const MAX_GAP_COEFFICIENT = 1.5;
   const MAX_OBSTACLE_DUPLICATION = 2;
-  const MAX_OBSTACLE_LENGTH = 3;
+  const SPAWN_PACE_STEP_REDUCTION = 0.08;
+  const MIN_SPAWN_PACE_FACTOR = 0.55;
   const OBSTACLE_TYPES = [
     {
       type: 'CACTUS_SMALL',
@@ -166,9 +167,14 @@
     return available[Math.floor(Math.random() * available.length)];
   }
 
-  function obstacleGap(width, minGap, speedUnits) {
+  function obstacleGap(width, minGap, speedUnits, paceLevel = 0) {
     // Chrome Dino 原版间隔公式：width * speed + minGap * GAP_COEFFICIENT，最大为最小值 1.5 倍
-    const min = Math.round(width * speedUnits + minGap * GAP_COEFFICIENT);
+    // 每 200 米额外缩短障碍物刷新间隔，让障碍出现速度同步加快
+    const paceFactor = Math.max(
+      MIN_SPAWN_PACE_FACTOR,
+      1 - Math.max(0, paceLevel) * SPAWN_PACE_STEP_REDUCTION,
+    );
+    const min = Math.round((width * speedUnits + minGap * GAP_COEFFICIENT) * paceFactor);
     const max = Math.round(min * MAX_GAP_COEFFICIENT);
     return randomInt(min, Math.max(min, max));
   }
@@ -176,18 +182,18 @@
   function addObstacle(x, speed = state.speed) {
     const speedUnits = speed / DINO_SPEED_UNIT;
     const type = pickObstacleType(speedUnits);
-    let size = 1;
-    if (!type.overhead) {
-      size = randomInt(1, MAX_OBSTACLE_LENGTH);
-      if (size > 1 && speedUnits < type.multipleSpeed) size = 1;
-    }
-    const width = type.width * size;
+    // 地面障碍物只显示单个三角形，不再生成多连组
+    const size = 1;
+    const width = type.width;
     const height = type.height;
     state.obstacleHistory.push(type.type);
     if (state.obstacleHistory.length > MAX_OBSTACLE_DUPLICATION + 2) {
       state.obstacleHistory.shift();
     }
-    const gap = obstacleGap(width, type.minGap, speedUnits);
+    const paceLevel = Math.floor(
+      state.distance / PIXELS_PER_METER / SPEED_STEP_METERS,
+    );
+    const gap = obstacleGap(width, type.minGap, speedUnits, paceLevel);
     if (type.overhead) {
       const metrics = P.chibiMetrics(state.chibi.scale);
       return {

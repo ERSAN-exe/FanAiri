@@ -1,14 +1,16 @@
 (function () {
   const FA = (window.FA = window.FA || {});
-  const { $, el, toast, openDialog, closeDialog } = FA.ui;
+  const { $, el, toast } = FA.ui;
   const P = FA.playground;
   const GAME_ID = 'chibijump';
-  const GAME = P.GAMES[GAME_ID];
-  const DIFF_CONFIG = {
-    easy: { boardWidth: 132, speed: 0.9, gap: 78 },
-    normal: { boardWidth: 104, speed: 1.35, gap: 78 },
-    hard: { boardWidth: 78, speed: 1.85, gap: 82 },
-  };
+  const DIFFICULTY = 'normal';
+  const PLATFORM_GAP = 78;
+  const BASE_BOARD_WIDTH = 112;
+  const MIN_BOARD_WIDTH = 48;
+  const BOARD_WIDTH_STEP = 2.2;
+  const BASE_BOARD_SPEED = 1.3;
+  const MAX_BOARD_SPEED = 4;
+  const BOARD_SPEED_STEP = 0.055;
   let canvas;
   let stage;
   let ctx;
@@ -18,8 +20,7 @@
   let profile = null;
   let character = null;
   let atmosphere = P.randomAtmosphere();
-  let difficultyId = 'normal';
-  let bestByDifficulty = { easy: 0, normal: 0, hard: 0 };
+  let best = 0;
   let state = null;
   let running = false;
   let ended = false;
@@ -70,15 +71,9 @@
   function updateHud() {
     const scoreNode = $('#hudScore');
     const bestNode = $('#hudBest');
-    const diffNode = $('#hudDifficulty');
     const current = state?.score || 0;
-    const best = Math.max(bestByDifficulty[difficultyId] || 0, current);
     if (scoreNode) scoreNode.textContent = String(current);
-    if (bestNode) bestNode.textContent = String(best);
-    if (diffNode) {
-      const diff = GAME.difficulties.find((item) => item.id === difficultyId);
-      diffNode.textContent = `难度：${diff?.label || '普通'}`;
-    }
+    if (bestNode) bestNode.textContent = String(Math.max(best, current));
   }
 
   function randomBoardColor() {
@@ -99,55 +94,18 @@
     return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
   }
 
-  function openDifficultyDialog() {
-    return new Promise((resolve) => {
-      const existing = document.getElementById('chibiJumpDifficultyDialog');
-      if (existing) existing.remove();
-      const dialog = document.createElement('dialog');
-      dialog.className = 'dialog dialog-sm';
-      dialog.id = 'chibiJumpDifficultyDialog';
-      dialog.setAttribute('aria-labelledby', 'chibiJumpDifficultyTitle');
-      const body = el('div', 'dialog-body');
-      const head = el('header', 'dialog-head');
-      const title = el('h2', '', '选择难度');
-      title.id = 'chibiJumpDifficultyTitle';
-      const closeBtn = el('button', 'dialog-close', '×');
-      closeBtn.type = 'button';
-      closeBtn.setAttribute('aria-label', '关闭');
-      head.append(title, closeBtn);
-      body.appendChild(head);
-      body.appendChild(el('p', 'confirm-message', '难度会影响板子的大小和移动速度，选择一个开始挑战吧'));
-      const actionWrap = el('div', 'playground-side-actions');
-      const finish = (value) => {
-        if (dialog.open && typeof dialog.close === 'function') dialog.close();
-        dialog.remove();
-        resolve(value);
-      };
-      GAME.difficulties.forEach((difficulty) => {
-        actionWrap.appendChild(
-          makeButton(`${difficulty.label} · ${difficulty.note}`, 'btn btn-ghost', () =>
-            finish(difficulty.id),
-          ),
-        );
-      });
-      body.appendChild(actionWrap);
-      const actions = el('div', 'dialog-actions');
-      actions.appendChild(makeButton('取消', 'btn btn-ghost', () => finish(null)));
-      body.appendChild(actions);
-      dialog.appendChild(body);
-      closeBtn.addEventListener('click', () => finish(null));
-      dialog.addEventListener('cancel', (event) => {
-        event.preventDefault();
-        finish(null);
-      });
-      document.body.appendChild(dialog);
-      openDialog(dialog);
-    });
+  function platformConfigForLevel(level = 0) {
+    const safeLevel = Math.max(0, Math.floor(Number(level) || 0));
+    return {
+      boardWidth: Math.max(MIN_BOARD_WIDTH, BASE_BOARD_WIDTH - safeLevel * BOARD_WIDTH_STEP),
+      speed: Math.min(MAX_BOARD_SPEED, BASE_BOARD_SPEED + safeLevel * BOARD_SPEED_STEP),
+      gap: PLATFORM_GAP,
+    };
   }
 
-  function makeNextPlatform(topWorldY, originX) {
-    const config = DIFF_CONFIG[difficultyId] || DIFF_CONFIG.normal;
-    const boardWidth = Math.max(54, Math.min(width * 0.34, config.boardWidth));
+  function makeNextPlatform(topWorldY, originX, level = state?.score || 0) {
+    const config = platformConfigForLevel(level);
+    const boardWidth = Math.max(MIN_BOARD_WIDTH, Math.min(width * 0.34, config.boardWidth));
     const range = Math.max(36, width * 0.22);
     const minX = boardWidth / 2 + 12;
     const maxX = Math.max(minX, width - boardWidth / 2 - 12);
@@ -216,20 +174,14 @@
     }
   }
 
-  async function loadBestScores() {
-    const entries = await Promise.all(
-      GAME.difficulties.map(async (difficulty) => [
-        difficulty.id,
-        await P.bestFor(GAME_ID, difficulty.id),
-      ]),
-    );
-    bestByDifficulty = Object.fromEntries(entries);
+  async function loadBestScore() {
+    best = await P.bestFor(GAME_ID, DIFFICULTY);
   }
 
   function createState() {
-    const config = DIFF_CONFIG[difficultyId] || DIFF_CONFIG.normal;
-    const baseWidth = Math.max(120, Math.min(width * 0.42, config.boardWidth * 1.5));
-    const startRecord = bestByDifficulty[difficultyId] || 0;
+    const config = platformConfigForLevel(0);
+    const baseWidth = Math.max(120, Math.min(width * 0.42, BASE_BOARD_WIDTH * 1.5));
+    const startRecord = best || 0;
     state = {
       platforms: [
         {
@@ -243,7 +195,7 @@
           speed: 0,
         },
       ],
-      next: makeNextPlatform(0, width / 2),
+      next: makeNextPlatform(0, width / 2, 0),
       player: {
         x: width / 2,
         worldY: 0,
@@ -275,8 +227,7 @@
     state.targetCamera = Math.max(0, top.worldY - height * 0.26);
   }
 
-  function startGame(id) {
-    if (id) difficultyId = id;
+  function startGame() {
     ended = false;
     running = true;
     document.activeElement?.blur?.();
@@ -316,7 +267,7 @@
       player.jumpT = 0;
       player.happyTimer = 0.45;
       state.score = state.platforms.length - 1;
-      state.next = makeNextPlatform(next.worldY, player.x);
+      state.next = makeNextPlatform(next.worldY, player.x, state.score);
       const target = Math.max(0, next.worldY - height * 0.26);
       state.targetCamera = target;
       updateHud();
@@ -334,23 +285,22 @@
     ended = true;
     running = false;
     const score = state?.score || 0;
-    const previous = bestByDifficulty[difficultyId] || 0;
+    const previous = best || 0;
     const improved = score > previous;
-    if (improved) bestByDifficulty[difficultyId] = score;
+    if (improved) best = score;
     if (score > (state?.startRecord || 0) && !state?.recordNotified) {
       state.recordNotified = true;
       toast(`新纪录！${score} 层！`, 'success', 2400);
     }
     updateHud();
     if (score > 0) {
-      P.submitScore(GAME_ID, difficultyId, score).then((result) => {
+      P.submitScore(GAME_ID, DIFFICULTY, score).then((result) => {
         if (result?.rank) toast(`排行榜已更新：第 ${result.rank} 名`, 'info', 2200);
       });
     }
-    const best = bestByDifficulty[difficultyId] || score;
+    const bestScore = best || score;
     const actions = [
-      makeButton('再玩一次', 'btn btn-primary', () => startGame(difficultyId)),
-      makeButton('切换难度', 'btn btn-ghost', () => chooseDifficulty()),
+      makeButton('再玩一次', 'btn btn-primary', () => startGame()),
       makeButton('排行榜', 'btn btn-ghost', () => P.openLeaderboardDialog(GAME_ID)),
       (() => {
         const link = el('a', 'btn btn-ghost', '返回小游戏');
@@ -360,21 +310,9 @@
     ];
     showOverlay(
       improved ? '新纪录！' : '游戏结束',
-      `本次叠了 ${score} 层，最高记录 ${best} 层`,
+      `本次叠了 ${score} 层，最高记录 ${bestScore} 层`,
       actions,
     );
-  }
-
-  async function chooseDifficulty() {
-    const selected = await openDifficultyDialog();
-    if (selected) {
-      startGame(selected);
-      return;
-    }
-    showOverlay('选择难度', '点击下方按钮选择难度后开始游戏', [
-      makeButton('选择难度', 'btn btn-primary', () => chooseDifficulty()),
-      makeButton('排行榜', 'btn btn-ghost', () => P.openLeaderboardDialog(GAME_ID)),
-    ]);
   }
 
   function update(dt) {
@@ -559,7 +497,7 @@
     const info = $('#chibiInfo');
     if (info) info.textContent = `${character.name} · ${profile.costume?.costume || '校服'}`;
     await P.preloadProfileSprites(profile, ['idle', 'surprise', 'sad']);
-    await loadBestScores();
+    await loadBestScore();
     fitStage();
     groundY = Math.round(height * 0.82);
     createState();
@@ -580,8 +518,7 @@
     });
     window.addEventListener('resize', resizeStage);
     $('#restartBtn')?.addEventListener('click', () => {
-      if (running) startGame(difficultyId);
-      else chooseDifficulty();
+      startGame();
     });
     $('#rankBtn')?.addEventListener('click', () => P.openLeaderboardDialog(GAME_ID));
     document.querySelector('[data-game-change-chibi]')?.addEventListener('click', async () => {
@@ -590,9 +527,15 @@
       profile = next;
       character = next.character;
     });
-    showOverlay('选择难度', '正在准备小人和场景…', []);
+    showOverlay(
+      '准备开始',
+      '点击开始，然后点击游戏区域或按空格，让小人跳到移动的板子上吧！平台会随高度变窄并加速。',
+      [
+        makeButton('开始游戏', 'btn btn-primary', () => startGame()),
+        makeButton('排行榜', 'btn btn-ghost', () => P.openLeaderboardDialog(GAME_ID)),
+      ],
+    );
     raf = window.requestAnimationFrame(loop);
-    await chooseDifficulty();
   }
 
   P.ready()

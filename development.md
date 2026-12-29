@@ -189,7 +189,7 @@ res/
 | `/playground` | 小游戏主页、游戏卡片与实时预览 |
 | `/playground/rank` | 全部小游戏与难度的排行榜 |
 | `/playground/news` | 公告 |
-| `/chibijump` | ChibiJUMP（简单 / 普通 / 困难） |
+| `/chibijump` | ChibiJUMP |
 | `/flappychibi` | FlappyChibi |
 | `/chibidino` | ChibiDino |
 | `/chibitower` | 叠叠乐 |

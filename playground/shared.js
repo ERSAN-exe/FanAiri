@@ -41,9 +41,7 @@
       scoreUnit: '层',
       difficulty: 'normal',
       difficulties: [
-        { id: 'easy', label: '简单', note: '更宽的落板和更慢的移动速度' },
-        { id: 'normal', label: '普通', note: '标准落板与移动速度' },
-        { id: 'hard', label: '困难', note: '窄落板 高速移动' },
+        { id: 'normal', label: '经典', note: '叠得越高，平台越窄且移动越快' },
       ],
       previewAtmosphere: { time: 'morning', weather: 'sunny' },
     },
