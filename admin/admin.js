@@ -34,6 +34,10 @@
     mails: [],
     mailSelected: new Set(),
     mailQuery: '',
+    mailCooldown: null,
+    identityCooldown: null,
+    mailCooldownTimer: null,
+    identityCooldownTimer: null,
     logs: [],
     logsLoading: false,
     worksQuery: '',
@@ -787,6 +791,7 @@
           request('/api/admin/stats'),
         ]);
         state.users = Array.isArray(usersData.users) ? usersData.users : [];
+        state.identityCooldown = usersData.cooldown || null;
         state.stats = stats;
         if (state.tab === 'users' && !isEditingAdminView()) render();
         return;
@@ -798,6 +803,7 @@
       if (state.tab === 'mail') {
         const data = await request('/api/admin/mails');
         state.mails = Array.isArray(data.mails) ? data.mails : [];
+        state.mailCooldown = data.cooldown || null;
         if (state.tab === 'mail' && !isEditingAdminView()) render();
       }
     } finally {
@@ -880,10 +886,12 @@
     state.adminPosts = Array.isArray(posts.posts) ? posts.posts : [];
     state.chat = Array.isArray(chat.messages) ? chat.messages : [];
     state.users = Array.isArray(users.users) ? users.users : [];
+    state.identityCooldown = users.cooldown || null;
     state.announcements = Array.isArray(announcements.announcements)
       ? announcements.announcements
       : [];
     state.mails = Array.isArray(mails.mails) ? mails.mails : [];
+    state.mailCooldown = mails.cooldown || null;
     if (history && !history.__error) {
       state.systemHistory = history;
       state.systemHistoryError = '';
@@ -933,6 +941,14 @@
       state.announcementPickerCleanup = null;
     }
     if (state.tab !== 'mail') state.mailSelected = new Set();
+    if (state.tab !== 'mail' && state.mailCooldownTimer) {
+      clearTimeout(state.mailCooldownTimer);
+      state.mailCooldownTimer = null;
+    }
+    if (state.tab !== 'users' && state.identityCooldownTimer) {
+      clearTimeout(state.identityCooldownTimer);
+      state.identityCooldownTimer = null;
+    }
     const previousLogScroll =
       state.tab === 'logs' ? Number($('#adminLogList')?.scrollTop || 0) : null;
     content.textContent = '';
@@ -2779,15 +2795,33 @@
 
   const IDENTITY_CHANGE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
+  function cooldownRemainingMs(info) {
+    if (!info) return 0;
+    const until = Date.parse(info.until || '');
+    if (Number.isFinite(until)) return Math.max(0, until - Date.now());
+    return Math.max(0, Number(info.remainingMs) || 0);
+  }
+
   function identityCooldownRemaining(user) {
     const changedAt = Date.parse(user?.identityChangedAt || '');
     if (!Number.isFinite(changedAt)) return 0;
     return Math.max(0, changedAt + IDENTITY_CHANGE_COOLDOWN_MS - Date.now());
   }
 
+  function globalIdentityCooldownRemaining() {
+    return cooldownRemainingMs(state.identityCooldown);
+  }
+
+  function mailCooldownRemaining() {
+    return cooldownRemainingMs(state.mailCooldown);
+  }
+
   function formatCooldownRemaining(ms) {
-    const hours = Math.max(1, Math.ceil(ms / (60 * 60 * 1000)));
-    return `${hours} 小时`;
+    const totalMinutes = Math.max(1, Math.ceil(Number(ms || 0) / 60000));
+    if (totalMinutes < 60) return `${totalMinutes} 分钟`;
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    return minutes ? `${hours} 小时 ${minutes} 分钟` : `${hours} 小时`;
   }
 
   function maskEmail(value) {
@@ -2855,14 +2889,15 @@
     } else if (user.username === '01ersan23') {
       actions.appendChild(el('span', 'admin-muted', '站长账号'));
     } else {
-      const cooldown = identityCooldownRemaining(user);
+      const legacyCooldown = identityCooldownRemaining(user);
+      const cooldown = Math.max(legacyCooldown, globalIdentityCooldownRemaining());
       const identityLocked = cooldown > 0;
-      if (identityLocked) {
+      if (legacyCooldown > 0) {
         actions.appendChild(
           el(
             'span',
             'admin-muted',
-            `身份修改冷却中，约 ${formatCooldownRemaining(cooldown)} 后可再次修改`,
+            `身份修改冷却中，约 ${formatCooldownRemaining(legacyCooldown)} 后可再次修改`,
           ),
         );
       }
@@ -2886,9 +2921,7 @@
         button(user.banned ? '解封' : '封禁', 'admin-btn ghost small', () => toggleUserBan(user)),
       );
       if (state.user?.isOwner) {
-        if (user.testAccount) {
-          actions.appendChild(el('span', 'admin-muted', '   测试账号'));
-        } else {
+        if (!user.testAccount) {
           actions.appendChild(button('删除用户', 'admin-btn danger small', () => removeUser(user)));
         }
       }
@@ -3256,6 +3289,24 @@
     root.appendChild(
       sectionHead('用户管理', '管理注册用户'),
     );
+    if (state.identityCooldownTimer) {
+      clearTimeout(state.identityCooldownTimer);
+      state.identityCooldownTimer = null;
+    }
+    const globalIdentityCooldown = globalIdentityCooldownRemaining();
+    if (globalIdentityCooldown > 0) {
+      root.appendChild(
+        el(
+          'p',
+          'admin-hint admin-cooldown-note',
+          `用户身份修改冷却中，约 ${formatCooldownRemaining(globalIdentityCooldown)} 后可再次修改（所有管理员共享）`,
+        ),
+      );
+      state.identityCooldownTimer = window.setTimeout(() => {
+        state.identityCooldownTimer = null;
+        if (state.tab === 'users') loadAll().catch(() => {});
+      }, globalIdentityCooldown + 1000);
+    }
     const recentPanel = renderRecentUsersPanel();
     if (recentPanel) root.appendChild(recentPanel);
     const toolbar = el('div', 'admin-toolbar');
@@ -3374,6 +3425,53 @@
     root.appendChild(panel);
   }
 
+  function adminUserBadgeItems(user) {
+    const badges = [];
+    if (user?.isOwner || String(user?.username || '').toLowerCase() === '01ersan23') {
+      badges.push({ className: 'official', label: '站长' });
+    } else if (user?.role === 'admin' || user?.isAdmin) {
+      badges.push({ className: 'admin', label: '管理员' });
+    }
+    if (user?.sponsor || user?.isSponsor) badges.push({ className: 'sponsor', label: '赞助者' });
+    if (user?.testAccount || user?.isTestAccount) {
+      badges.push({ className: 'test', label: '测试账号' });
+    }
+    if (user?.banned) badges.push({ className: 'rejected', label: '已封禁' });
+    return badges;
+  }
+
+  function appendAdminUserBadges(parent, user) {
+    adminUserBadgeItems(user).forEach((badge) => {
+      parent.appendChild(el('span', `admin-badge ${badge.className}`, badge.label));
+    });
+    return parent;
+  }
+
+  function makeAdminMailAvatar(user, className = '') {
+    const avatar = el('span', `admin-mail-avatar${className ? ` ${className}` : ''}`);
+    avatar.style.setProperty('--avatar', user?.avatarColor || '#FFAACC');
+    const fallback = Array.from(String(user?.displayName || user?.username || '?').trim())[0] || '?';
+    if (user?.avatarUrl) {
+      const img = el('img');
+      img.src = adminAsset(user.avatarUrl);
+      img.alt = user.displayName || '用户头像';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.addEventListener(
+        'error',
+        () => {
+          img.remove();
+          avatar.textContent = fallback;
+        },
+        { once: true },
+      );
+      avatar.appendChild(img);
+    } else {
+      avatar.textContent = fallback;
+    }
+    return avatar;
+  }
+
   function renderMail(root) {
     root.appendChild(sectionHead('邮件发送', '向站内用户发送邮件'));
     const users = state.users.filter((user) => user.email);
@@ -3414,10 +3512,34 @@
         `发送时自动在末尾追加：\n发送人：${senderName}  {发送时间}\n———FanAiri\n网站链接：https://fanairi.top`,
       ),
     );
+    const mailCooldown = mailCooldownRemaining();
+    const cooldownNote = el(
+      'p',
+      'admin-form-note admin-mail-cooldown-note',
+      mailCooldown > 0
+        ? `邮件发送冷却中，约 ${formatCooldownRemaining(mailCooldown)} 后可再次发送（所有管理员共享）`
+        : '',
+    );
+    cooldownNote.hidden = mailCooldown <= 0;
+    form.appendChild(cooldownNote);
     const submit = button('发送邮件', 'admin-btn primary', null);
     submit.type = 'submit';
+    if (mailCooldown > 0) {
+      submit.disabled = true;
+      submit.title = `冷却中，约 ${formatCooldownRemaining(mailCooldown)} 后可再次发送`;
+    }
     form.appendChild(submit);
     formPanel.appendChild(form);
+    if (state.mailCooldownTimer) {
+      clearTimeout(state.mailCooldownTimer);
+      state.mailCooldownTimer = null;
+    }
+    if (mailCooldown > 0) {
+      state.mailCooldownTimer = window.setTimeout(() => {
+        state.mailCooldownTimer = null;
+        if (state.tab === 'mail') loadAll().catch(() => {});
+      }, mailCooldown + 1000);
+    }
     layout.appendChild(formPanel);
 
     const recipientPanel = el('section', 'admin-panel admin-mail-recipient-panel');
@@ -3455,11 +3577,14 @@
         checkbox.value = user.id;
         checkbox.checked = state.mailSelected.has(user.id);
         const main = el('span', 'admin-mail-user-main');
-        main.appendChild(el('strong', '', user.displayName || user.username || '用户'));
+        const nameRow = el('span', 'admin-mail-user-name');
+        nameRow.appendChild(el('strong', '', user.displayName || user.username || '用户'));
+        appendAdminUserBadges(nameRow, user);
+        main.appendChild(nameRow);
         main.appendChild(
           el('small', '', `@${user.username || '—'} · ${user.email || '未绑定邮箱'}`),
         );
-        label.append(checkbox, main);
+        label.append(checkbox, makeAdminMailAvatar(user), main);
         label.dataset.mailSearch = `${user.displayName || ''} ${user.username || ''} ${user.email || ''}`.toLowerCase();
         checkbox.addEventListener('change', () => {
           if (checkbox.checked) state.mailSelected.add(user.id);
@@ -3481,10 +3606,13 @@
           const chip = el('button', 'admin-mail-chip');
           chip.type = 'button';
           chip.title = '点击移除';
-          chip.append(
-            el('strong', '', user.displayName || user.username || '用户'),
-            el('small', '', user.email || ''),
-          );
+          const chipMain = el('span', 'admin-mail-chip-main');
+          const chipName = el('span', 'admin-mail-chip-name');
+          chipName.appendChild(el('strong', '', user.displayName || user.username || '用户'));
+          appendAdminUserBadges(chipName, user);
+          chipMain.appendChild(chipName);
+          chipMain.appendChild(el('small', '', user.email || ''));
+          chip.append(makeAdminMailAvatar(user, 'admin-mail-avatar-sm'), chipMain);
           chip.addEventListener('click', () => {
             state.mailSelected.delete(user.id);
             const input = userList.querySelector(
@@ -3546,14 +3674,24 @@
         toast('请选择要发送的用户', 'error');
         return;
       }
+      const cooldownMs = mailCooldownRemaining();
+      if (cooldownMs > 0) {
+        toast(`邮件发送冷却中，请约 ${formatCooldownRemaining(cooldownMs)} 后再试`, 'error', 3200);
+        return;
+      }
       const selectedUsers = users.filter((user) => state.mailSelected.has(user.id));
       const confirmUsers = el('div', 'admin-mail-confirm-users');
       selectedUsers.forEach((user) => {
         const card = el('div', 'admin-mail-confirm-user');
-        card.append(
-          el('strong', '', user.displayName || user.username || '用户'),
+        const main = el('div', 'admin-mail-confirm-user-main');
+        const nameRow = el('div', 'admin-mail-confirm-user-name');
+        nameRow.appendChild(el('strong', '', user.displayName || user.username || '用户'));
+        appendAdminUserBadges(nameRow, user);
+        main.appendChild(nameRow);
+        main.appendChild(
           el('small', '', `@${user.username || '—'} · ${user.email || '未绑定邮箱'}`),
         );
+        card.append(makeAdminMailAvatar(user), main);
         confirmUsers.appendChild(card);
       });
       const confirmed = await confirmAction({

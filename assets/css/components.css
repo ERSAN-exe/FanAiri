@@ -6362,6 +6362,17 @@ a[download].is-cooling {
   gap: 10px;
 }
 
+.community-hot-list .community-hot-post-card {
+  width: 100%;
+  animation: page-item-in 0.45s var(--ease) backwards;
+}
+
+.community-hot-post-card .post-share-btn,
+.community-hot-post-card .post-report-btn,
+.community-hot-post-card .post-delete-btn {
+  display: none;
+}
+
 .community-hot-state {
   margin: 0;
   padding: 18px 12px;

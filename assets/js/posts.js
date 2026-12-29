@@ -966,6 +966,6 @@
     }
   }
 
-  FA.posts = { mount, unmount, openPostById };
+  FA.posts = { mount, unmount, openPostById, renderCard: makePostCard };
 })();
 

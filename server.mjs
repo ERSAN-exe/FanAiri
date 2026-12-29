@@ -131,6 +131,7 @@ import {
 import { getAdminStats, getServerStatus, listAdminWorks } from './lib/admin.mjs';
 import { renderAdminPage } from './lib/admin-page.mjs';
 import { listAdminMails, sendAdminMails } from './lib/admin-mail.mjs';
+import { getAdminCooldowns, withMailCooldown } from './lib/admin-cooldown.mjs';
 import {
   initSystemHistory,
   flushSystemHistory,
@@ -1083,7 +1084,9 @@ router.get('/api/admin/logs', async (ctx) => {
 
 router.get('/api/admin/users', async (ctx) => {
   requireAdmin(ctx);
-  sendJson(ctx.res, 200, { users: listAdminUsers() });
+  const users = listAdminUsers();
+  const cooldowns = await getAdminCooldowns();
+  sendJson(ctx.res, 200, { users, cooldown: cooldowns.identity });
 });
 
 router.post('/api/admin/users/:id/role', async (ctx) => {
@@ -1531,13 +1534,12 @@ router.post('/api/admin/announcements/:id/pin', async (ctx) => {
 
 router.get('/api/admin/mails', async (ctx) => {
   requireAdmin(ctx);
-  const mails = await listAdminMails();
-  sendJson(ctx.res, 200, { mails });
+  const [mails, cooldowns] = await Promise.all([listAdminMails(), getAdminCooldowns()]);
+  sendJson(ctx.res, 200, { mails, cooldown: cooldowns.mail });
 });
 
 router.post('/api/admin/mails', async (ctx) => {
   const user = requireAdmin(ctx);
-  enforce(`admin-mail:${user.id}`, 10, 60 * 1000, '邮件发送太频繁了，请稍后再试');
   const body = await readJson(ctx.req, 64 * 1024);
   const ids = Array.isArray(body.recipientIds)
     ? [...new Set(body.recipientIds.map((id) => String(id || '')).filter(Boolean))]
@@ -1556,13 +1558,15 @@ router.post('/api/admin/mails', async (ctx) => {
   if (!recipients.length) {
     throw new HttpError(400, '选中的用户都没有绑定邮箱', 'no_email_recipients');
   }
-  const result = await sendAdminMails({
-    actor: user,
-    operatorLabel: operatorLabel(user),
-    subject: body.subject,
-    body: body.body,
-    recipients,
-  });
+  const result = await withMailCooldown(() =>
+    sendAdminMails({
+      actor: user,
+      operatorLabel: operatorLabel(user),
+      subject: body.subject,
+      body: body.body,
+      recipients,
+    }),
+  );
   sendJson(ctx.res, 201, result);
 });
 

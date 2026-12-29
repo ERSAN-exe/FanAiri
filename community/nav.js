@@ -82,6 +82,12 @@
       return;
     }
     list.forEach((post) => {
+      if (FA.posts?.renderCard) {
+        const card = FA.posts.renderCard(post);
+        card.classList.add('community-hot-post-card');
+        mount.appendChild(card);
+        return;
+      }
       const card = FA.ui.el('a', 'community-hot-card community-hot-post-card');
       card.href = `${communityPath('/posts')}?post=${encodeURIComponent(post.id)}`;
       const main = FA.ui.el('span', 'community-hot-card-main');
@@ -132,13 +138,28 @@
     FA.ui.initReveal();
   }
 
-  function boot() {
-    loadHot().catch((error) => console.error('[community-nav]', error));
+  function bindPostDialogCleanup() {
+    const dialog = document.getElementById('postCommentsDialog');
+    if (!dialog) return;
+    dialog.addEventListener('close', () => {
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has('post')) return;
+      url.searchParams.delete('post');
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    });
+  }
+
+  async function boot() {
+    bindPostDialogCleanup();
+    if (FA.auth?.refresh) await FA.auth.refresh().catch(() => {});
+    await loadHot();
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot);
+    document.addEventListener('DOMContentLoaded', () => {
+      boot().catch((error) => console.error('[community-nav]', error));
+    });
   } else {
-    boot();
+    boot().catch((error) => console.error('[community-nav]', error));
   }
 })();

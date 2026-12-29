@@ -10,7 +10,7 @@
   <script src="/assets/js/boot.js"></script>
   <link rel="stylesheet" href="/assets/css/tokens.css?v=20261227-3">
   <link rel="stylesheet" href="/assets/css/layout.css?v=20261212-2">
-  <link rel="stylesheet" href="/assets/css/components.css?v=20261229-1">
+  <link rel="stylesheet" href="/assets/css/components.css?v=20261229-2">
   <link rel="stylesheet" href="/assets/css/nav.css?v=20261227-4">
 </head>
 <body data-page="community-nav" data-shell="community">
@@ -80,13 +80,30 @@
   </main>
   <div id="siteFooterMount"></div>
 
+  <dialog class="dialog dialog-wide post-detail-dialog" id="postCommentsDialog" aria-labelledby="postCommentsTitle">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="postCommentsTitle">帖子详情</h2>
+        <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+      <div id="postDetailMount" class="post-detail"></div>
+      <section class="post-detail-comments">
+        <h3 class="post-detail-comments-title">评论</h3>
+        <div id="postCommentsMount"></div>
+      </section>
+    </div>
+  </dialog>
+
   <script src="/assets/js/shell.js?v=20261229-1"></script>
   <script src="/assets/js/config.js"></script>
   <script src="/assets/js/api.js"></script>
   <script src="/assets/js/ui.js?v=20261229-1"></script>
   <script src="/assets/js/auth.js?v=20261229-1"></script>
+  <script src="/assets/js/reactions.js?v=20261225-1"></script>
+  <script src="/assets/js/markdown.js"></script>
+  <script src="/assets/js/posts.js?v=20261229-2"></script>
   <script src="/community/community.js?v=20261229-1"></script>
-  <script src="/community/nav.js?v=20261229-1"></script>
+  <script src="/community/nav.js?v=20261229-2"></script>
   <script src="/assets/js/site-version.js?v=20261227-3"></script>
 </body>
 </html>
