@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>我的点赞 ｜ 桃井爱莉  FanAiri</title>
+  <meta name="description" content="查看你在 FanAiri 社区点赞过的插画和帖子">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <script src="/assets/js/boot.js"></script>
+  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261227-3">
+  <link rel="stylesheet" href="/assets/css/layout.css?v=20261212-2">
+  <link rel="stylesheet" href="/assets/css/components.css?v=20261229-1">
+</head>
+<body data-page="my-likes" data-shell="community">
+  <div id="siteHeaderMount"></div>
+  <main id="mainContent">
+    <section class="section my-works-section" id="myLikes">
+      <div class="container">
+        <header class="section-head" data-reveal>
+          <div>
+            <span class="eyebrow">MY LIKES</span>
+            <h2 class="section-title">我的点赞</h2>
+            <p class="section-sub">这里收集了你点过赞的插画和帖子，取消点赞后刷新即可更新</p>
+          </div>
+        </header>
+
+        <div class="empty-state my-works-guest" id="myLikesGuest" hidden>
+          <span class="empty-icon" aria-hidden="true">✧</span>
+          <h3>登录后查看我的点赞</h3>
+          <p>登录后可以查看你点赞过的插画和帖子</p>
+          <button class="btn btn-primary" type="button" id="myLikesLoginBtn">去登录</button>
+        </div>
+
+        <div id="myLikesContent" hidden>
+          <section class="my-works-block" aria-labelledby="myLikesIllustTitle">
+            <div class="toolbar my-works-toolbar">
+              <div class="my-works-block-title">
+                <h3 id="myLikesIllustTitle">我点赞的插画</h3>
+                <span class="toolbar-count" id="illustCount"></span>
+              </div>
+              <div class="toolbar-right">
+                <label class="search-field illust-search">
+                  <span class="sr-only">搜索我点赞的插画</span>
+                  <input id="illustSearch" type="search" placeholder="搜索我点赞的插画…" autocomplete="off" enterkeyhint="search">
+                  <button class="illust-search-clear" id="illustSearchClear" type="button" aria-label="清空搜索" hidden>×</button>
+                </label>
+              </div>
+            </div>
+            <div class="masonry" id="illustGrid" aria-live="polite"></div>
+            <div class="empty-state" id="illustEmpty" hidden>
+              <span class="empty-icon" aria-hidden="true">✧</span>
+              <h3 id="illustEmptyTitle">还没有点赞过插画</h3>
+              <p id="illustEmptyText">去插画墙看看喜欢的作品吧</p>
+            </div>
+          </section>
+
+          <section class="my-works-block" aria-labelledby="myLikesPostTitle">
+            <div class="toolbar my-works-toolbar">
+              <div class="my-works-block-title">
+                <h3 id="myLikesPostTitle">我点赞的帖子</h3>
+                <span class="toolbar-count" id="postsCount"></span>
+              </div>
+              <div class="toolbar-right">
+                <label class="search-field posts-search">
+                  <span class="sr-only">搜索我点赞的帖子</span>
+                  <input id="postsSearch" type="search" placeholder="搜索我点赞的帖子…" autocomplete="off" enterkeyhint="search">
+                  <button class="illust-search-clear" id="postsSearchClear" type="button" aria-label="清空搜索" hidden>×</button>
+                </label>
+              </div>
+            </div>
+            <div class="post-grid" id="postsGrid" aria-live="polite"></div>
+            <div class="empty-state" id="postsEmpty" hidden>
+              <span class="empty-icon" aria-hidden="true">✧</span>
+              <h3>还没有点赞过帖子</h3>
+              <p>去帖子广场看看大家分享的内容吧</p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="siteFooterMount"></div>
+
+  <dialog class="dialog dialog-wide" id="workDialog" aria-labelledby="workDialogTitle">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="workDialogTitle">作品</h2>
+        <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+      <div class="work-detail" id="workDetail"></div>
+    </div>
+  </dialog>
+
+  <dialog class="dialog dialog-wide post-detail-dialog" id="postCommentsDialog" aria-labelledby="postCommentsTitle">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="postCommentsTitle">帖子详情</h2>
+        <button class="dialog-close" type="button" data-close aria-label="关闭">×</button>
+      </header>
+      <div id="postDetailMount" class="post-detail"></div>
+      <section class="post-detail-comments">
+        <h3 class="post-detail-comments-title">评论</h3>
+        <div id="postCommentsMount"></div>
+      </section>
+    </div>
+  </dialog>
+
+  <script src="/assets/js/shell.js?v=20261229-1"></script>
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js?v=20261229-1"></script>
+  <script src="/assets/js/auth.js?v=20261229-1"></script>
+  <script src="/assets/js/reactions.js?v=20261225-1"></script>
+  <script src="/assets/js/markdown.js"></script>
+  <script src="/assets/js/works.js?v=20261229-1"></script>
+  <script src="/assets/js/posts.js?v=20261229-1"></script>
+  <script src="/community/community.js?v=20261229-1"></script>
+  <script src="/assets/js/site-version.js?v=20261227-3"></script>
+</body>
+</html>

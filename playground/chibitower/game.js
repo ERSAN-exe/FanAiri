@@ -6,12 +6,12 @@
   const DIFFICULTY = 'normal';
   const GRAVITY = 2300;
   const LAYER_RATIO = 62;
+  const SHOT_WIDTH = 1080;
   const SHOT_SCALE = 2.4;
-  const SHOT_MAX_TOWER_PIXELS = 1280;
-  const SHOT_MIN_CHIBI_HEIGHT = 48;
   const SHOT_SKY_MARGIN = 180;
   const SHOT_GROUND_BAND = 160;
   const SHOT_SIDE_MARGIN = 24;
+  const SHOT_JPEG_QUALITY = 1;
   const JUDGMENT_STYLES = {
     PERFECT: { from: '#8ff1ff', mid: '#ffb8e8', to: '#fff1a6' },
     GREAT: { from: '#b18cff', mid: '#ff9de0', to: '#ffc4f0' },
@@ -37,6 +37,7 @@
   let lastFrame = 0;
   let raf = 0;
   let best = 0;
+  let onlyOwnCharacter = false;
   let chibiScale = 0.95;
   let layerHeight = LAYER_RATIO * 0.95;
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -117,9 +118,13 @@
       seen.add(key);
       variants.push({ character: ch, costumeIndex: index });
     };
-    addVariant(profile?.character || character, profile?.costumeIndex || 0);
-    const list =
-      Array.isArray(characters) && characters.length ? characters : [character].filter(Boolean);
+    const ownCharacter = profile?.character || character;
+    addVariant(ownCharacter, profile?.costumeIndex || 0);
+    const list = onlyOwnCharacter
+      ? [ownCharacter].filter(Boolean)
+      : Array.isArray(characters) && characters.length
+        ? characters
+        : [character].filter(Boolean);
     for (const ch of list) {
       const costumes =
         Array.isArray(ch.costumes) && ch.costumes.length ? ch.costumes : [{ spine: '' }];
@@ -130,6 +135,49 @@
     return variants.length
       ? variants
       : [{ character, costumeIndex: profile?.costumeIndex || 0 }];
+  }
+
+  function resetPendingFromVariants() {
+    if (!state) return;
+    const pending = randomStackChibi();
+    state.pending = {
+      ...pending,
+      x: width / 2,
+      y: pendingFeetY(),
+      dropping: false,
+      vy: 0,
+      rotation: 0,
+    };
+    preloadPendingSprites(state.pending);
+  }
+
+  function applyOnlyOwnCharacter(value) {
+    onlyOwnCharacter = Boolean(value);
+    towerVariants = buildTowerVariants();
+    if (!state) return;
+    if (!running) {
+      state.tower[0] = {
+        ...state.tower[0],
+        character,
+        costumeIndex: profile?.costumeIndex || 0,
+      };
+      resetPendingFromVariants();
+    }
+  }
+
+  function createOnlyOwnSwitch() {
+    const field = el('label', 'playground-switch-field');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = onlyOwnCharacter;
+    const track = el('span', 'playground-switch-track');
+    const copy = el('span', 'playground-switch-copy');
+    const strong = el('strong', '', `只显示 ${character.name} 小人`);
+    strong.id = 'towerOnlyOwnLabel';
+    copy.append(strong, el('small', '', `开启后只使用${character.name}的不同服装`));
+    field.append(input, track, copy);
+    input.addEventListener('change', () => applyOnlyOwnCharacter(input.checked));
+    return field;
   }
 
   function randomStackChibi() {
@@ -333,19 +381,14 @@
     const minX = Math.min(...xs);
     const maxX = Math.max(...xs);
     const centerX = (minX + maxX) / 2;
-    // 固定缩放规则；窄幅画布宽度仅按小人与塔的横向偏移 + 少量边距计算
-    const minScale = SHOT_MIN_CHIBI_HEIGHT / Math.max(1, metrics.height);
-    const scale = Math.min(
-      SHOT_SCALE,
-      Math.max(minScale, SHOT_MAX_TOWER_PIXELS / towerHeightUnits),
-    );
     const chibiHalfWidthUnits = metrics.height * 0.38;
     const contentHalfWidth =
       Math.max(chibiHalfWidthUnits, (maxX - minX) / 2 + chibiHalfWidthUnits);
-    const shotWidth = Math.max(
-      1,
-      Math.ceil(contentHalfWidth * 2 * scale + SHOT_SIDE_MARGIN * 2),
-    );
+    // 固定宽度 1080；清晰度优先，不限制塔高对应的图片高度
+    const maxScaleByWidth =
+      (SHOT_WIDTH / 2 - SHOT_SIDE_MARGIN) / Math.max(1, contentHalfWidth);
+    const scale = Math.min(SHOT_SCALE, maxScaleByWidth);
+    const shotWidth = SHOT_WIDTH;
     const shotHeight = Math.ceil(
       SHOT_SKY_MARGIN + towerHeightUnits * scale + SHOT_GROUND_BAND,
     );
@@ -354,6 +397,9 @@
     shotCanvas.height = shotHeight;
     const shotCtx = shotCanvas.getContext('2d');
     if (!shotCtx) return null;
+    // JPEG 不支持透明通道，先铺满天空底色
+    shotCtx.fillStyle = '#cfe9ff';
+    shotCtx.fillRect(0, 0, shotWidth, shotHeight);
     const groundRatio = (shotHeight - SHOT_GROUND_BAND) / shotHeight;
     const backgroundGroundY = P.drawGameBackground(
       shotCtx,
@@ -400,10 +446,10 @@
           }
           trigger(URL.createObjectURL(blob), true);
           toast('截图已保存', 'success', 1800);
-        }, 'image/png');
+        }, 'image/jpeg', SHOT_JPEG_QUALITY);
         return;
       }
-      trigger(sourceCanvas.toDataURL('image/png'), false);
+      trigger(sourceCanvas.toDataURL('image/jpeg', SHOT_JPEG_QUALITY), false);
       toast('截图已保存', 'success', 1800);
     } catch (error) {
       console.error('[chibitower] screenshot failed', error);
@@ -418,7 +464,7 @@
       return;
     }
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    downloadCanvasFile(shot.canvas, `fanairi-chibitower-${shot.layers}层-${stamp}.png`);
+    downloadCanvasFile(shot.canvas, `fanairi-chibitower-${shot.layers}层-${stamp}.jpg`);
   }
 
   function update(dt) {
@@ -657,10 +703,27 @@
     window.addEventListener('resize', fitStage);
     $('#restartBtn')?.addEventListener('click', () => startGame());
     $('#rankBtn')?.addEventListener('click', () => P.openLeaderboardDialog(GAME_ID));
+    document.querySelector('[data-game-change-chibi]')?.addEventListener('click', async () => {
+      const next = await P.changeGameChibi(['idle', 'surprise']);
+      if (!next) return;
+      profile = next;
+      character = next.character;
+      towerVariants = buildTowerVariants();
+      const label = document.querySelector('#towerOnlyOwnLabel');
+      if (label) label.textContent = `只显示 ${character.name} 小人`;
+      if (state?.tower?.length) {
+        state.tower[0] = { ...state.tower[0], character, costumeIndex: profile?.costumeIndex || 0 };
+      }
+      if (!running) {
+        resetPendingFromVariants();
+        updateHud();
+      }
+    });
     showOverlay(
       '准备叠叠乐',
       '点击开始，然后点击游戏区域或按空格让移动的小人落下吧！',
       [
+        createOnlyOwnSwitch(),
         makeButton('开始游戏', 'btn btn-primary', () => startGame()),
         makeButton('排行榜', 'btn btn-ghost', () => P.openLeaderboardDialog(GAME_ID)),
       ],

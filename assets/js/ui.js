@@ -788,7 +788,7 @@
   /** 重启晚加载内容的入场动画，确保 SPA 切页后卡片也会播放过渡 */
   function replayPageEntrance() {
     const items = $$(
-      '#mainContent .announcement, #mainContent .announcement-empty-card, #mainContent .airi-emoji-actions .btn, #mainContent .event-featured, #mainContent .event-progress, #mainContent .posts-toolbar, #mainContent .post-composer, #mainContent .post-card, #mainContent .work-card, #mainContent .notification-section, #mainContent .notification-item, #mainContent .my-works-block, #mainContent .messages-panel',
+      '#mainContent .announcement, #mainContent .announcement-empty-card, #mainContent .airi-emoji-actions .btn, #mainContent .event-featured, #mainContent .event-progress, #mainContent .posts-toolbar, #mainContent .post-composer, #mainContent .post-card, #mainContent .work-card, #mainContent .notification-section, #mainContent .notification-item, #mainContent .my-works-block, #mainContent .messages-panel, #mainContent .portal-card, #mainContent .community-hot-card, #mainContent .community-hot-column',
     );
     if (!items.length) return;
     const replay = () => {

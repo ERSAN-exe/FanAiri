@@ -879,6 +879,28 @@
     return openChibiPicker(characters);
   }
 
+  async function pickGameChibi() {
+    if (FA.chibi?.pickCharacter) {
+      const chibi = await FA.chibi.pickCharacter();
+      if (!chibi) return null;
+      const characters = await loadCharacters();
+      return profileFromChibi(chibi, characters);
+    }
+    const characters = await loadCharacters();
+    return openChibiPicker(characters);
+  }
+
+  async function changeGameChibi(animations = []) {
+    const nextProfile = await pickGameChibi();
+    if (!nextProfile) return null;
+    await preloadProfileSprites(nextProfile, animations);
+    const info = $('#chibiInfo');
+    if (info) {
+      info.textContent = `${nextProfile.character.name} · ${nextProfile.costume?.costume || '校服'}`;
+    }
+    return nextProfile;
+  }
+
   function openChibiPicker(characters) {
     return new Promise((resolve) => {
       const existing = document.getElementById('playgroundChibiDialog');
@@ -1256,19 +1278,24 @@
     return stop;
   }
 
-  function fitGameCanvas(canvas, stage) {
-    const width = Math.max(1, stage?.clientWidth || canvas.clientWidth || 960);
-    const height = Math.max(1, stage?.clientHeight || canvas.clientHeight || 540);
+  function fitGameCanvas(canvas, stage, options = {}) {
+    const cssWidth = Math.max(1, stage?.clientWidth || canvas.clientWidth || 960);
+    const cssHeight = Math.max(1, stage?.clientHeight || canvas.clientHeight || 540);
+    const minWidth = Math.max(0, Number(options.minWidth) || 0);
+    // 逻辑宽度大于渲染容器宽度时，整体画面会按比例缩小，从而在移动设备上显示更多内容
+    const width = Math.max(cssWidth, minWidth);
+    const scale = cssWidth / width;
+    const height = cssHeight / Math.max(0.0001, scale);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const pixelWidth = Math.round(width * dpr);
-    const pixelHeight = Math.round(height * dpr);
+    const pixelWidth = Math.round(cssWidth * dpr);
+    const pixelHeight = Math.round(cssHeight * dpr);
     if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
       canvas.width = pixelWidth;
       canvas.height = pixelHeight;
     }
     const ctx = canvas.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return { ctx, width, height, dpr };
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+    return { ctx, width, height, dpr, scale };
   }
 
   function attachLeaveGuard(isRunning) {
@@ -1419,6 +1446,8 @@
     drawCharacterThumb,
     ensureChibiForGame,
     openChibiPicker,
+    pickGameChibi,
+    changeGameChibi,
     preloadProfileSprites,
     preloadSpriteList,
     warmPreviewSprites,

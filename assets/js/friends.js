@@ -1,7 +1,15 @@
 (function () {
   const FA = (window.FA = window.FA || {});
   const { $, el, toast } = FA.ui;
-  const state = { mounted: false, loading: false, downloadHandler: null, boundTo: null, loadToken: 0 };
+  const state = {
+    mounted: false,
+    loading: false,
+    downloadHandler: null,
+    boundTo: null,
+    loadToken: 0,
+    copyHandler: null,
+    copyKeyHandler: null,
+  };
   const DOWNLOAD_COOLDOWN_KEY = 'fanairi:downloadCooldowns';
   const DOWNLOAD_COOLDOWN_MS = 5 * 60 * 1000;
   const DOWNLOAD_COOLDOWN_MESSAGE = '请求过于频繁，请5分钟后再试';
@@ -66,26 +74,29 @@
     window.setTimeout(updateDownloadButtons, 0);
   }
 
-  async function copyGroup() {
-    const group = '116348762';
+  async function copyGroup(group = '116348762') {
+    const value = String(group || '116348762');
     try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(group);
-      } else {
-        const input = document.createElement('textarea');
-        input.value = group;
-        input.setAttribute('readonly', '');
-        input.style.position = 'fixed';
-        input.style.opacity = '0';
-        document.body.appendChild(input);
-        input.select();
-        document.execCommand('copy');
-        input.remove();
-      }
-      toast('QQ 群号已复制', 'success');
+      const ok = await FA.ui.copyText(value);
+      if (ok) toast('QQ 群号已复制', 'success');
+      else toast('复制失败，请手动记下群号 116348762', 'error');
     } catch {
       toast('复制失败，请手动记下群号 116348762', 'error');
     }
+  }
+
+  function onQQCardClick(event) {
+    const card = event.target.closest?.('[data-copy-qq]');
+    if (!card) return;
+    copyGroup(card.dataset.copyQq);
+  }
+
+  function onQQCardKeydown(event) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const card = event.target.closest?.('[data-copy-qq]');
+    if (!card) return;
+    event.preventDefault();
+    copyGroup(card.dataset.copyQq);
   }
 
   async function loadAiriEmojis() {
@@ -150,9 +161,12 @@
     state.boundTo = grid;
     state.loading = false;
     state.loadToken += 1;
-    $('#copyQQGroupBtn')?.addEventListener('click', copyGroup);
     state.downloadHandler = (event) => onDownloadClick(event);
     document.addEventListener('click', state.downloadHandler, true);
+    state.copyHandler = onQQCardClick;
+    state.copyKeyHandler = onQQCardKeydown;
+    document.addEventListener('click', state.copyHandler);
+    document.addEventListener('keydown', state.copyKeyHandler);
     updateDownloadButtons();
     loadAiriEmojis();
   }
@@ -165,6 +179,14 @@
     if (state.downloadHandler) {
       document.removeEventListener('click', state.downloadHandler, true);
       state.downloadHandler = null;
+    }
+    if (state.copyHandler) {
+      document.removeEventListener('click', state.copyHandler);
+      state.copyHandler = null;
+    }
+    if (state.copyKeyHandler) {
+      document.removeEventListener('keydown', state.copyKeyHandler);
+      state.copyKeyHandler = null;
     }
   }
 

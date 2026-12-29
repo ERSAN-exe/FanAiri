@@ -151,19 +151,28 @@
     const range = Math.max(36, width * 0.22);
     const minX = boardWidth / 2 + 12;
     const maxX = Math.max(minX, width - boardWidth / 2 - 12);
+    const available = Math.max(0, maxX - minX);
+    // 板子轨迹收紧到可用区域内部，避免在左右边界被 clamp 卡住而出现刷分点
+    const amplitude = Math.min(range, available / 2);
     const anchor = Number.isFinite(originX) ? clamp(originX, minX, maxX) : width / 2;
-    const offset = (Math.random() * 2 - 1) * Math.min(range * 0.75, width * 0.16);
-    // 保证下一块板子的移动轨迹一定经过小人当前所在位置，避免出现永远够不到的板子
-    const baseX = clamp(anchor + offset, minX, maxX);
+    const center = available > 0
+      ? clamp(anchor + (Math.random() * 2 - 1) * amplitude * 0.5, minX + amplitude, maxX - amplitude)
+      : width / 2;
+    const left = clamp(center - amplitude, minX, maxX);
+    const right = clamp(center + amplitude, minX, maxX);
     return {
-      baseX,
-      x: baseX,
+      baseX: center,
+      x: center,
+      left,
+      right,
+      span: Math.max(0, right - left),
       worldY: topWorldY + config.gap,
       width: boardWidth,
       color: randomBoardColor(),
       phase: Math.random() * Math.PI * 2,
-      speed: config.speed * (0.82 + Math.random() * 0.32),
-      range,
+      // 三角波匀速往返，不在轨迹两端停留
+      speed: config.speed * (0.82 + Math.random() * 0.32) * Math.max(64, width * 0.14),
+      range: amplitude,
     };
   }
 
@@ -183,6 +192,10 @@
         platform.worldY *= sy;
         platform.range *= sx;
         platform.baseX *= sx;
+        if ('left' in platform) platform.left *= sx;
+        if ('right' in platform) platform.right *= sx;
+        if ('span' in platform) platform.span *= sx;
+        if ('speed' in platform) platform.speed *= sx;
       });
       if (state.next) {
         state.next.x *= sx;
@@ -190,6 +203,10 @@
         state.next.width *= sx;
         state.next.range *= sx;
         state.next.worldY *= sy;
+        if ('left' in state.next) state.next.left *= sx;
+        if ('right' in state.next) state.next.right *= sx;
+        if ('span' in state.next) state.next.span *= sx;
+        if ('speed' in state.next) state.next.speed *= sx;
       }
       state.player.x *= sx;
       state.player.worldY *= sy;
@@ -292,14 +309,14 @@
     const metrics = P.chibiMetrics(clamp(height / 560, 0.82, 1));
     const hit = Math.abs(next.x - player.x) <= next.width / 2 + metrics.footHalfWidth;
     if (hit) {
+      // 保持小人脚底真实接触板子的横向位置，不再自动吸附到板子中央
       state.platforms.push({ ...next });
-      player.x = next.x;
       player.worldY = next.worldY;
       player.jumping = false;
       player.jumpT = 0;
       player.happyTimer = 0.45;
       state.score = state.platforms.length - 1;
-      state.next = makeNextPlatform(next.worldY, next.x);
+      state.next = makeNextPlatform(next.worldY, player.x);
       const target = Math.max(0, next.worldY - height * 0.26);
       state.targetCamera = target;
       updateHud();
@@ -364,13 +381,15 @@
     if (!state) return;
     const next = state.next;
     if (next) {
-      const min = next.width / 2 + 12;
-      const max = Math.max(min, width - next.width / 2 - 12);
-      next.x = clamp(
-        next.baseX + Math.sin(visualTime * next.speed + next.phase) * next.range,
-        min,
-        max,
-      );
+      if (next.span > 0.5 && next.speed > 0) {
+        const cycle = next.span * 2;
+        const offset =
+          (((visualTime * next.speed + next.phase) % cycle) + cycle) % cycle;
+        const progress = offset <= next.span ? offset : cycle - offset;
+        next.x = next.left + progress;
+      } else {
+        next.x = (next.left + next.right) / 2;
+      }
     }
     const player = state.player;
     if (player.jumping) {
@@ -565,6 +584,12 @@
       else chooseDifficulty();
     });
     $('#rankBtn')?.addEventListener('click', () => P.openLeaderboardDialog(GAME_ID));
+    document.querySelector('[data-game-change-chibi]')?.addEventListener('click', async () => {
+      const next = await P.changeGameChibi(['idle', 'surprise', 'sad']);
+      if (!next) return;
+      profile = next;
+      character = next.character;
+    });
     showOverlay('选择难度', '正在准备小人和场景…', []);
     raf = window.requestAnimationFrame(loop);
     await chooseDifficulty();

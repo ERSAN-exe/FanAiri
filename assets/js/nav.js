@@ -11,6 +11,7 @@
   const mainUrl = (path = '/') => (production ? `${mainOrigin}${path}` : path);
   const communityUrl = (path = '/illustrations') =>
     production ? `${communityOrigin}${path}` : `/community${path}`;
+  const communityNavUrl = () => (production ? `${communityOrigin}/` : '/community/nav');
   const chibiUrl = (path = '/home') => (production ? `${chibiOrigin}${path}` : path);
   const playgroundUrl = (path = '/') => (production ? `${playgroundOrigin}${path}` : '/playground');
   const navUrl = () => (production ? `${navOrigin}/` : '/nav');
@@ -47,7 +48,7 @@
       link.dataset.externalConfirm = 'false';
     });
     document.querySelectorAll('[data-community-home]').forEach((link) => {
-      link.href = communityUrl('/illustrations');
+      link.href = communityNavUrl();
       link.dataset.externalConfirm = 'false';
     });
     document.querySelectorAll('[data-playground-home]').forEach((link) => {
@@ -203,8 +204,21 @@
     await Promise.all([loadLatestAnnouncement(), loadSponsors(), loadFooter()]);
     FA.ui.initReveal();
 
-    document.getElementById('copyQQGroupBtn')?.addEventListener('click', async () => {
-      await FA.ui.copyText('116348762');
+    const copyQQ = async (card) => {
+      const ok = await FA.ui.copyText(card?.dataset?.copyQq || '116348762');
+      if (ok) FA.ui.toast('QQ 群号已复制', 'success');
+      else FA.ui.toast('复制失败，请手动记下群号 116348762', 'error');
+    };
+    document.addEventListener('click', (event) => {
+      const card = event.target.closest?.('[data-copy-qq]');
+      if (card) copyQQ(card);
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      const card = event.target.closest?.('[data-copy-qq]');
+      if (!card) return;
+      event.preventDefault();
+      copyQQ(card);
     });
   }
 

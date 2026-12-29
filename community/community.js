@@ -10,6 +10,7 @@
   const mainUrl = (path = '/') => (production ? `${mainOrigin}${path}` : path);
   const communityUrl = (path = '/illustrations') =>
     production ? `${communityOrigin}${path}` : `/community${path}`;
+  const communityNavUrl = () => (production ? `${communityOrigin}/` : '/community/nav');
   const chibiUrl = (path = '/home') => (production ? `${chibiOrigin}${path}` : path);
   const navUrl = () => (production ? `${navOrigin}/` : '/nav');
   const docsUrl = (path = '/docs/privacy') => {
@@ -45,7 +46,7 @@
       link.dataset.externalConfirm = 'false';
     });
     document.querySelectorAll('[data-community-home]').forEach((link) => {
-      link.href = communityUrl('/illustrations');
+      link.href = communityNavUrl();
       link.dataset.externalConfirm = 'false';
     });
     document.querySelectorAll('[data-community-page]').forEach((link) => {
@@ -80,6 +81,21 @@
       syncAuthView();
       if (FA.works) await FA.works.mount({ mine: true });
       if (FA.posts) await FA.posts.mount({ mine: true });
+    }
+    if (page === 'my-likes') {
+      const guest = document.querySelector('#myLikesGuest');
+      const content = document.querySelector('#myLikesContent');
+      const loginButton = document.querySelector('#myLikesLoginBtn');
+      const syncAuthView = () => {
+        const loggedIn = FA.auth.isLoggedIn();
+        if (guest) guest.hidden = loggedIn;
+        if (content) content.hidden = !loggedIn;
+      };
+      loginButton?.addEventListener('click', () => FA.auth.openAuth('login'));
+      FA.auth.onChange(syncAuthView);
+      syncAuthView();
+      if (FA.works) await FA.works.mount({ liked: true });
+      if (FA.posts) await FA.posts.mount({ liked: true });
     }
     if (page === 'forum') {
       if (FA.chat) FA.chat.mount();

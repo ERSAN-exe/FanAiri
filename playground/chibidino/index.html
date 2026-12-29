@@ -10,8 +10,8 @@
   <script src="/assets/js/boot.js"></script>
   <link rel="stylesheet" href="/assets/css/tokens.css?v=20261227-3">
   <link rel="stylesheet" href="/assets/css/layout.css?v=20261212-2">
-  <link rel="stylesheet" href="/assets/css/components.css?v=20261227-5">
-  <link rel="stylesheet" href="/playground/playground.css?v=20261227-5">
+  <link rel="stylesheet" href="/assets/css/components.css?v=20261229-1">
+  <link rel="stylesheet" href="/playground/playground.css?v=20261229-1">
 </head>
 <body data-page="chibidino" data-shell="playground-nav" data-game="chibidino">
   <div id="siteHeaderMount"></div>
@@ -48,10 +48,9 @@
               <h2>玩法说明</h2>
               <p>点击游戏区域或按空格，小人就会跳起来越过地面障碍，注意不要撞到头顶的障碍物！</p>
               <ul>
+                <li>Chrome Dino</li>
+                <li>飞行障碍贴着头顶飞过，保持在路面即可</li>
                 <li>每前进 200 米，奔跑速度提升一次</li>
-                <li>500 米后会偶尔出现连续两个地面尖刺</li>
-                <li>头顶障碍物不需要跳跃，跳起来反而会撞到</li>
-                <li>本游戏推荐使用大屏/横屏游玩</li>
               </ul>
             </div>
             <div class="playground-side-actions">
@@ -62,7 +61,7 @@
             <div class="playground-side-card">
               <h3>当前小人</h3>
               <p id="chibiInfo">—</p>
-              <a class="btn btn-ghost" href="/mychibi" data-sekai-my>前往世界小屋更换角色</a>
+              <button class="btn btn-ghost" type="button" data-game-change-chibi>选择小人</button>
             </div>
           </aside>
         </div>
@@ -70,14 +69,14 @@
     </section>
   </main>
   <div id="siteFooterMount"></div>
-  <script src="/assets/js/shell.js?v=20261227-5"></script>
+  <script src="/assets/js/shell.js?v=20261229-1"></script>
   <script src="/assets/js/config.js"></script>
   <script src="/assets/js/api.js"></script>
-  <script src="/assets/js/ui.js?v=20261222-2"></script>
-  <script src="/assets/js/auth.js?v=20261222-2"></script>
-  <script src="/assets/js/chibi.js?v=20261227-7"></script>
-  <script src="/playground/shared.js?v=20261227-8"></script>
-  <script src="/playground/chibidino/game.js?v=20261227-3"></script>
+  <script src="/assets/js/ui.js?v=20261229-1"></script>
+  <script src="/assets/js/auth.js?v=20261229-1"></script>
+  <script src="/assets/js/chibi.js?v=20261229-1"></script>
+  <script src="/playground/shared.js?v=20261229-1"></script>
+  <script src="/playground/chibidino/game.js?v=20261229-1"></script>
   <script src="/assets/js/site-version.js?v=20261227-3"></script>
 </body>
 </html>

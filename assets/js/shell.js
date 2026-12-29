@@ -28,6 +28,7 @@
   const mainUrl = (path = '/') => (production ? `${mainOrigin}${path}` : path);
   const communityUrl = (path = '/illustrations') =>
     production ? `${communityOrigin}${path}` : `/community${path}`;
+  const communityNavUrl = () => (production ? `${communityOrigin}/` : '/community/nav');
   const chibiUrl = (path = '/home') => (production ? `${chibiOrigin}${path}` : path);
   const accountUrl = (path = '/login') =>
     production ? `${accountOrigin}/account${path}` : `/account${path}`;
@@ -57,7 +58,7 @@
   const brandHref = accountMode
     ? accountUrl('/login')
     : communityMode
-      ? communityUrl('/illustrations')
+      ? communityNavUrl()
       : playgroundMode || playgroundNavMode
         ? playgroundUrl('/')
         : mainUrl('/');
@@ -71,11 +72,12 @@
         { id: 'playground-rank', href: playgroundUrl('/rank'), label: '排行榜' },
         { id: 'playground-news', href: playgroundUrl('/news'), label: '公告' },
         { id: 'main', href: mainUrl('/'), label: '主站↗' },
-        { id: 'community', href: communityUrl('/illustrations'), label: '社区↗' },
-        { id: 'sekai', href: chibiUrl('/home'), label: '世界小屋↗' },
+        { id: 'community', href: communityNavUrl(), label: '社区↗' },
+        { id: 'sekai', href: chibiUrl('/home'), label: '「世界」小屋↗' },
       ]
     : communityMode
       ? [
+          { id: 'community-nav', href: communityNavUrl(), label: '社区主页' },
           { id: 'illustrations', href: communityUrl('/illustrations'), label: '插画' },
           { id: 'posts', href: communityUrl('/posts'), label: '帖子' },
           { id: 'my-works', href: communityUrl('/my-works'), label: '我的作品' },
@@ -97,7 +99,7 @@
             { id: 'comic', href: mainUrl('/comic'), label: '四格漫画' },
             { id: 'friends', href: mainUrl('/friends'), label: '友情链接' },
             { id: 'playground', href: playgroundUrl('/'), label: '小游戏 ↗' },
-            { id: 'community', href: communityUrl('/forum'), label: '社区 ↗' },
+            { id: 'community', href: communityNavUrl(), label: '社区 ↗' },
             { id: 'sekai', href: chibiUrl('/home'), label: '「世界」小屋 ↗' },
           ]
         : [
@@ -110,7 +112,7 @@
             { id: 'comic', href: '/comic', label: '四格漫画' },
             { id: 'friends', href: '/friends', label: '友情链接' },
             { id: 'playground', href: playgroundUrl('/'), label: '小游戏 ↗' },
-            { id: 'community', href: communityUrl('/forum'), label: '社区 ↗' },
+            { id: 'community', href: communityNavUrl(), label: '社区 ↗' },
             { id: 'sekai', href: chibiUrl('/home'), label: '「世界」小屋 ↗' },
           ];
 
@@ -238,7 +240,7 @@
           <p>角色与相关素材版权归原权利方所有；本站不因为展示了这些内容而占有作品所有权</p>
     <nav class="footer-nav" aria-label="页面链接">
       <a href="/nav" data-nav-home>导航页</a>
-      <a href="/community/forum" data-community-page="/forum">社区</a>
+      <a href="/community/nav" data-community-home>社区</a>
       <a href="/home" data-sekai-home>「世界」小屋</a>
       <a href="/playground" data-playground-home>小游戏</a>
       </nav>
@@ -296,7 +298,7 @@
       link.dataset.externalConfirm = 'false';
     });
     document.querySelectorAll('[data-community-home]').forEach((link) => {
-      link.href = communityUrl('/illustrations');
+      link.href = communityNavUrl();
       link.dataset.externalConfirm = 'false';
     });
     document.querySelectorAll('[data-community-page]').forEach((link) => {

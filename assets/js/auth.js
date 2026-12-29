@@ -10,6 +10,7 @@
   const profileUrl = (username) => accountUrl(`/${encodeURIComponent(username || '')}`);
   const messagesUrl = () => (production ? `${communityOrigin}/messages` : '/community/messages');
   const myWorksUrl = () => (production ? `${communityOrigin}/my-works` : '/community/my-works');
+  const myLikesUrl = () => (production ? `${communityOrigin}/my-likes` : '/community/my-likes');
   const NOTIFICATION_SEEN_KEY = 'fanairi:notifications:seen';
 
   const state = {
@@ -102,6 +103,14 @@
       window.location.href = myWorksUrl();
     });
 
+    const myLikes = el('button', '', '我的点赞');
+    myLikes.type = 'button';
+    myLikes.addEventListener('click', () => {
+      menu.classList.remove('is-open');
+      chip.setAttribute('aria-expanded', 'false');
+      window.location.href = myLikesUrl();
+    });
+
     const notifications = el('button', '', '消息通知');
     notifications.type = 'button';
     const notificationDot = el('span', 'menu-dot');
@@ -119,7 +128,7 @@
       admin.type = 'button';
       admin.addEventListener('click', () => {
         menu.classList.remove('is-open');
-        window.location.href = production ? 'https://admin.fanairi.top/' : '/admin/';
+        window.location.href = production ? 'https://admin.fanairi.top/overview' : '/admin/overview';
       });
     }
 
@@ -147,7 +156,7 @@
       }
     });
 
-    menu.append(myWorks, notifications, settings);
+    menu.append(myWorks, myLikes, notifications, settings);
     if (admin) menu.appendChild(admin);
     menu.appendChild(logout);
     chip.addEventListener('click', (event) => {

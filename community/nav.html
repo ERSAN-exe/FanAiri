@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>社区主页 ｜ 桃井爱莉  FanAiri</title>
+  <meta name="description" content="FanAiri 社区主页：插画、帖子与聊天室入口，以及当前最热门的内容">
+  <meta name="theme-color" content="#FFAACC">
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+  <script src="/assets/js/boot.js"></script>
+  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261227-3">
+  <link rel="stylesheet" href="/assets/css/layout.css?v=20261212-2">
+  <link rel="stylesheet" href="/assets/css/components.css?v=20261229-1">
+  <link rel="stylesheet" href="/assets/css/nav.css?v=20261227-4">
+</head>
+<body data-page="community-nav" data-shell="community">
+  <div id="siteHeaderMount"></div>
+  <main id="mainContent">
+    <section class="section community-nav-page">
+      <div class="container">
+        <header class="section-head" data-reveal>
+          <div>
+            <span class="eyebrow">COMMUNITY HUB</span>
+            <h1 class="section-title">社区主页</h1>
+            <p class="section-sub">挑一个感兴趣的地方看看吧</p>
+          </div>
+        </header>
+
+        <div class="community-nav-grid">
+          <a class="portal-card" href="/illustrations" data-community-page="/illustrations" data-reveal>
+            <span class="portal-icon portal-icon-community"><img src="/assets/img/icon.svg" alt=""></span>
+            <span class="portal-kicker">GALLERY</span>
+            <h2>插画</h2>
+            <p>浏览大家投稿的画作与本站收录的转载作品</p>
+            <span class="portal-link">前往插画作品墙 ↗</span>
+          </a>
+
+          <a class="portal-card" href="/posts" data-community-page="/posts" data-reveal>
+            <span class="portal-icon"><img src="/assets/img/icon.svg" alt=""></span>
+            <span class="portal-kicker">POSTS</span>
+            <h2>帖子</h2>
+            <p>发个帖子吧！</p>
+            <span class="portal-link">前往帖子 ↗</span>
+          </a>
+
+          <a class="portal-card" href="/forum" data-community-page="/forum" data-reveal>
+            <span class="portal-icon portal-icon-world"><img src="/assets/img/icon.svg" alt=""></span>
+            <span class="portal-kicker">CHAT</span>
+            <h2>聊天室</h2>
+            <p>LightCord 聊天室在此</p>
+            <span class="portal-link">前往聊天室 ↗</span>
+          </a>
+        </div>
+
+        <section class="community-hot-section" aria-labelledby="communityHotTitle">
+          <header class="section-head" data-reveal>
+            <div>
+              <span class="eyebrow">TRENDING</span>
+              <h2 class="section-title" id="communityHotTitle">热门内容</h2>
+              <p class="section-sub">帖子和插画</p>
+            </div>
+          </header>
+          <div class="community-hot-columns">
+            <section class="community-hot-column" aria-labelledby="communityHotPostsTitle">
+              <h3 id="communityHotPostsTitle">热门帖子</h3>
+              <div class="community-hot-list" id="communityHotPosts" aria-live="polite">
+                <p class="community-hot-state">正在加载热门帖子…</p>
+              </div>
+            </section>
+            <section class="community-hot-column" aria-labelledby="communityHotWorksTitle">
+              <h3 id="communityHotWorksTitle">热门插画</h3>
+              <div class="community-hot-list" id="communityHotWorks" aria-live="polite">
+                <p class="community-hot-state">正在加载热门插画…</p>
+              </div>
+            </section>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+  <div id="siteFooterMount"></div>
+
+  <script src="/assets/js/shell.js?v=20261229-1"></script>
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/ui.js?v=20261229-1"></script>
+  <script src="/assets/js/auth.js?v=20261229-1"></script>
+  <script src="/community/community.js?v=20261229-1"></script>
+  <script src="/community/nav.js?v=20261229-1"></script>
+  <script src="/assets/js/site-version.js?v=20261227-3"></script>
+</body>
+</html>

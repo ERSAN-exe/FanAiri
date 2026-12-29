@@ -8,6 +8,7 @@
     sort: 'new',
     mine: false,
     mineOnly: false,
+    likedOnly: false,
     loading: false,
     loadingToken: 0,
     submitting: false,
@@ -177,8 +178,12 @@
     renderPosts();
     try {
       const params = new URLSearchParams();
-      if (state.sort === 'liked' && !state.mine) params.set('sort', 'liked');
-      if (state.mine) params.set('mine', '1');
+      if (state.likedOnly) {
+        params.set('liked', '1');
+      } else {
+        if (state.sort === 'liked' && !state.mine) params.set('sort', 'liked');
+        if (state.mine) params.set('mine', '1');
+      }
       if (state.query.trim()) params.set('q', state.query.trim());
       const query = params.toString();
       const data = await FA.api.get(`/api/posts${query ? `?${query}` : ''}`);
@@ -207,7 +212,7 @@
         stored.liked = post.liked;
         stored.likes = post.likes;
       }
-      if (state.sort === 'liked') {
+      if ((state.sort === 'liked' && !state.likedOnly) || (state.likedOnly && !post.liked)) {
         await loadPosts();
       } else {
         syncPostLikeViews(post);
@@ -613,9 +618,11 @@
         ? '加载中…'
         : state.query.trim()
           ? `找到 ${state.posts.length} 条`
-          : state.mine
-            ? `${state.posts.length} 条我的帖子`
-            : `${state.posts.length} 条帖子`;
+          : state.likedOnly
+            ? `${state.posts.length} 条我点赞的帖子`
+            : state.mine
+              ? `${state.posts.length} 条我的帖子`
+              : `${state.posts.length} 条帖子`;
     }
     grid.textContent = '';
     if (state.loading) {
@@ -631,7 +638,10 @@
         empty.hidden = false;
         const title = empty.querySelector('h3');
         const text = empty.querySelector('p');
-        if (state.mine) {
+        if (state.likedOnly) {
+          if (title) title.textContent = '还没有点赞过帖子';
+          if (text) text.textContent = '去帖子广场看看大家分享的内容吧';
+        } else if (state.mine) {
           if (title) title.textContent = '你还没有发布帖子';
           if (text) text.textContent = '点击右上角「发布帖子」分享第一条内容吧';
         } else if (state.query.trim()) {
@@ -906,10 +916,12 @@
     state.mounted = true;
     state.boundTo = grid;
     state.mineOnly = Boolean(options.mine);
+    state.likedOnly = Boolean(options.liked);
     const url = new URL(window.location.href);
     state.query = url.searchParams.get('q') || '';
-    state.mine = state.mineOnly || url.searchParams.get('mine') === '1';
-    state.sort = url.searchParams.get('sort') === 'liked' && !state.mine ? 'liked' : 'new';
+    state.mine = state.mineOnly || (!state.likedOnly && url.searchParams.get('mine') === '1');
+    state.sort =
+      url.searchParams.get('sort') === 'liked' && !state.mine && !state.likedOnly ? 'liked' : 'new';
     const sort = $('#postsSort');
     const selectSort = () => {
       sort?.querySelectorAll('[data-sort]').forEach((node) => {

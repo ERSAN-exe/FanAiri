@@ -10,8 +10,8 @@
   <script src="/assets/js/boot.js"></script>
   <link rel="stylesheet" href="/assets/css/tokens.css?v=20261227-3">
   <link rel="stylesheet" href="/assets/css/layout.css?v=20261212-2">
-  <link rel="stylesheet" href="/assets/css/components.css?v=20261227-5">
-  <link rel="stylesheet" href="/account/account.css?v=20261211-5">
+  <link rel="stylesheet" href="/assets/css/components.css?v=20261229-1">
+  <link rel="stylesheet" href="/account/account.css?v=20261229-1">
 </head>
 <body class="account-page" data-page="account-signup" data-shell="account" data-account-page="signup">
   <div id="siteHeaderMount"></div>
@@ -20,13 +20,13 @@
       <div class="account-auth-layout">
         <div class="account-auth-intro">
           <h1>加入 FanAiri</h1>
-          <p>注册账号后可使用所有功能</p>
+          <p>社区、「世界」小屋和小游戏功能需要使用账号</p>
         </div>
 
         <section class="account-login-card" aria-labelledby="accountSignupTitle">
           <span class="account-login-kicker">CREATE ACCOUNT</span>
           <h2 id="accountSignupTitle">注册新账号</h2>
-          <p class="account-login-lead">注册需要验证邮箱</p>
+          <p class="account-login-lead">注册账号后可使用所有功能</p>
           <form class="account-form" id="accountSignupForm" novalidate>
             <label class="field">
               <span>用户名</span>
@@ -36,10 +36,16 @@
               <span>昵称</span>
               <input name="displayName" type="text" autocomplete="nickname" required minlength="2" maxlength="10" placeholder="显示在社区中的名字">
             </label>
-            <label class="field">
-              <span>邮箱</span>
-              <input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="用于验证和找回账号">
-            </label>
+            <div class="field">
+              <div class="field-label-row">
+                <label for="signupEmail">邮箱</label>
+                <span class="field-help">
+                  <button class="field-help-btn" type="button" aria-label="邮箱填写帮助" aria-expanded="false" aria-controls="signupEmailHelp">?</button>
+                  <span class="field-help-bubble" id="signupEmailHelp" role="tooltip">如果你没有邮箱或不知道邮箱 请直接输入 ‘你的QQ号@qq.com ’ 例如1234567890@qq.com 你可以直接在qq中收到验证码</span>
+                </span>
+              </div>
+              <input id="signupEmail" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="用于验证和找回账号">
+            </div>
             <label class="field">
               <span>邮箱验证码</span>
               <div class="code-row">
@@ -68,12 +74,12 @@
   </main>
   <div id="siteFooterMount"></div>
 
-  <script src="/assets/js/shell.js?v=20261227-5"></script>
+  <script src="/assets/js/shell.js?v=20261229-1"></script>
   <script src="/assets/js/config.js"></script>
   <script src="/assets/js/api.js"></script>
-  <script src="/assets/js/ui.js?v=20261222-2"></script>
-  <script src="/assets/js/auth.js?v=20261222-2"></script>
-  <script src="/account/account.js?v=20261222-4"></script>
+  <script src="/assets/js/ui.js?v=20261229-1"></script>
+  <script src="/assets/js/auth.js?v=20261229-1"></script>
+  <script src="/account/account.js?v=20261229-1"></script>
   <script src="/assets/js/site-version.js?v=20261227-3"></script>
 </body>
 </html>

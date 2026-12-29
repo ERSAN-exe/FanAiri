@@ -6,6 +6,7 @@
     works: [],
     filter: 'new',
     mineOnly: false,
+    likedOnly: false,
     query: '',
     upload: null,
     uploading: false,
@@ -102,9 +103,13 @@
 
   async function load() {
     const params = new URLSearchParams();
-    if (state.filter === 'mine') params.set('author', 'me');
-    if (state.filter === 'hot') params.set('sort', 'hot');
-    if (state.filter === 'reprint') params.set('reprint', '1');
+    if (state.likedOnly) {
+      params.set('liked', '1');
+    } else {
+      if (state.filter === 'mine') params.set('author', 'me');
+      if (state.filter === 'hot') params.set('sort', 'hot');
+      if (state.filter === 'reprint') params.set('reprint', '1');
+    }
     const query = params.toString();
     try {
       const data = await FA.api.get(`/api/works${query ? `?${query}` : ''}`);
@@ -199,6 +204,7 @@
     const query = state.query.trim();
     if (count) {
       if (query) count.textContent = `${list.length} 张搜索结果`;
+      else if (state.likedOnly) count.textContent = `${list.length} 张我点赞的插画`;
       else if (state.filter === 'reprint') count.textContent = `${list.length} 张转载作品`;
       else if (state.filter === 'mine') count.textContent = `${list.length} 张我的作品`;
       else count.textContent = `${list.length} 张作品`;
@@ -218,6 +224,9 @@
           if (title) title.textContent = '暂时还没有转载作品';
           if (text) text.textContent = '转载作品会收录在这里 ';
           if (button) button.textContent = '查看最新投稿';
+        } else if (state.likedOnly) {
+          if (title) title.textContent = '还没有点赞过插画';
+          if (text) text.textContent = '去插画墙看看喜欢的作品吧';
         } else if (state.filter === 'mine') {
           if (title) title.textContent = '还没有属于你的作品';
           if (text) {
@@ -258,6 +267,7 @@
       if (dialog && dialog.open && state.currentWork && state.currentWork.id === work.id) {
         renderDetail(state.currentWork);
       }
+      if (state.likedOnly && !result.liked) await load();
     } catch (error) {
       toast(error.message || '点赞失败，请稍后再试', 'error');
     }
@@ -939,8 +949,9 @@
     const grid = $('#illustGrid');
     if (!grid) return;
     state.mineOnly = Boolean(options.mine);
-    const urlFilter = state.mineOnly ? 'mine' : filterFromUrl();
-    state.filter = urlFilter || (state.mineOnly ? 'mine' : 'new');
+    state.likedOnly = Boolean(options.liked);
+    const urlFilter = state.mineOnly ? 'mine' : state.likedOnly ? 'liked' : filterFromUrl();
+    state.filter = urlFilter || (state.mineOnly ? 'mine' : state.likedOnly ? 'liked' : 'new');
     state.query = new URLSearchParams(window.location.search).get('q') || '';
     const user = FA.auth.getUser();
     state.viewerId = user ? user.id : null;
@@ -951,7 +962,7 @@
     }
     syncSearchControls();
     syncTabs();
-    load().then(() => openLinkedWork());
+    return load().then(() => openLinkedWork());
   }
 
   function unmount() {

@@ -57,6 +57,8 @@
     bound: false,
     selectedCostume: 'normal',
     adoptCharacter: AIRI_ID,
+    characterPicker: null,
+    adoptPicker: null,
     characters: [],
     characterById: new Map(),
     spineIndex: new Map(),
@@ -1371,6 +1373,13 @@
       }, 1800);
     });
   }
+  function resolveCharacterPicker(picker, value) {
+    if (!picker) return;
+    if (state.characterPicker === picker) state.characterPicker = null;
+    if (state.adoptPicker === picker) state.adoptPicker = null;
+    picker.resolve(value);
+  }
+
   function ensureDialog() {
     let dialog = document.querySelector('#chibiDialog');
     if (dialog) return dialog;
@@ -1392,6 +1401,11 @@
       if (event.target === dialog || event.target.closest('[data-chibi-close]')) {
         closeDialog(dialog);
       }
+    });
+    dialog.addEventListener('close', () => {
+      const picker = state.adoptPicker;
+      state.adoptPicker = null;
+      if (picker) resolveCharacterPicker(picker, null);
     });
     return dialog;
   }
@@ -1467,10 +1481,11 @@
     }
   }
 
-  async function openAdoptDialog(targetCharacterId = null) {
+  async function openAdoptDialog(targetCharacterId = null, options = {}) {
     if (targetCharacterId && typeof targetCharacterId === 'object') targetCharacterId = null;
     if (!FA.auth || !FA.auth.requireUser('登录后就可以领取小人啦')) return;
     await loadCharacters().catch(() => {});
+    state.adoptPicker = options?.picker || null;
     state.adoptCharacter = targetCharacterId
       ? Number(targetCharacterId)
       : Number(state.me?.characterId) || AIRI_ID;
@@ -1529,11 +1544,14 @@
         characterId: state.adoptCharacter,
         spine,
       });
+      const picker = state.adoptPicker;
+      state.adoptPicker = null;
       state.me = data.chibi;
       state.selectedCostume = data.chibi?.spine || spine;
       syncClaimButtons();
       closeDialog(document.querySelector('#chibiDialog'));
       closeDialog(document.querySelector('#sekaiCharacterDialog'));
+      if (picker) resolveCharacterPicker(picker, state.me);
       const character = characterForEntry(state.me);
       const costume = (character.costumes || []).find((item) => item.spine === spine);
       toast(`${character.name}换上了${costume?.costume || '新服装'}`, 'success');
@@ -1893,6 +1911,13 @@
         closeDialog(dialog);
       }
     });
+    dialog.addEventListener('close', () => {
+      const picker = state.characterPicker;
+      if (picker && !picker.suspended) {
+        state.characterPicker = null;
+        picker.resolve(null);
+      }
+    });
     return dialog;
   }
 
@@ -1932,9 +1957,11 @@
           card.appendChild(el('strong', '', character.name));
           card.appendChild(el('small', '', character.costumes?.[0]?.costume || '默认服装'));
           card.addEventListener('click', () => {
+            const picker = state.characterPicker;
+            if (picker) picker.suspended = true;
             state.adoptCharacter = Number(character.id);
             closeDialog(dialog);
-            openAdoptDialog(character.id);
+            openAdoptDialog(character.id, picker ? { picker } : {});
           });
           grid.appendChild(card);
         });
@@ -1993,6 +2020,31 @@
     state.adoptCharacter = Number(state.me?.characterId) || AIRI_ID;
     renderSekaiCharacterGroups(dialog, state.adoptCharacter);
     openDialog(dialog);
+  }
+
+  /** 供小游戏等页面直接打开世界小屋的角色选择弹窗，返回选择后的 chibi */
+  async function pickCharacter() {
+    if (!FA.auth || !FA.auth.isLoggedIn()) {
+      FA.auth?.requireUser?.('登录后就可以选择小人啦');
+      return null;
+    }
+    await loadCharacters().catch(() => {});
+    await loadMe().catch(() => {});
+    if (state.characterPicker) {
+      const previous = state.characterPicker;
+      state.characterPicker = null;
+      previous.resolve(null);
+    }
+    const dialog = ensureSekaiCharacterDialog();
+    const picker = { resolve: null, suspended: false };
+    const result = new Promise((resolve) => {
+      picker.resolve = resolve;
+    });
+    state.characterPicker = picker;
+    state.adoptCharacter = Number(state.me?.characterId) || AIRI_ID;
+    renderSekaiCharacterGroups(dialog, state.adoptCharacter);
+    openDialog(dialog);
+    return result;
   }
 
   async function mountSekai() {
@@ -2233,6 +2285,7 @@
     const communityOrigin = 'https://community.fanairi.top';
     const communityUrl = (path) =>
       production ? `${communityOrigin}${path}` : `/community${path}`;
+    const communityNavUrl = () => (production ? `${communityOrigin}/` : '/community/nav');
     document.querySelectorAll('[data-sekai-home]').forEach((link) => {
       link.href = production ? 'https://chibi.fanairi.top/home' : '/home';
       link.dataset.externalConfirm = 'false';
@@ -2248,7 +2301,7 @@
       link.href = communityUrl('/forum');
     });
     document.querySelectorAll('[data-community-home]').forEach((link) => {
-      link.href = communityUrl('/illustrations');
+      link.href = communityNavUrl();
       link.dataset.externalConfirm = 'false';
     });
     document.querySelectorAll('[data-community-page]').forEach((link) => {
@@ -2650,6 +2703,7 @@
     mountPage,
     mountSekai,
     unmount,
+    pickCharacter,
     renderGameSprite,
     renderGameSpriteFrames,
     getGameSprite,

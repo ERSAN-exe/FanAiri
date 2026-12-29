@@ -27,12 +27,15 @@ FanAiri/
 ├─ friends.html               友情链接
 ├─ footer.html                主站页脚
 ├─ community/                 社区
+│  ├─ nav.html                社区主页
+│  ├─ nav.js                  社区主页热门内容
 │  ├─ illustrations.html      插画
 │  ├─ posts.html              帖子
 │  ├─ forum.html              聊天室
 │  ├─ news.html               公告
 │  ├─ messages.html           消息通知
 │  ├─ my-works.html           我的作品
+│  ├─ my-likes.html           我的点赞
 │  ├─ community.js
 │  └─ footer.html             社区页脚
 ├─ account/                   账号中心
@@ -106,6 +109,8 @@ UsrContent/
 ├─ metrics.json               访问统计
 ├─ system-history.json        CPU / 内存 / 网络历史
 ├─ email-codes.json           邮箱验证码
+├─ retired-usernames.json     已注销账号保留的用户名（禁止重新注册）
+├─ admin-mails.json           后台邮件发送记录
 └─ sessions/                  其他运行数据
 ```
 
@@ -146,20 +151,22 @@ res/
 | `/comic` | 四格漫画 |
 | `/friends` | 友情链接、QQ 群与爱莉动图 |
 | `/docs/*` | 隐私政策、用户协议、社区规范（生产环境跳转到 `docs.fanairi.top`） |
-| `/admin/` | 仅在 `admin.fanairi.top` 或本地开发中提供 |
+| `/admin/*` | 仅本地开发使用；生产环境只通过 `admin.fanairi.top/<页面>` 提供，并移除各站点下的 `/admin` 页面 |
 
 ## 社区
 
 | 路径 | 页面 |
 | --- | --- |
+| `/` | 社区主页：插画、帖子、聊天室三张卡片与热门内容 |
 | `/illustrations` | 插画画廊、投稿、评论与点赞 |
 | `/posts` | 帖子、评论、点赞、分享 |
 | `/my-works` | 我的插画与帖子管理、审核状态 |
+| `/my-likes` | 我点赞过的插画与帖子 |
 | `/messages` | 审核、评论、点赞消息 |
 | `/forum` | 聊天室 |
 | `/news` | 公告与赞助者名单 |
 
-## 账号
+## 账号 s
 
 | 路径 | 页面 |
 | --- | --- |
@@ -167,6 +174,7 @@ res/
 | `/account/signup` | 注册账号 |
 | `/account/recover` | 找回账号、重置密码 |
 | `/account/{用户名}` | 个人信息、账号安全 |
+
 
 | 路径 | 说明 |
 | --- | --- |
@@ -180,11 +188,13 @@ res/
 | --- | --- |
 | `/playground` | 小游戏主页、游戏卡片与实时预览 |
 | `/playground/rank` | 全部小游戏与难度的排行榜 |
-| `/playground/news` | 小游戏公告 |
+| `/playground/news` | 公告 |
 | `/chibijump` | ChibiJUMP（简单 / 普通 / 困难） |
 | `/flappychibi` | FlappyChibi |
-| `/chibidino` | ChibiDino|
-| `/chibitower` | 叠叠乐|
+| `/chibidino` | ChibiDino |
+| `/chibitower` | 叠叠乐 |
+
+## 管理后台
 
 ---
 
@@ -335,21 +345,24 @@ npm run thumbs     # 批量预生成缩略图（需要 Python 3 + Pillow）
 ```text
 http://localhost:3000/                     主站
 http://localhost:3000/nav                  导航页
+http://localhost:3000/community/nav        社区主页
 http://localhost:3000/community/illustrations  社区 · 插画
 http://localhost:3000/community/posts      社区 · 帖子
 http://localhost:3000/community/forum      社区 · 聊天室
+http://localhost:3000/community/my-likes   社区 · 我的点赞
 http://localhost:3000/community/news       社区 · 公告
 http://localhost:3000/home                 「世界」小屋
 http://localhost:3000/mychibi              世界小屋 · 我的小屋
 http://localhost:3000/sekai/news           世界小屋 · 公告
 http://localhost:3000/playground           小游戏主页
 http://localhost:3000/playground/rank      小游戏排行榜
-http://localhost:3000/playground/news      小游戏公告
+http://localhost:3000/playground/news      公告
 http://localhost:3000/chibijump            小游戏 · ChibiJUMP
 http://localhost:3000/flappychibi          小游戏 · FlappyChibi
 http://localhost:3000/chibidino            小游戏 · ChibiDino
 http://localhost:3000/chibitower           小游戏 · 叠叠乐
-http://localhost:3000/admin/               控制后台
+http://localhost:3000/admin/overview       控制后台（本地开发入口）
+http://localhost:3000/admin/mail           控制后台 · 邮件发送
 http://localhost:3000/docs/privacy         用户政策
 ```
 
@@ -884,7 +897,7 @@ server {
 
 ### Nginx：后台
 
-后台入口为 `https://admin.fanairi.top/`
+后台入口为 `https://admin.fanairi.top/overview`（生产环境不再暴露其他域名下的 `/admin` 页面）
 
 创建管理页面配置文件
 
@@ -916,7 +929,7 @@ server {
     server_tokens off;
     add_header X-Robots-Tag "noindex, nofollow" always;
 
-    location = / { return 302 /admin/; }
+    location = / { return 302 /overview; }
 
     location ^~ /admin/ {
         proxy_pass http://127.0.0.1:3000;
@@ -953,7 +966,15 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
-    location / { return 404; }
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }
 }
 ```
 

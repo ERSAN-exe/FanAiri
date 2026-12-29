@@ -10,6 +10,7 @@
   const mainUrl = (path = '/') => (production ? `${mainOrigin}${path}` : path);
   const communityUrl = (path = '/illustrations') =>
     production ? `${communityOrigin}${path}` : `/community${path}`;
+  const communityNavUrl = () => (production ? `${communityOrigin}/` : '/community/nav');
   const chibiUrl = (path = '/home') => (production ? `${chibiOrigin}${path}` : path);
   const playgroundUrl = (path = '/') => (production ? `${playgroundOrigin}${path}` : '/playground');
   const navUrl = () => (production ? `${navOrigin}/` : '/nav');
@@ -41,7 +42,7 @@
       link.dataset.externalConfirm = 'false';
     });
     document.querySelectorAll('[data-community-home]').forEach((link) => {
-      link.href = communityUrl('/illustrations');
+      link.href = communityNavUrl();
       link.dataset.externalConfirm = 'false';
     });
     document.querySelectorAll('[data-community-page]').forEach((link) => {

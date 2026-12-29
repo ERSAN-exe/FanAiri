@@ -130,6 +130,7 @@ import {
 } from './lib/announcements.mjs';
 import { getAdminStats, getServerStatus, listAdminWorks } from './lib/admin.mjs';
 import { renderAdminPage } from './lib/admin-page.mjs';
+import { listAdminMails, sendAdminMails } from './lib/admin-mail.mjs';
 import {
   initSystemHistory,
   flushSystemHistory,
@@ -774,7 +775,19 @@ router.get('/api/works', async (ctx) => {
   const official = officialParam === '1' ? true : officialParam === '0' ? false : null;
   const reprintParam = ctx.url.searchParams.get('reprint');
   const reprint = reprintParam === '1' ? true : reprintParam === '0' ? false : null;
-  const works = await listWorks({ sort, authorId, viewer: ctx.user, official, reprint });
+  const likedOnly = ctx.url.searchParams.get('liked') === '1';
+  if (likedOnly && !ctx.user) {
+    sendJson(ctx.res, 200, { works: [] });
+    return;
+  }
+  const works = await listWorks({
+    sort,
+    authorId,
+    viewer: ctx.user,
+    official,
+    reprint,
+    likedOnly,
+  });
   sendJson(ctx.res, 200, { works });
 });
 
@@ -867,12 +880,18 @@ router.get('/api/announcements', async (ctx) => {
 router.get('/api/posts', async (ctx) => {
   const params = ctx.url.searchParams;
   const sort = params.get('sort') === 'liked' ? 'liked' : 'new';
+  const likedOnly = params.get('liked') === '1';
+  if (likedOnly && !ctx.user) {
+    sendJson(ctx.res, 200, { posts: [] });
+    return;
+  }
   const posts = await listPosts({
     sort,
     query: params.get('q') || '',
     viewer: ctx.user,
     limit: 100,
     mine: params.get('mine') === '1',
+    likedOnly,
   });
   sendJson(ctx.res, 200, { posts });
 });
@@ -1510,6 +1529,43 @@ router.post('/api/admin/announcements/:id/pin', async (ctx) => {
   sendJson(ctx.res, 200, { announcement });
 });
 
+router.get('/api/admin/mails', async (ctx) => {
+  requireAdmin(ctx);
+  const mails = await listAdminMails();
+  sendJson(ctx.res, 200, { mails });
+});
+
+router.post('/api/admin/mails', async (ctx) => {
+  const user = requireAdmin(ctx);
+  enforce(`admin-mail:${user.id}`, 10, 60 * 1000, '邮件发送太频繁了，请稍后再试');
+  const body = await readJson(ctx.req, 64 * 1024);
+  const ids = Array.isArray(body.recipientIds)
+    ? [...new Set(body.recipientIds.map((id) => String(id || '')).filter(Boolean))]
+    : [];
+  if (!ids.length) throw new HttpError(400, '请选择要发送的用户', 'no_recipients');
+  const users = listAdminUsers();
+  const recipients = ids
+    .map((id) => users.find((item) => item.id === id))
+    .filter((item) => item && item.email)
+    .map((item) => ({
+      id: item.id,
+      username: item.username,
+      displayName: item.displayName,
+      email: item.email,
+    }));
+  if (!recipients.length) {
+    throw new HttpError(400, '选中的用户都没有绑定邮箱', 'no_email_recipients');
+  }
+  const result = await sendAdminMails({
+    actor: user,
+    operatorLabel: operatorLabel(user),
+    subject: body.subject,
+    body: body.body,
+    recipients,
+  });
+  sendJson(ctx.res, 201, result);
+});
+
 router.get('/api/admin/chat', async (ctx) => {
   const user = requireAdmin(ctx);
   const messages = await listMessages({ limit: 500, viewer: user });
@@ -1557,10 +1613,39 @@ const ADMIN_PAGES = new Map([
   ['/admin/users.html', 'users'],
   ['/admin/announcements', 'announcements'],
   ['/admin/announcements.html', 'announcements'],
+  ['/admin/mail', 'mail'],
+  ['/admin/mail.html', 'mail'],
   ['/admin/ai', 'ai'],
   ['/admin/ai.html', 'ai'],
   ['/admin/logs', 'logs'],
   ['/admin/logs.html', 'logs'],
+]);
+// 生产后台只通过 admin.fanairi.top/<page> 访问，不再暴露 /admin 路径
+const ADMIN_HOST_PAGES = new Map([
+  ['/', 'overview'],
+  ['/index.html', 'overview'],
+  ['/overview', 'overview'],
+  ['/overview.html', 'overview'],
+  ['/images', 'reports'],
+  ['/images.html', 'reports'],
+  ['/reports', 'reports'],
+  ['/reports.html', 'reports'],
+  ['/illustrations', 'illustrations'],
+  ['/illustrations.html', 'illustrations'],
+  ['/posts', 'posts'],
+  ['/posts.html', 'posts'],
+  ['/chat', 'chat'],
+  ['/chat.html', 'chat'],
+  ['/users', 'users'],
+  ['/users.html', 'users'],
+  ['/announcements', 'announcements'],
+  ['/announcements.html', 'announcements'],
+  ['/mail', 'mail'],
+  ['/mail.html', 'mail'],
+  ['/ai', 'ai'],
+  ['/ai.html', 'ai'],
+  ['/logs', 'logs'],
+  ['/logs.html', 'logs'],
 ]);
 
 const CHIBI_ORIGIN = process.env.CHIBI_ORIGIN || 'https://chibi.fanairi.top';
@@ -1669,6 +1754,9 @@ const PLAYGROUND_PAGE_ROUTES = new Map([
 const COMMUNITY_PAGE_ROUTES = new Map([
   ['/community', 'community/illustrations.html'],
   ['/community/', 'community/illustrations.html'],
+  ['/community/nav', 'community/nav.html'],
+  ['/community/nav/', 'community/nav.html'],
+  ['/community/nav.html', 'community/nav.html'],
   ['/community/illustrations', 'community/illustrations.html'],
   ['/community/illustrations.html', 'community/illustrations.html'],
   ['/community/posts', 'community/posts.html'],
@@ -1679,6 +1767,9 @@ const COMMUNITY_PAGE_ROUTES = new Map([
   ['/community/news.html', 'community/news.html'],
   ['/community/my-works', 'community/my-works.html'],
   ['/community/my-works.html', 'community/my-works.html'],
+  ['/community/my-likes', 'community/my-likes.html'],
+  ['/community/my-likes/', 'community/my-likes.html'],
+  ['/community/my-likes.html', 'community/my-likes.html'],
   ['/community/messages', 'community/messages.html'],
   ['/community/messages.html', 'community/messages.html'],
   ['/illustrations', 'community/illustrations.html'],
@@ -1691,6 +1782,9 @@ const COMMUNITY_PAGE_ROUTES = new Map([
   ['/news.html', 'community/news.html'],
   ['/my-works', 'community/my-works.html'],
   ['/my-works.html', 'community/my-works.html'],
+  ['/my-likes', 'community/my-likes.html'],
+  ['/my-likes/', 'community/my-likes.html'],
+  ['/my-likes.html', 'community/my-likes.html'],
   ['/messages', 'community/messages.html'],
   ['/messages.html', 'community/messages.html'],
 ]);
@@ -1703,8 +1797,16 @@ const LEGACY_COMMUNITY_PATHS = new Map([
   ['/forum.html', '/forum'],
   ['/my-works', '/my-works'],
   ['/my-works.html', '/my-works'],
+  ['/my-likes', '/my-likes'],
+  ['/my-likes.html', '/my-likes'],
   ['/messages', '/messages'],
   ['/messages.html', '/messages'],
+  ['/community/nav', '/'],
+  ['/community/nav/', '/'],
+  ['/community/nav.html', '/'],
+  ['/community/my-likes', '/my-likes'],
+  ['/community/my-likes/', '/my-likes'],
+  ['/community/my-likes.html', '/my-likes'],
 ]);
 const LEGACY_WORLD_PATHS = new Set([
   '/sekai',
@@ -2073,12 +2175,25 @@ async function handleStatic(req, res, pathname) {
   }
 
   if (communityHost) {
-    if (pathname === '/' || pathname === '/index.html') return redirect('/illustrations');
+    if (pathname === '/' || pathname === '/index.html') {
+      await serveFile(req, res, path.join(ROOT, 'community/nav.html'));
+      return true;
+    }
+    if (
+      pathname === '/community/nav' ||
+      pathname === '/community/nav/' ||
+      pathname === '/community/nav.html' ||
+      pathname === '/nav' ||
+      pathname === '/nav/' ||
+      pathname === '/nav.html'
+    ) {
+      return redirect('/');
+    }
     if (communityFile) {
       await serveFile(req, res, path.join(ROOT, communityFile));
       return true;
     }
-    if (pathname === '/community' || pathname === '/community/') return redirect('/illustrations');
+    if (pathname === '/community' || pathname === '/community/') return redirect('/');
     if (pathname === '/docs' || pathname.startsWith('/docs/')) {
       return redirect(`${DOCS_ORIGIN}${docsCanonicalPath(pathname) || '/privacy'}`);
     }
@@ -2188,29 +2303,71 @@ async function handleStatic(req, res, pathname) {
   return false;
 }
 
+function isLocalHostname(hostname) {
+  return (
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '::1' ||
+    hostname.endsWith('.localhost')
+  );
+}
+
 async function handleRequest(req, res) {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathname = url.pathname;
+  const hostname = requestHostname(req);
+  const localHostname = isLocalHostname(hostname);
+  const adminHost = hostname === 'admin.fanairi.top';
 
-  if (requestHostname(req) === 'account.fanairi.top' && pathname.startsWith('/admin')) {
+  if (hostname === 'account.fanairi.top' && pathname.startsWith('/admin')) {
     throw new HttpError(404, '页面不存在', 'not_found');
   }
-  if (requestHostname(req) === 'docs.fanairi.top' && pathname.startsWith('/admin')) {
+  if (hostname === 'docs.fanairi.top' && pathname.startsWith('/admin')) {
     throw new HttpError(404, '页面不存在', 'not_found');
+  }
+  if (adminHost) {
+    if (pathname.startsWith('/admin/') && ADMIN_PAGES.has(pathname)) {
+      res.writeHead(302, { Location: pathname.replace(/^\/admin/, '') || '/overview' });
+      res.end();
+      return;
+    }
+    if (pathname === '/admin') {
+      res.writeHead(302, { Location: '/overview' });
+      res.end();
+      return;
+    }
+    if (pathname === '/' || pathname === '/index.html') {
+      res.writeHead(302, { Location: '/overview' });
+      res.end();
+      return;
+    }
   }
 
   if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
     recordVisit({ ip: getClientIp(req), userAgent: req.headers['user-agent'] || '' });
   }
 
-  const adminView = ADMIN_PAGES.get(pathname);
+  let adminView = null;
+  if (adminHost) {
+    const clean = pathname.replace(/\/+$/, '') || '/';
+    adminView = ADMIN_HOST_PAGES.get(clean) || null;
+  } else if (localHostname) {
+    adminView = ADMIN_PAGES.get(pathname) || null;
+  } else if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    // 生产环境移除各站点下的 /admin 入口
+    throw new HttpError(404, '页面不存在', 'not_found');
+  }
   if (adminView && (req.method === 'GET' || req.method === 'HEAD')) {
     const token = readSessionToken(req);
     const user = getSessionUserByToken(token);
     sendHtml(
       res,
       200,
-      renderAdminPage(adminView, { authenticated: isAdmin(user), user }),
+      renderAdminPage(adminView, {
+        authenticated: isAdmin(user),
+        user,
+        base: adminHost ? '' : '/admin',
+      }),
       'no-store',
       req.method === 'HEAD',
     );

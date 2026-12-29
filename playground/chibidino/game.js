@@ -10,8 +10,44 @@
   const MAX_SPEED = 600;
   const SPEED_STEP_METERS = 200;
   const SPEED_STEP_INCREASE = 45;
-  const GROUND_PAIR_MIN_METERS = 500;
   const PIXELS_PER_METER = 10;
+  const DINO_SPEED_UNIT = 45;
+  const DINO_MIN_VIEW_WIDTH = 760;
+  // 对应 Chrome Dino 原版的障碍物配置，尺寸按本站小人的比例缩放
+  const OBSTACLE_SCALE = 1.5;
+  const GAP_COEFFICIENT = 0.6;
+  const MAX_GAP_COEFFICIENT = 1.5;
+  const MAX_OBSTACLE_DUPLICATION = 2;
+  const MAX_OBSTACLE_LENGTH = 3;
+  const OBSTACLE_TYPES = [
+    {
+      type: 'CACTUS_SMALL',
+      width: 17 * OBSTACLE_SCALE,
+      height: 35 * OBSTACLE_SCALE,
+      minGap: 120,
+      minSpeed: 0,
+      multipleSpeed: 4,
+      overhead: false,
+    },
+    {
+      type: 'CACTUS_LARGE',
+      width: 25 * OBSTACLE_SCALE,
+      height: 50 * OBSTACLE_SCALE,
+      minGap: 120,
+      minSpeed: 0,
+      multipleSpeed: 7,
+      overhead: false,
+    },
+    {
+      type: 'PTERODACTYL',
+      width: 46 * OBSTACLE_SCALE,
+      height: 40 * OBSTACLE_SCALE,
+      minGap: 150,
+      minSpeed: 8.5,
+      multipleSpeed: 999,
+      overhead: true,
+    },
+  ];
   let canvas;
   let stage;
   let ctx;
@@ -78,7 +114,7 @@
   }
 
   function fitStage() {
-    const fit = P.fitGameCanvas(canvas, stage);
+    const fit = P.fitGameCanvas(canvas, stage, { minWidth: DINO_MIN_VIEW_WIDTH });
     const oldWidth = width;
     const oldHeight = height;
     ctx = fit.ctx;
@@ -93,7 +129,12 @@
       state.obstacles.forEach((obstacle) => {
         obstacle.x *= sx;
         obstacle.y *= sy;
+        obstacle.width *= sx;
+        obstacle.height *= sy;
+        obstacle.gap *= sx;
       });
+      groundY = Math.round(height * 0.82);
+      if (state.chibi.onGround) state.chibi.y = groundY - 6;
     }
   }
 
@@ -102,30 +143,80 @@
     return palette[Math.floor(Math.random() * palette.length)];
   }
 
-  function randomObstacle(x, forcedOverhead = null) {
-    const overhead =
-      typeof forcedOverhead === 'boolean' ? forcedOverhead : Math.random() < 0.32;
-    if (overhead) {
-      const size = 42 + Math.random() * 10;
+  function randomInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  function wouldDuplicateObstacle(history, type) {
+    let count = 0;
+    for (let index = history.length - 1; index >= 0; index -= 1) {
+      if (history[index] === type.type) count += 1;
+      else break;
+    }
+    return count >= MAX_OBSTACLE_DUPLICATION;
+  }
+
+  function pickObstacleType(speedUnits) {
+    const available = OBSTACLE_TYPES.filter((type) => type.minSpeed <= speedUnits);
+    if (!available.length) return OBSTACLE_TYPES[0];
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      const type = available[Math.floor(Math.random() * available.length)];
+      if (!wouldDuplicateObstacle(state.obstacleHistory, type)) return type;
+    }
+    return available[Math.floor(Math.random() * available.length)];
+  }
+
+  function obstacleGap(width, minGap, speedUnits) {
+    // Chrome Dino 原版间隔公式：width * speed + minGap * GAP_COEFFICIENT，最大为最小值 1.5 倍
+    const min = Math.round(width * speedUnits + minGap * GAP_COEFFICIENT);
+    const max = Math.round(min * MAX_GAP_COEFFICIENT);
+    return randomInt(min, Math.max(min, max));
+  }
+
+  function addObstacle(x, speed = state.speed) {
+    const speedUnits = speed / DINO_SPEED_UNIT;
+    const type = pickObstacleType(speedUnits);
+    let size = 1;
+    if (!type.overhead) {
+      size = randomInt(1, MAX_OBSTACLE_LENGTH);
+      if (size > 1 && speedUnits < type.multipleSpeed) size = 1;
+    }
+    const width = type.width * size;
+    const height = type.height;
+    state.obstacleHistory.push(type.type);
+    if (state.obstacleHistory.length > MAX_OBSTACLE_DUPLICATION + 2) {
+      state.obstacleHistory.shift();
+    }
+    const gap = obstacleGap(width, type.minGap, speedUnits);
+    if (type.overhead) {
+      const metrics = P.chibiMetrics(state.chibi.scale);
       return {
         x,
-        y: groundY - 140 - Math.random() * 12,
-        width: size,
-        height: size,
+        // 只保留可以跑过去的飞行高度，不包含原版需要下蹲的障碍高度
+        y: groundY - metrics.height - height - 10,
+        width,
+        height,
+        gap,
+        size,
         kind: 5,
+        type: type.type,
         color: obstacleColor(),
         overhead: true,
+        followingObstacleCreated: false,
       };
     }
-    const size = 42 + Math.random() * 14;
     return {
       x,
-      y: groundY - size - 2,
-      width: size,
-      height: size,
+      y: groundY - height - 2,
+      width,
+      height,
+      gap,
+      size,
       kind: 1,
+      type: type.type,
       color: obstacleColor(),
       overhead: false,
+      followingObstacleCreated: false,
     };
   }
 
@@ -161,9 +252,7 @@
         dead: false,
       },
       obstacles: [],
-      spawnTimer: 0,
-      lastObstacleGround: false,
-      nextGroundPairAt: 0,
+      obstacleHistory: [],
       distance: 0,
       speed: BASE_SPEED,
       score: 0,
@@ -255,43 +344,22 @@
       }
     }
     if (chibi.jumpFlash > 0) chibi.jumpFlash = Math.max(0, chibi.jumpFlash - dt);
-    state.spawnTimer -= move;
-    while (state.spawnTimer <= 0) {
-      const currentMeters = state.distance / PIXELS_PER_METER;
-      const canPair =
-        currentMeters >= GROUND_PAIR_MIN_METERS &&
-        !state.lastObstacleGround &&
-        state.distance >= state.nextGroundPairAt;
-      let spawnPair = false;
-      let overhead;
-      if (state.lastObstacleGround) {
-        // 地面尖刺后紧接一个头顶障碍，避免连续地面障碍过于频繁
-        overhead = true;
-      } else if (canPair && Math.random() < 0.26) {
-        spawnPair = true;
-        overhead = false;
-      } else {
-        overhead = Math.random() < 0.32;
-      }
-      if (spawnPair) {
-        const pairSpacing = Math.max(80, Math.min(110, state.speed * 0.2));
-        state.obstacles.push(
-          randomObstacle(width + 60, false),
-          randomObstacle(width + 60 + pairSpacing, false),
-        );
-        state.lastObstacleGround = true;
-        state.nextGroundPairAt = state.distance + Math.max(3600, state.speed * 10);
-        state.spawnTimer += Math.max(380, state.speed * (1.15 + Math.random() * 0.45));
-      } else {
-        state.obstacles.push(randomObstacle(width + 60, overhead));
-        state.lastObstacleGround = !overhead;
-        state.spawnTimer += Math.max(260, state.speed * (0.95 + Math.random() * 0.55));
-      }
-    }
     state.obstacles.forEach((obstacle) => {
       obstacle.x -= move;
     });
     state.obstacles = state.obstacles.filter((obstacle) => obstacle.x + obstacle.width > -80);
+
+    // Chrome Dino 原版刷新时机：当最后一个障碍物及其预生成间隔都进入画面右边界后生成下一个
+    const lastObstacle = state.obstacles[state.obstacles.length - 1];
+    if (!lastObstacle) {
+      state.obstacles.push(addObstacle(width, state.speed));
+    } else if (
+      !lastObstacle.followingObstacleCreated &&
+      lastObstacle.x + lastObstacle.width + lastObstacle.gap <= width
+    ) {
+      lastObstacle.followingObstacleCreated = true;
+      state.obstacles.push(addObstacle(width, state.speed));
+    }
 
     const metrics = P.chibiMetrics(chibi.scale);
     const chibiLeft = chibi.x - metrics.bodyHalfWidth;
@@ -299,7 +367,21 @@
     const chibiTop = chibi.y - metrics.height * 0.94;
     const chibiBottom = chibi.y;
     for (const obstacle of state.obstacles) {
-      if (triangleHit(obstacle, chibiLeft, chibiRight, chibiTop, chibiBottom)) {
+      const unitWidth = obstacle.width / Math.max(1, obstacle.size || 1);
+      const units = Math.max(1, obstacle.size || 1);
+      let hit = false;
+      for (let index = 0; index < units; index += 1) {
+        const unit = {
+          ...obstacle,
+          x: obstacle.x + index * unitWidth,
+          width: unitWidth,
+        };
+        if (triangleHit(unit, chibiLeft, chibiRight, chibiTop, chibiBottom)) {
+          hit = true;
+          break;
+        }
+      }
+      if (hit) {
         endGame();
         return;
       }
@@ -335,15 +417,19 @@
       }
     }
     state.obstacles.forEach((obstacle) => {
-      P.drawObstacleShape(
-        ctx,
-        obstacle.kind,
-        obstacle.x,
-        obstacle.y,
-        obstacle.width,
-        obstacle.height,
-        obstacle.color,
-      );
+      const units = Math.max(1, obstacle.size || 1);
+      const unitWidth = obstacle.width / units;
+      for (let index = 0; index < units; index += 1) {
+        P.drawObstacleShape(
+          ctx,
+          obstacle.kind,
+          obstacle.x + index * unitWidth,
+          obstacle.y,
+          unitWidth,
+          obstacle.height,
+          obstacle.color,
+        );
+      }
     });
     const chibi = state.chibi;
     ctx.save();
@@ -427,6 +513,12 @@
     window.addEventListener('resize', fitStage);
     $('#restartBtn')?.addEventListener('click', () => startGame());
     $('#rankBtn')?.addEventListener('click', () => P.openLeaderboardDialog(GAME_ID));
+    document.querySelector('[data-game-change-chibi]')?.addEventListener('click', async () => {
+      const next = await P.changeGameChibi(['idle', 'walk', 'surprise', 'sad']);
+      if (!next) return;
+      profile = next;
+      character = next.character;
+    });
     showOverlay(
       '准备起跑',
       '点击开始，然后点击游戏区域或按空格，让小人跳过障碍物一直向前跑吧！',

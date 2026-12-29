@@ -392,6 +392,12 @@
     window.addEventListener('resize', fitStage);
     $('#restartBtn')?.addEventListener('click', () => startGame());
     $('#rankBtn')?.addEventListener('click', () => P.openLeaderboardDialog(GAME_ID));
+    document.querySelector('[data-game-change-chibi]')?.addEventListener('click', async () => {
+      const next = await P.changeGameChibi(['idle', 'surprise', 'sad']);
+      if (!next) return;
+      profile = next;
+      character = next.character;
+    });
     showOverlay(
       '准备起飞',
       '点击开始，然后点击游戏区域或按空格，让戴竹蜻蜓的小人飞起来吧！',

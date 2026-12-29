@@ -800,11 +800,43 @@
     return true;
   }
 
+  function initFieldHelp() {
+    const helps = [...document.querySelectorAll('.field-help')];
+    if (!helps.length) return;
+    const closeAll = (except = null) => {
+      helps.forEach((help) => {
+        if (help === except) return;
+        help.classList.remove('is-open');
+        help.querySelector('.field-help-btn')?.setAttribute('aria-expanded', 'false');
+      });
+    };
+    helps.forEach((help) => {
+      const button = help.querySelector('.field-help-btn');
+      if (!button) return;
+      button.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const open = !help.classList.contains('is-open');
+        closeAll(help);
+        help.classList.toggle('is-open', open);
+        button.setAttribute('aria-expanded', String(open));
+      });
+    });
+    document.addEventListener('click', (event) => {
+      if (event.target.closest('.field-help')) return;
+      closeAll();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeAll();
+    });
+  }
+
   async function boot() {
     FA.ui.initDialogs();
     FA.ui.initNav();
     FA.auth.init();
     await FA.auth.refresh();
+    initFieldHelp();
 
     if (page === 'login' || page === 'signup') {
       initAuthPage();
