@@ -3376,6 +3376,20 @@
   word-break: break-word;
 }
 
+.event-meta-attr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.event-attr-icon {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
 .event-summary {
   color: var(--ink-soft);
   font-size: 12.5px;

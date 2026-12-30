@@ -633,6 +633,7 @@
   }
 
   function initNav() {
+    const header = $('#siteHeader');
     const toggle = $('#navToggle');
     const nav = $('#mainNav');
     const drawer = $('#navDrawer');
@@ -678,6 +679,17 @@
       if (!compact || !wasCompact) close();
     };
 
+    if (header && header.dataset.navPointerBound !== '1') {
+      header.dataset.navPointerBound = '1';
+      header.addEventListener('click', (event) => {
+        if (event.detail <= 0) return;
+        const control = event.target.closest('a, button');
+        if (!control || !header.contains(control)) return;
+        window.setTimeout(() => {
+          if (document.activeElement === control) control.blur();
+        }, 0);
+      });
+    }
     if (backToTop) {
       backToTop.addEventListener('click', () => {
         const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -724,7 +736,10 @@
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
 
-    const links = $$('.nav-link').filter((link) => !link.hasAttribute('data-sekai-tab'));
+    const links = $$('.nav-link').filter((link) => {
+      if (link.hasAttribute('data-sekai-tab')) return false;
+      return (link.getAttribute('href') || '').startsWith('#');
+    });
     const map = new Map();
     links.forEach((link) => {
       const id = (link.getAttribute('href') || '').replace('#', '');

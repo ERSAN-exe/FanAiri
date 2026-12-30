@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/assets/css/tokens.css?v=20261227-3">
   <link rel="stylesheet" href="/assets/css/layout.css?v=20261212-2">
   <link rel="stylesheet" href="/assets/css/components.css?v=20261229-2">
-  <link rel="stylesheet" href="/playground/playground.css?v=20261229-1">
+  <link rel="stylesheet" href="/playground/playground.css?v=20261230-2">
 </head>
 <body data-page="chibitower" data-shell="playground-nav" data-game="chibitower">
   <div id="siteHeaderMount"></div>
@@ -33,11 +33,21 @@
                 <div class="playground-hud-left">
                   <span class="playground-hud-chip"> <strong id="hudScore">1</strong> / 最佳记录： <strong id="hudBest">0</strong> 层</span>
                 </div>
+                <div class="playground-hud-right">
+                  <span class="playground-hud-chip playground-hud-judgment">PERFECT <strong id="hudPerfect">0</strong></span>
+                  <span class="playground-hud-chip playground-hud-judgment">GREAT <strong id="hudGreat">0</strong></span>
+                  <span class="playground-hud-chip playground-hud-judgment">GOOD <strong id="hudGood">0</strong></span>
+                </div>
               </div>
               <div class="playground-stage-overlay" id="gameOverlay">
                 <div class="playground-overlay-card">
                   <h2 id="overlayTitle">准备叠叠乐</h2>
                   <p id="overlayText">正在准备小人和场景…</p>
+                  <div class="playground-overlay-stats" id="overlayStats" hidden>
+                    <span class="playground-result-stat perfect">PERFECT <strong id="overlayPerfect">0</strong></span>
+                    <span class="playground-result-stat great">GREAT <strong id="overlayGreat">0</strong></span>
+                    <span class="playground-result-stat good">GOOD <strong id="overlayGood">0</strong></span>
+                  </div>
                   <div class="playground-overlay-actions" id="overlayActions"></div>
                 </div>
               </div>
@@ -73,9 +83,9 @@
   <script src="/assets/js/api.js"></script>
   <script src="/assets/js/ui.js?v=20261229-1"></script>
   <script src="/assets/js/auth.js?v=20261229-1"></script>
-  <script src="/assets/js/chibi.js?v=20261229-1"></script>
+  <script src="/assets/js/chibi.js?v=20261230-1"></script>
   <script src="/playground/shared.js?v=20261229-2"></script>
-  <script src="/playground/chibitower/game.js?v=20261229-2"></script>
+  <script src="/playground/chibitower/game.js?v=20261230-2"></script>
   <script src="/assets/js/site-version.js?v=20261227-3"></script>
 </body>
 </html>

@@ -54,6 +54,7 @@ FanAiri/
 │  ├─ sekai.js
 │  ├─ footer.html
 │  ├─ data/characters.json    26 位角色、服装与对话
+│  ├─ data/characters_special.json  特殊节日与角色生日专属对话
 │  └─ res/
 │     ├─ chibi/chibis/        角色 Spine / Atlas
 │     ├─ food/                角色食物图片
@@ -145,9 +146,11 @@ res/
 | `/` | 主页、角色主视觉、公共爱莉小屋、应援 |
 | `/trivia` | 小知识与角色资料 |
 | `/cards` | 卡面一览与卡面详情 |
+| `/cards/{id}` | 卡面详情（直接打开对应卡牌） |
 | `/music` | 音乐播放与跨页迷你播放器 |
 | `/news` | 公告 |
 | `/activities` | 活动列表与箱曲 |
+| `/activities/{id}` | 活动详情（直接打开对应活动） |
 | `/comic` | 四格漫画 |
 | `/friends` | 友情链接、QQ 群与爱莉动图 |
 | `/docs/*` | 隐私政策、用户协议、社区规范（生产环境跳转到 `docs.fanairi.top`） |

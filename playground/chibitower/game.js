@@ -49,14 +49,16 @@
     return node;
   }
 
-  function showOverlay(title, text, actions = []) {
+  function showOverlay(title, text, actions = [], { stats = false } = {}) {
     const overlay = $('#gameOverlay');
     if (!overlay) return;
     const titleNode = $('#overlayTitle');
     const textNode = $('#overlayText');
     const actionNode = $('#overlayActions');
+    const statsNode = $('#overlayStats');
     if (titleNode) titleNode.textContent = title;
     if (textNode) textNode.textContent = text;
+    if (statsNode) statsNode.hidden = !stats;
     if (actionNode) {
       actionNode.textContent = '';
       actions.forEach((action) => actionNode.appendChild(action));
@@ -75,6 +77,22 @@
     const current = state?.tower?.length || 1;
     if (scoreNode) scoreNode.textContent = String(current);
     if (bestNode) bestNode.textContent = String(Math.max(best, current));
+    const stats = state?.stats || {};
+    const perfect = stats.PERFECT || 0;
+    const great = stats.GREAT || 0;
+    const good = stats.GOOD || 0;
+    const values = {
+      hudPerfect: perfect,
+      hudGreat: great,
+      hudGood: good,
+      overlayPerfect: perfect,
+      overlayGreat: great,
+      overlayGood: good,
+    };
+    Object.entries(values).forEach(([id, value]) => {
+      const node = $(`#${id}`);
+      if (node) node.textContent = String(value);
+    });
   }
 
   function updateMetrics() {
@@ -231,6 +249,7 @@
       wobble: 0,
       wobbleVel: 0,
       score: 1,
+      stats: { PERFECT: 0, GREAT: 0, GOOD: 0 },
       startRecord: best,
       recordNotified: false,
       judgment: null,
@@ -322,6 +341,7 @@
     });
     state.stackFlash = 0.75;
     state.score = state.tower.length;
+    if (state.stats) state.stats[judgment] = (state.stats[judgment] || 0) + 1;
     state.wobbleVel += (offset / Math.max(10, 20 * chibiScale)) * 1.15;
     state.judgment = { text: judgment, timer: 0.9 };
     state.pending = {
@@ -357,6 +377,7 @@
       });
     }
     const actions = [
+      createOnlyOwnSwitch(),
       makeButton('再玩一次', 'btn btn-primary', () => startGame()),
       makeButton('保存截图', 'btn btn-ghost', () => saveTowerScreenshot()),
       makeButton('排行榜', 'btn btn-ghost', () => P.openLeaderboardDialog(GAME_ID)),
@@ -366,7 +387,12 @@
         return link;
       })(),
     ];
-    showOverlay(improved ? '新纪录！' : '游戏结束', `本次叠了 ${score} 层，最高记录 ${best} 层`, actions);
+    showOverlay(
+      improved ? '新纪录！' : '游戏结束',
+      `本次叠了 ${score} 层，最高记录 ${best} 层`,
+      actions,
+      { stats: true },
+    );
   }
 
   function buildTowerScreenshot() {

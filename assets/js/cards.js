@@ -6,11 +6,11 @@
   const TRAINED_STAR = '/res/pictures/花后星星.png';
   const BIRTHDAY_BADGE = '/res/pictures/生日卡标识.png';
   const ATTRIBUTE_LABELS = {
-    cute: 'Cute · 可爱',
-    cool: 'Cool · 帅气',
-    pure: 'Pure · 纯洁',
-    happy: 'Happy · 快乐',
-    mysterious: 'Mysterious · 神秘',
+    cute: '可爱',
+    cool: '帅气',
+    pure: '纯洁',
+    happy: '快乐',
+    mysterious: '神秘',
   };
   const EVENT_LABELS = {
     5: '此时此地再次启程！',
@@ -44,7 +44,10 @@
     dialogSide: 'untrained',
     bound: false,
     boundTo: null,
+    popBound: false,
   };
+
+  const DETAIL_PATH = /^\/cards\/([^/]+)\/?$/;
 
   function hasBothSides(card) {
     return Boolean(card.untrained && card.trained);
@@ -171,6 +174,9 @@
       }
     }
     if (attrLabel) attrLabel.textContent = attr ? ATTRIBUTE_LABELS[attr] || attr : '未知';
+
+    const cardId = $('#cardDialogId');
+    if (cardId) cardId.textContent = card.sekaiCardId ? String(card.sekaiCardId) : '未知';
 
     const release = $('#cardDialogRelease');
     if (release) release.textContent = card.releaseAt || '未知';
@@ -400,7 +406,57 @@
     }
   }
 
-  function openDialogAt(index) {
+  function routeIdFromLocation() {
+    const match = DETAIL_PATH.exec(window.location.pathname);
+    if (!match) return '';
+    try {
+      return decodeURIComponent(match[1]);
+    } catch {
+      return match[1];
+    }
+  }
+
+  function cardRouteId(card) {
+    return String(card.sekaiCardId || '');
+  }
+
+  function cardDetailUrl(card) {
+    return `/cards/${encodeURIComponent(cardRouteId(card))}`;
+  }
+
+  function findCardIndex(cardId) {
+    if (!cardId) return -1;
+    return groupedCards().findIndex(
+      (card) => cardRouteId(card) === cardId || String(card.id) === cardId,
+    );
+  }
+
+  function handleDialogClose() {
+    if (!routeIdFromLocation()) return;
+    if (window.history.state?.faDetail === 'cards') {
+      window.history.back();
+    } else {
+      window.history.replaceState(null, '', '/cards');
+    }
+  }
+
+  function openCardFromLocation() {
+    if (document.body.dataset.page !== 'cards') return;
+    const id = routeIdFromLocation();
+    const dialog = $('#cardDialog');
+    if (!id) {
+      if (dialog && dialog.open) FA.ui.closeDialog(dialog);
+      return;
+    }
+    if (dialog && dialog.open) {
+      const current = groupedCards()[state.activeIndex];
+      if (current && cardRouteId(current) === id) return;
+    }
+    const index = findCardIndex(id);
+    if (index >= 0) openDialogAt(index, { push: false });
+  }
+
+  function openDialogAt(index, { push = true } = {}) {
     const list = groupedCards();
     const card = list[index];
     if (!card) return;
@@ -408,6 +464,12 @@
     state.dialogSide = starSideFor(card);
     FA.ui.openDialog($('#cardDialog'));
     renderDialog();
+    if (push) {
+      const url = cardDetailUrl(card);
+      if (window.location.pathname !== url) {
+        window.history.pushState({ faDetail: 'cards', id: cardRouteId(card) }, '', url);
+      }
+    }
   }
 
   function init() {
@@ -429,9 +491,18 @@
       item.setAttribute('aria-selected', String(active));
     });
 
-    $('#cardDialog')?.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') FA.ui.closeDialog($('#cardDialog'));
+    const dialog = $('#cardDialog');
+    dialog?.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') FA.ui.closeDialog(dialog);
     });
+    if (dialog && dialog.dataset.urlBound !== '1') {
+      dialog.dataset.urlBound = '1';
+      dialog.addEventListener('close', handleDialogClose);
+    }
+    if (!state.popBound) {
+      state.popBound = true;
+      window.addEventListener('popstate', openCardFromLocation);
+    }
   }
 
   function mount(library) {
@@ -444,6 +515,7 @@
       init();
     }
     render();
+    openCardFromLocation();
   }
 
   FA.cards = { mount };

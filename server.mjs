@@ -84,6 +84,7 @@ import {
 import { getLibrary } from './lib/library.mjs';
 import { buildComics } from './lib/comics.mjs';
 import { buildEvents } from './lib/events.mjs';
+import { getSpecialDayInfo } from './lib/chinese-calendar.mjs';
 import { getSupport, addSupport } from './lib/support.mjs';
 import {
   getAiConfigForAdmin,
@@ -628,6 +629,10 @@ function chibiView(record, user) {
     user: publicUser(user),
   };
 }
+
+router.get('/api/chibi/calendar', (ctx) => {
+  sendJson(ctx.res, 200, getSpecialDayInfo());
+});
 
 router.get('/api/chibi/me', async (ctx) => {
   if (!ctx.user) {
@@ -2294,6 +2299,11 @@ async function handleStatic(req, res, pathname) {
     }
     if (pathname === '/') {
       await serveFile(req, res, path.join(ROOT, 'index.html'));
+      return true;
+    }
+    const detailPageMatch = /^\/(cards|activities)\/([^/]+)\/?$/.exec(pathname);
+    if (detailPageMatch) {
+      await serveFile(req, res, path.join(ROOT, `${detailPageMatch[1]}.html`));
       return true;
     }
     const pageFile = PAGE_ROUTES.get(pathname) || DOCS_PAGE_ROUTES.get(pathname);

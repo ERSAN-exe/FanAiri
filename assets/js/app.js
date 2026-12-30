@@ -284,20 +284,46 @@
     return clean || '/';
   }
 
+  const DETAIL_PAGE_RULES = [
+    [/^\/cards\/[^/]+$/, 'cards'],
+    [/^\/activities\/[^/]+$/, 'activities'],
+  ];
+
+  function detailPageName(pathname) {
+    const clean = normalizePath(pathname);
+    for (const [pattern, page] of DETAIL_PAGE_RULES) {
+      if (pattern.test(clean)) return page;
+    }
+    return '';
+  }
+
+  function isSamePageDetailRoute() {
+    const page = document.body.dataset.page || '';
+    const clean = normalizePath(window.location.pathname);
+    return (
+      (page === 'cards' && (clean === '/cards' || clean.startsWith('/cards/'))) ||
+      (page === 'activities' && (clean === '/activities' || clean.startsWith('/activities/')))
+    );
+  }
+
   function isSpaUrl(url) {
-    return url.origin === window.location.origin && SITE_PAGES.has(normalizePath(url.pathname));
+    return (
+      url.origin === window.location.origin &&
+      (SITE_PAGES.has(normalizePath(url.pathname)) || Boolean(detailPageName(url.pathname)))
+    );
   }
 
   function pageNameFromDoc(doc) {
-    return doc.body?.dataset.page || PATH_PAGE[normalizePath(new URL(doc.URL || window.location.href).pathname)] || 'home';
+    return doc.body?.dataset.page || pageNameFromPath(new URL(doc.URL || window.location.href).pathname) || 'home';
   }
 
   function pageNameFromPath(pathname) {
-    return PATH_PAGE[normalizePath(pathname)] || 'home';
+    return PATH_PAGE[normalizePath(pathname)] || detailPageName(pathname) || 'home';
   }
 
   function syncNav(pathname) {
     const normalized = normalizePath(pathname);
+    const detailPage = detailPageName(normalized);
     FA.ui.$$('.nav-link').forEach((link) => {
       let href = '';
       try {
@@ -305,7 +331,9 @@
       } catch {
         href = '';
       }
-      const active = normalizePath(href) === normalized;
+      const cleanHref = normalizePath(href);
+      const active =
+        cleanHref === normalized || Boolean(detailPage && cleanHref === `/${detailPage}`);
       link.classList.toggle('is-active', active);
       if (active) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
@@ -470,6 +498,7 @@
       return;
     }
     if (!isSpaUrl(url)) return;
+    if (event.detail > 0) link.blur();
     event.preventDefault();
     navigate(url.href);
   }
@@ -479,7 +508,10 @@
     router.bound = true;
     ensurePageWrapper();
     document.addEventListener('click', handleNavigationClick);
-    window.addEventListener('popstate', () => navigate(window.location.href, { fromHistory: true }));
+    window.addEventListener('popstate', () => {
+      if (isSamePageDetailRoute()) return;
+      navigate(window.location.href, { fromHistory: true });
+    });
     if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
     FA.router = { navigate, page: () => document.body.dataset.page || pageNameFromPath(window.location.pathname) };
   }

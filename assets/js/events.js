@@ -12,6 +12,7 @@
     timer: null,
     bound: false,
     boundTo: null,
+    popBound: false,
   };
 
   const EVENT_GROUPS = [
@@ -20,6 +21,14 @@
     { key: 'mix', label: 'Ban主为爱莉的混活', note: '封面为爱莉的混活整理' },
   ];
   const CATEGORY_LABELS = { box: '箱活', wl: 'WL', mix: '混活' };
+  const ATTRIBUTE_LABELS = {
+    cute: '可爱',
+    cool: '帅气',
+    pure: '纯洁',
+    happy: '快乐',
+    mysterious: '神秘',
+  };
+  const DETAIL_PATH = /^\/activities\/([^/]+)\/?$/;
   const DAY_MS = 24 * 60 * 60 * 1000;
 
   function setSong(event) {
@@ -147,28 +156,85 @@
     wrap.append(head, track);
     return wrap;
   }
+  function attributeNode(attribute) {
+    const key = String(attribute || '').toLowerCase();
+    const label = ATTRIBUTE_LABELS[key] || String(attribute || '未知');
+    const wrap = el('span', 'event-meta-attr');
+    if (key) {
+      const icon = el('img', 'event-attr-icon');
+      icon.src = `/res/pictures/${key}.png`;
+      icon.alt = label;
+      icon.loading = 'lazy';
+      icon.decoding = 'async';
+      wrap.appendChild(icon);
+    }
+    wrap.appendChild(el('span', '', label));
+    return wrap;
+  }
+
   function makeMeta(event) {
     const meta = $('#eventMeta');
     if (!meta) return;
     meta.textContent = '';
+    const category = event.category || 'box';
     const rows = [
       ['活动日期', event.period],
-      ['活动类别', CATEGORY_LABELS[event.category] || '活动'],
-      ['活动属性', event.attribute],
+      ['活动类别', CATEGORY_LABELS[category] || '活动'],
     ];
-    if (event.category === 'box') {
+    if (category === 'box') {
+      rows.push(['活动属性', attributeNode(event.attribute)]);
       rows.push(['箱曲', event.song ? event.song.title : '暂无']);
     }
-    rows.push(['Sekai Viewer', `Event ${event.id}`]);
+    rows.push(['活动ID', String(event.id)]);
     rows.forEach(([label, value]) => {
       const row = el('div', 'event-meta-row');
       row.appendChild(el('dt', '', label));
-      row.appendChild(el('dd', '', String(value)));
+      const detail = el('dd');
+      if (value && typeof value === 'object' && value.nodeType) detail.appendChild(value);
+      else detail.textContent = String(value);
+      row.appendChild(detail);
       meta.appendChild(row);
     });
   }
 
-  function openEvent(event) {
+  function routeIdFromLocation() {
+    const match = DETAIL_PATH.exec(window.location.pathname);
+    if (!match) return '';
+    try {
+      return decodeURIComponent(match[1]);
+    } catch {
+      return match[1];
+    }
+  }
+
+  function eventDetailUrl(event) {
+    return `/activities/${encodeURIComponent(String(event.id))}`;
+  }
+
+  function handleDialogClose() {
+    if (!routeIdFromLocation()) return;
+    if (window.history.state?.faDetail === 'activities') {
+      window.history.back();
+    } else {
+      window.history.replaceState(null, '', '/activities');
+    }
+  }
+
+  function openEventFromLocation() {
+    if (document.body.dataset.page !== 'activities') return;
+    const id = routeIdFromLocation();
+    const dialog = $('#eventDialog');
+    if (!id) {
+      if (dialog && dialog.open) FA.ui.closeDialog(dialog);
+      return;
+    }
+    const event = state.events.find((item) => String(item.id) === id);
+    if (!event) return;
+    if (dialog && dialog.open && state.active && String(state.active.id) === id) return;
+    openEvent(event, { push: false });
+  }
+
+  function openEvent(event, { push = true } = {}) {
     state.active = event;
     const dialog = $('#eventDialog');
     const title = $('#eventDialogTitle');
@@ -205,6 +271,12 @@
     if (link) link.href = event.sekaiUrl;
     setSong(event);
     if (dialog) FA.ui.openDialog(dialog);
+    if (push) {
+      const url = eventDetailUrl(event);
+      if (window.location.pathname !== url) {
+        window.history.pushState({ faDetail: 'activities', id: String(event.id) }, '', url);
+      }
+    }
   }
 
   function makeCard(event, { featured = false } = {}) {
@@ -304,6 +376,15 @@
       else window.location.href = target;
     };
     $('#eventPlay')?.addEventListener('click', openMusicPage);
+    const dialog = $('#eventDialog');
+    if (dialog && dialog.dataset.urlBound !== '1') {
+      dialog.dataset.urlBound = '1';
+      dialog.addEventListener('close', handleDialogClose);
+    }
+    if (!state.popBound) {
+      state.popBound = true;
+      window.addEventListener('popstate', openEventFromLocation);
+    }
     state.bound = true;
   }
 
@@ -326,6 +407,7 @@
       const data = await FA.api.get('/api/events');
       state.events = data && Array.isArray(data.events) ? data.events : [];
       render();
+      openEventFromLocation();
       if (state.timer) clearInterval(state.timer);
       state.timer = window.setInterval(() => {
         if (state.events.length) render();

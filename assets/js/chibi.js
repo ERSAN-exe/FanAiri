@@ -7,6 +7,8 @@
   const ATLAS_BASE = '/assets/chibi/chibis';
   const SEKAI_ATLAS_BASE = '/sekai/res/chibi/chibis';
   const SEKAI_DATA_URL = '/sekai/data/characters.json';
+  const SEKAI_SPECIAL_URL = '/sekai/data/characters_special.json';
+  const SEKAI_CALENDAR_URL = '/api/chibi/calendar';
   const UNIT_LOGOS = {
     'Leo/need': '/sekai/res/logo/lnlogo.png',
     'MORE MORE JUMP!': '/sekai/res/logo/mmjlogo.png',
@@ -34,18 +36,6 @@
     { id: 'unit', label: '演出服', spine: 'sd_07airi_unit', note: 'MORE MORE JUMP! 演出服装' },
   ];
   const COSTUME_BY_ID = new Map(COSTUMES.map((item) => [item.id, item]));
-  const QUOTES = [
-    '好啦，练习可不能偷懒！',
-    '镜头前后都要认真对待！',
-    '实乃理，一起加油吧！',
-    '遥一直都很努力哦',
-    '上镜的秘诀？那可是商业机密♪',
-    '今天绘名和我一起去逛街了呢～',
-    '呼……偶像也是会累的……',
-    '真是的，雫怎么又迷路了……',
-    '你来陪我说话啦，真开心♪',
-    '今天也一起加油吧！',
-  ];
 
   const state = {
     mode: '',
@@ -63,6 +53,10 @@
     characterById: new Map(),
     spineIndex: new Map(),
     charactersPromise: null,
+    specialDialogues: null,
+    specialPromise: null,
+    specialCalendar: null,
+    calendarPromise: null,
     thumbCache: new Map(),
     feedBusy: false,
     weather: chooseWeather(),
@@ -135,15 +129,77 @@
     return skeletonBufferPromise;
   }
 
+  async function loadSpecialDialogues() {
+    if (state.specialDialogues) return state.specialDialogues;
+    if (!state.specialPromise) {
+      state.specialPromise = fetch(SEKAI_SPECIAL_URL, { cache: 'no-cache' })
+        .then((response) => {
+          if (!response.ok) throw new Error(`特殊对话加载失败（${response.status}）`);
+          return response.json();
+        })
+        .then((data) => {
+          const raw = data && typeof data === 'object' ? data : {};
+          state.specialDialogues = {
+            holidays:
+              raw.holidays && typeof raw.holidays === 'object' && !Array.isArray(raw.holidays)
+                ? raw.holidays
+                : {},
+            birthdays:
+              raw.birthdays && typeof raw.birthdays === 'object' && !Array.isArray(raw.birthdays)
+                ? raw.birthdays
+                : {},
+          };
+          return state.specialDialogues;
+        })
+        .catch(() => {
+          state.specialPromise = null;
+          state.specialDialogues = null;
+          return {};
+        });
+    }
+    return state.specialPromise;
+  }
+
+  async function loadSpecialCalendar() {
+    if (state.specialCalendar) return state.specialCalendar;
+    if (!state.calendarPromise) {
+      state.calendarPromise = fetch(SEKAI_CALENDAR_URL, { cache: 'no-store' })
+        .then((response) => {
+          if (!response.ok) throw new Error(`特殊日期加载失败（${response.status}）`);
+          return response.json();
+        })
+        .then((data) => {
+          state.specialCalendar = data && typeof data === 'object' ? data : null;
+          return state.specialCalendar;
+        })
+        .catch(() => {
+          state.calendarPromise = null;
+          state.specialCalendar = null;
+          return null;
+        });
+    }
+    return state.calendarPromise;
+  }
+
+  async function loadSpecialData() {
+    await Promise.all([
+      loadSpecialDialogues().catch(() => {}),
+      loadSpecialCalendar().catch(() => {}),
+    ]);
+  }
+
   async function loadCharacters() {
-    if (state.characters.length) return state.characters;
+    if (state.characters.length) {
+      await loadSpecialData();
+      return state.characters;
+    }
     if (!state.charactersPromise) {
       state.charactersPromise = fetch(SEKAI_DATA_URL, { cache: 'no-cache' })
         .then((response) => {
           if (!response.ok) throw new Error(`角色数据加载失败（${response.status}）`);
           return response.json();
         })
-        .then((list) => {
+        .then(async (list) => {
           state.characters = Array.isArray(list) ? list : [];
           state.characterById = new Map(
             state.characters.map((character) => [Number(character.id), character]),
@@ -154,6 +210,7 @@
               state.spineIndex.set(costume.spine, { character, costume });
             });
           });
+          await loadSpecialData();
           return state.characters;
         })
         .catch((error) => {
@@ -174,7 +231,6 @@
         english: 'airi',
         unit: 'MORE MORE JUMP!',
         costumes: COSTUMES.map((item) => ({ spine: item.spine, costume: item.label })),
-        quotes: QUOTES,
       }
     );
   }
@@ -472,19 +528,61 @@
     window.setTimeout(finish, 2400);
   }
 
-  function randomQuote(pet) {
-    let text;
-    if (isAiriEntry(pet?.entry)) {
-      text = QUOTES[Math.floor(Math.random() * QUOTES.length)];
-    } else {
-      const costume = pet?.character?.costumes?.find((item) => item.spine === pet.costume);
-      const list =
-        (Array.isArray(costume?.quotes) && costume.quotes.length && costume.quotes) ||
-        (Array.isArray(pet?.character?.quotes) && pet.character.quotes.length
-          ? pet.character.quotes
-          : QUOTES);
-      text = list[Math.floor(Math.random() * list.length)];
+  function localMonthDayKey(date = new Date()) {
+    return `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  function specialEntryQuote(entry, character) {
+    if (!entry || typeof entry !== 'object') return '';
+    const quotes = entry.quotes && typeof entry.quotes === 'object' ? entry.quotes : null;
+    if (!quotes) return '';
+    const key = String(character?.english || '').toLowerCase();
+    const idKey = String(character?.id || '');
+    const raw = quotes[key] ?? quotes[idKey];
+    const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+    const lines = list.map((item) => String(item || '').trim()).filter(Boolean);
+    if (!lines.length) return '';
+    return lines[Math.floor(Math.random() * lines.length)];
+  }
+
+  function specialQuoteFor(pet) {
+    const data = state.specialDialogues;
+    if (!data || typeof data !== 'object') return '';
+    const character = pet?.character || characterForEntry(pet?.entry);
+    const calendar = state.specialCalendar;
+    const monthDay = calendar?.monthDay || localMonthDayKey();
+    const birthday = data.birthdays?.[monthDay] || null;
+    const holidayEntries = Array.isArray(calendar?.holidays)
+      ? calendar.holidays
+          .map((item) => (typeof item === 'string' ? item : item?.key))
+          .filter(Boolean)
+          .map((key) => data.holidays?.[key])
+          .filter(Boolean)
+      : [];
+    const birthdayCharacter = Array.isArray(birthday?.characters)
+      ? birthday.characters.includes(Number(character?.id))
+      : false;
+    if (birthday && birthdayCharacter) {
+      const own = specialEntryQuote(birthday, character);
+      if (own) return own;
     }
+    const candidates = [...holidayEntries];
+    if (birthday) candidates.push(birthday);
+    if (!candidates.length) return '';
+    const entry = candidates[Math.floor(Math.random() * candidates.length)];
+    return specialEntryQuote(entry, character);
+  }
+
+  function randomQuote(pet) {
+    const special = specialQuoteFor(pet);
+    if (special) return special.replace(/。\s*$/, '').trim();
+    const costume = pet?.character?.costumes?.find((item) => item.spine === pet.costume);
+    const list =
+      (Array.isArray(costume?.quotes) && costume.quotes.length && costume.quotes) ||
+      (Array.isArray(pet?.character?.quotes) && pet.character.quotes.length
+        ? pet.character.quotes
+        : []);
+    const text = list.length ? list[Math.floor(Math.random() * list.length)] : '';
     return String(text || '').replace(/。\s*$/, '').trim();
   }
 
@@ -1127,7 +1225,8 @@
       wakePetForMinute(pet);
     }
     stopPetMovement(pet);
-    speak(pet, wasAsleep ? '呼啊……晚上好，你也还醒着呀 ' : randomQuote(pet));
+    const quote = wasAsleep ? '呼啊……晚上好，你也还醒着呀 ' : randomQuote(pet);
+    if (quote) speak(pet, quote);
     playAnim(pet, 'talk', false);
     pet.actionPlayTimer = window.setTimeout(() => {
       pet.actionPlayTimer = null;
