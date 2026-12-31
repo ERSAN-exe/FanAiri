@@ -268,6 +268,13 @@
     return entries;
   }
 
+  function syncMailNotifications(enabled) {
+    const toggle = $('#accountMailNotificationsToggle');
+    if (toggle) toggle.checked = Boolean(enabled);
+    const stateLabel = $('#accountMailNotificationsState');
+    if (stateLabel) stateLabel.textContent = enabled ? '已开启' : '已关闭';
+  }
+
   function fillProfile(user) {
     if (!user) return;
     ['#accountSidebarAvatar', '#accountProfileAvatar'].forEach((selector) => {
@@ -295,6 +302,7 @@
     if (nameForm?.elements.displayName) nameForm.elements.displayName.value = user.displayName || '';
     const bioForm = $('#accountBioForm');
     if (bioForm?.elements.bio) bioForm.elements.bio.value = user.bio || '';
+    syncMailNotifications(user.mailNotifications !== false);
 
     const emailText = $('#accountCurrentEmailText');
     if (emailText) emailText.textContent = user.email || '未绑定邮箱';
@@ -537,7 +545,7 @@
 
 
   function setTab(tab) {
-    const current = tab === 'security' ? 'security' : 'profile';
+    const current = ['security', 'other'].includes(tab) ? tab : 'profile';
     document.querySelectorAll('[data-account-tab]').forEach((button) => {
       const active = button.dataset.accountTab === current;
       button.classList.toggle('is-active', active);
@@ -642,6 +650,23 @@
       const bio = String(bioForm.elements.bio.value || '').trim();
       if ([...bio].length > 200) return showError(bioForm, '简介不能超过 200 个字');
       await postProfile(bioForm, '/api/auth/profile/bio', { bio }, '简介已更新');
+    });
+
+    const mailNotificationsToggle = $('#accountMailNotificationsToggle');
+    mailNotificationsToggle?.addEventListener('change', async () => {
+      const enabled = mailNotificationsToggle.checked;
+      mailNotificationsToggle.disabled = true;
+      try {
+        const data = await FA.api.post('/api/auth/profile/mail-notifications', { enabled });
+        if (data?.user) updateUser(data.user);
+        else syncMailNotifications(enabled);
+        toast(enabled ? '已开启接收邮件通知' : '已关闭接收邮件通知', 'success');
+      } catch (error) {
+        syncMailNotifications(!enabled);
+        toast(error.message || '设置保存失败', 'error');
+      } finally {
+        mailNotificationsToggle.disabled = false;
+      }
     });
 
     $('#accountAvatarInput')?.addEventListener('change', (event) => {
@@ -749,7 +774,8 @@
       form.addEventListener('input', () => clearErrors(form));
     });
 
-    const initialTab = window.location.hash === '#security' ? 'security' : 'profile';
+    const hashTab = window.location.hash.replace(/^#/, '');
+    const initialTab = ['security', 'other'].includes(hashTab) ? hashTab : 'profile';
     setTab(initialTab);
   }
 

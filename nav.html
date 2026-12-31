@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/assets/css/tokens.css?v=20261227-3">
   <link rel="stylesheet" href="/assets/css/layout.css?v=20261212-2">
   <link rel="stylesheet" href="/assets/css/components.css?v=20261229-2">
-  <link rel="stylesheet" href="/assets/css/nav.css?v=20261227-4">
+  <link rel="stylesheet" href="/assets/css/nav.css?v=20270101-1">
 </head>
 <body data-page="nav" data-shell="auth-only">
   <div class="bg-decor" aria-hidden="true">
@@ -43,6 +43,18 @@
           <span class="eyebrow">WELCOME！</span>
           <h1>欢迎来到FanAiri！</h1>
         </header>
+
+        <section class="portal-announcement is-pinned" id="navPinnedAnnouncement" aria-live="polite" hidden>
+          <div class="portal-announcement-main">
+            <span class="portal-announcement-label">PINNED NEWS</span>
+            <h2 id="navPinnedAnnouncementTitle">—</h2>
+            <p id="navPinnedAnnouncementExcerpt"></p>
+          </div>
+          <div class="portal-announcement-meta">
+            <time id="navPinnedAnnouncementTime"></time>
+            <a href="/news" data-main-page="/news" id="navPinnedAnnouncementLink">查看公告 ↗</a>
+          </div>
+        </section>
 
         <section class="portal-announcement" id="navAnnouncement" aria-live="polite" hidden>
           <div class="portal-announcement-main">
@@ -165,7 +177,7 @@
   <script src="/assets/js/api.js"></script>
   <script src="/assets/js/ui.js?v=20261229-1"></script>
   <script src="/assets/js/auth.js?v=20261229-1"></script>
-  <script src="/assets/js/nav.js?v=20261229-1"></script>
+  <script src="/assets/js/nav.js?v=20270101-1"></script>
   <script src="/assets/js/site-version.js?v=20261227-3"></script>
 </body>
 </html>

@@ -3472,9 +3472,20 @@
     return avatar;
   }
 
+  function adminMailUserLabel(user, fallback = '用户') {
+    const displayName = String(user?.displayName || '').trim();
+    const username = String(user?.username || '').trim();
+    if (displayName && username) return `${displayName} (@${username})`;
+    if (displayName) return displayName;
+    if (username) return `@${username}`;
+    return fallback;
+  }
+
   function renderMail(root) {
     root.appendChild(sectionHead('邮件发送', '向站内用户发送邮件'));
-    const users = state.users.filter((user) => user.email);
+    const emailUsers = state.users.filter((user) => user.email);
+    const users = emailUsers.filter((user) => user.mailNotifications !== false);
+    const mutedUsersCount = emailUsers.length - users.length;
     const validIds = new Set(users.map((user) => user.id));
     state.mailSelected = new Set([...state.mailSelected].filter((id) => validIds.has(id)));
     const wrapper = el('div', 'admin-mail-page');
@@ -3504,7 +3515,7 @@
     bodyField.appendChild(bodyInput);
     form.appendChild(bodyField);
 
-    const senderName = state.user?.displayName || '管理员';
+    const senderName = adminMailUserLabel(state.user, '管理员');
     form.appendChild(
       el(
         'p',
@@ -3562,11 +3573,22 @@
     const clearSelected = button('清空已选', 'admin-btn ghost small', null);
     selectActions.append(selectVisible, clearSelected);
     recipientPanel.appendChild(selectActions);
+    recipientPanel.appendChild(
+      el(
+        'p',
+        'admin-form-note admin-mail-notify-note',
+        mutedUsersCount > 0
+          ? `已隐藏 ${mutedUsersCount} 位关闭「接收邮件通知」的用户`
+          : '已关闭「接收邮件通知」的用户不会出现在可选列表中',
+      ),
+    );
     const userList = el('div', 'admin-mail-user-list');
     recipientPanel.appendChild(userList);
 
     if (!users.length) {
-      const emptyNode = empty('还没有绑定邮箱的用户');
+      const emptyNode = empty(
+        mutedUsersCount > 0 ? '所有绑定邮箱的用户都已关闭接收邮件通知' : '还没有绑定邮箱的用户',
+      );
       emptyNode.style.marginTop = '12px';
       recipientPanel.appendChild(emptyNode);
     } else {
@@ -3578,11 +3600,11 @@
         checkbox.checked = state.mailSelected.has(user.id);
         const main = el('span', 'admin-mail-user-main');
         const nameRow = el('span', 'admin-mail-user-name');
-        nameRow.appendChild(el('strong', '', user.displayName || user.username || '用户'));
+        nameRow.appendChild(el('strong', '', adminMailUserLabel(user)));
         appendAdminUserBadges(nameRow, user);
         main.appendChild(nameRow);
         main.appendChild(
-          el('small', '', `@${user.username || '—'} · ${user.email || '未绑定邮箱'}`),
+          el('small', '', user.email ? maskEmail(user.email) : '未绑定邮箱'),
         );
         label.append(checkbox, makeAdminMailAvatar(user), main);
         label.dataset.mailSearch = `${user.displayName || ''} ${user.username || ''} ${user.email || ''}`.toLowerCase();
@@ -3608,10 +3630,10 @@
           chip.title = '点击移除';
           const chipMain = el('span', 'admin-mail-chip-main');
           const chipName = el('span', 'admin-mail-chip-name');
-          chipName.appendChild(el('strong', '', user.displayName || user.username || '用户'));
+          chipName.appendChild(el('strong', '', adminMailUserLabel(user)));
           appendAdminUserBadges(chipName, user);
           chipMain.appendChild(chipName);
-          chipMain.appendChild(el('small', '', user.email || ''));
+          chipMain.appendChild(el('small', '', user.email ? maskEmail(user.email) : ''));
           chip.append(makeAdminMailAvatar(user, 'admin-mail-avatar-sm'), chipMain);
           chip.addEventListener('click', () => {
             state.mailSelected.delete(user.id);
@@ -3685,11 +3707,11 @@
         const card = el('div', 'admin-mail-confirm-user');
         const main = el('div', 'admin-mail-confirm-user-main');
         const nameRow = el('div', 'admin-mail-confirm-user-name');
-        nameRow.appendChild(el('strong', '', user.displayName || user.username || '用户'));
+        nameRow.appendChild(el('strong', '', adminMailUserLabel(user)));
         appendAdminUserBadges(nameRow, user);
         main.appendChild(nameRow);
         main.appendChild(
-          el('small', '', `@${user.username || '—'} · ${user.email || '未绑定邮箱'}`),
+          el('small', '', user.email ? maskEmail(user.email) : '未绑定邮箱'),
         );
         card.append(makeAdminMailAvatar(user), main);
         confirmUsers.appendChild(card);
@@ -3765,31 +3787,78 @@
           ),
         );
         card.appendChild(meta);
-        if (Array.isArray(mail.recipients) && mail.recipients.length) {
-          card.appendChild(
-            el(
-              'p',
-              'admin-mail-history-recipients',
-              `收件人：${mail.recipients
-                .map(
-                  (item) => `${item.displayName || item.username || '用户'}（${item.email || '—'}）`,
-                )
-                .join('、')}`,
-            ),
-          );
+        const bodyText = String(mail.body || '').trim();
+        if (bodyText) {
+          const bodyBlock = el('div', 'admin-mail-history-body');
+          bodyBlock.appendChild(el('span', 'admin-mail-history-label', '邮件正文'));
+          const bodyContent = el('p', 'admin-mail-history-body-text', bodyText);
+          const isLongBody = bodyText.length > 260 || bodyText.split(/\r?\n/).length > 5;
+          if (isLongBody) {
+            bodyContent.classList.add('is-collapsed');
+            const toggle = button('展开全文', 'admin-btn ghost small admin-mail-history-toggle', null);
+            toggle.type = 'button';
+            toggle.setAttribute('aria-expanded', 'false');
+            toggle.addEventListener('click', () => {
+              const collapsed = bodyContent.classList.toggle('is-collapsed');
+              toggle.textContent = collapsed ? '展开全文' : '收起';
+              toggle.setAttribute('aria-expanded', String(!collapsed));
+            });
+            bodyBlock.append(bodyContent, toggle);
+          } else {
+            bodyBlock.appendChild(bodyContent);
+          }
+          card.appendChild(bodyBlock);
         }
-        if (Array.isArray(mail.failures) && mail.failures.length) {
-          card.appendChild(
+        const recipients = Array.isArray(mail.recipients) ? mail.recipients : [];
+        if (recipients.length) {
+          const details = el('details', 'admin-mail-history-details');
+          details.appendChild(
             el(
-              'p',
-              'admin-mail-history-failures',
-              `失败：${mail.failures
-                .map(
-                  (item) => `${item.displayName || item.email || '用户'}（${item.error || '发送失败'}）`,
-                )
-                .join('；')}`,
+              'summary',
+              '',
+              `查看收件人（${mail.recipientCount || recipients.length} 人）`,
             ),
           );
+          const recipientList = el('div', 'admin-mail-history-recipient-list');
+          recipients.forEach((item) => {
+            const row = el('div', 'admin-mail-history-recipient');
+            row.appendChild(el('strong', '', adminMailUserLabel(item)));
+            row.appendChild(
+              el('span', 'admin-mail-history-recipient-email', maskEmail(item.email)),
+            );
+            recipientList.appendChild(row);
+          });
+          details.appendChild(recipientList);
+          card.appendChild(details);
+        }
+        const failures = Array.isArray(mail.failures) ? mail.failures : [];
+        if (failures.length) {
+          const failureDetails = el(
+            'details',
+            'admin-mail-history-details admin-mail-history-failure-details',
+          );
+          failureDetails.appendChild(
+            el('summary', '', `查看发送失败用户（${failures.length} 人）`),
+          );
+          const failureList = el('div', 'admin-mail-history-recipient-list');
+          failures.forEach((item) => {
+            const row = el('div', 'admin-mail-history-recipient');
+            const label = adminMailUserLabel(item, '');
+            row.appendChild(
+              el('strong', '', label || (item.email ? maskEmail(item.email) : '用户')),
+            );
+            if (item.email && label) {
+              row.appendChild(
+                el('span', 'admin-mail-history-recipient-email', maskEmail(item.email)),
+              );
+            }
+            row.appendChild(
+              el('span', 'admin-mail-history-error', item.error || '发送失败'),
+            );
+            failureList.appendChild(row);
+          });
+          failureDetails.appendChild(failureList);
+          card.appendChild(failureDetails);
         }
         history.appendChild(card);
       });
@@ -3924,7 +3993,7 @@
 
     const pinSwitch = adminSwitch({
       label: '置顶这条公告',
-      description: '发布后显示在公告列表顶部',
+      description: '发布后显示在导航页置顶公告位，并自动取消其他置顶公告',
     });
     form.appendChild(pinSwitch.field);
 
@@ -4027,7 +4096,9 @@
         const actions = el('div', 'admin-review-actions');
         const pinSwitch = adminSwitch({
           label: '置顶公告',
-          description: item.pinned ? '当前显示在公告列表顶部' : '打开后显示在公告列表顶部',
+          description: item.pinned
+            ? '当前显示在导航页置顶公告位（同时只能置顶一条）'
+            : '打开后置顶这条公告，并自动取消其他置顶公告',
           checked: item.pinned,
           onChange: async (next, input) => {
             input.disabled = true;

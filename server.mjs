@@ -45,6 +45,7 @@ import {
   accountUser,
   updateDisplayName,
   updateBio,
+  updateMailNotifications,
   changePassword,
   changeEmail,
   updateAvatar,
@@ -228,7 +229,12 @@ function findUserForEmail(id) {
 function operatorLabel(user) {
   if (!user) return '';
   const role = isOwner(user) ? '站长' : '管理员';
-  return user.username ? `${role} @${user.username}` : role;
+  const displayName = String(user.displayName || '').trim();
+  const username = String(user.username || '').trim();
+  if (displayName && username) return `${role} ${displayName} (@${username})`;
+  if (username) return `${role} @${username}`;
+  if (displayName) return `${role} ${displayName}`;
+  return role;
 }
 
 function publicBaseUrl(ctx) {
@@ -490,6 +496,16 @@ router.post('/api/auth/profile/bio', async (ctx) => {
   const body = await readJson(ctx.req, 8 * 1024);
   if (body.bio) await assertTextAllowed(body.bio, '个人简介');
   const account = await updateBio(user.id, body.bio);
+  sendJson(ctx.res, 200, { user: account });
+});
+
+router.post('/api/auth/profile/mail-notifications', async (ctx) => {
+  const user = requireUser(ctx);
+  const body = await readJson(ctx.req, 4 * 1024);
+  if (typeof body.enabled !== 'boolean') {
+    throw new HttpError(400, '设置值无效', 'invalid_mail_notifications');
+  }
+  const account = await updateMailNotifications(user.id, body.enabled);
   sendJson(ctx.res, 200, { user: account });
 });
 
@@ -1551,9 +1567,18 @@ router.post('/api/admin/mails', async (ctx) => {
     : [];
   if (!ids.length) throw new HttpError(400, '请选择要发送的用户', 'no_recipients');
   const users = listAdminUsers();
-  const recipients = ids
+  const selected = ids
     .map((id) => users.find((item) => item.id === id))
-    .filter((item) => item && item.email)
+    .filter(Boolean);
+  if (selected.some((item) => item.email && item.mailNotifications === false)) {
+    throw new HttpError(
+      400,
+      '选中的用户中包含已关闭「接收邮件通知」的用户，请刷新后重试',
+      'mail_notifications_disabled',
+    );
+  }
+  const recipients = selected
+    .filter((item) => item.email)
     .map((item) => ({
       id: item.id,
       username: item.username,

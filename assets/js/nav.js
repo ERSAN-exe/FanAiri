@@ -128,31 +128,56 @@
     if (last < source.length) node.appendChild(document.createTextNode(source.slice(last)));
   }
 
-  async function loadLatestAnnouncement() {
-    const mount = document.getElementById('navAnnouncement');
+  function newestAnnouncement(items) {
+    return items.reduce((current, item) => {
+      if (!current) return item;
+      const currentTime = Date.parse(current.createdAt || '') || 0;
+      const itemTime = Date.parse(item.createdAt || '') || 0;
+      return itemTime > currentTime ? item : current;
+    }, null);
+  }
+
+  function renderAnnouncementSection(prefix, item) {
+    const mount = document.getElementById(prefix);
     if (!mount) return;
+    if (!item) {
+      mount.hidden = true;
+      return;
+    }
+    const title = document.getElementById(`${prefix}Title`);
+    if (title) title.textContent = item.title || '公告';
+    const excerpt = announcementExcerpt(item.markdown || item.body || '');
+    const imageSuffix = excerpt.imageCount > 0 ? `[${excerpt.imageCount}张图片]` : '';
+    const excerptText = [excerpt.text, imageSuffix].filter(Boolean).join(' ');
+    renderAnnouncementExcerpt(
+      document.getElementById(`${prefix}Excerpt`),
+      excerptText || '点击查看公告详情',
+    );
+    const time = document.getElementById(`${prefix}Time`);
+    if (time) {
+      time.dateTime = item.createdAt || '';
+      time.textContent = FA.ui.timeAgo(item.createdAt);
+    }
+    mount.hidden = false;
+  }
+
+  async function loadLatestAnnouncement() {
+    const pinnedMount = document.getElementById('navPinnedAnnouncement');
+    const latestMount = document.getElementById('navAnnouncement');
+    if (!pinnedMount && !latestMount) return;
     try {
       const data = await FA.api.get('/api/announcements');
       const items = data && Array.isArray(data.announcements) ? data.announcements : [];
-      if (!items.length) return;
-      const latest = items.reduce((current, item) => {
-        const currentTime = Date.parse(current.createdAt || '') || 0;
-        const itemTime = Date.parse(item.createdAt || '') || 0;
-        return itemTime > currentTime ? item : current;
-      });
-      document.getElementById('navAnnouncementTitle').textContent = latest.title || '公告';
-      const excerpt = announcementExcerpt(latest.markdown || latest.body || '');
-      const imageSuffix =
-        excerpt.imageCount > 0 ? `[${excerpt.imageCount}张图片]` : '';
-      const excerptText = [excerpt.text, imageSuffix].filter(Boolean).join(' ');
-      renderAnnouncementExcerpt(
-        document.getElementById('navAnnouncementExcerpt'),
-        excerptText || '点击查看公告详情',
-      );
-      const time = document.getElementById('navAnnouncementTime');
-      time.dateTime = latest.createdAt || '';
-      time.textContent = FA.ui.timeAgo(latest.createdAt);
-      mount.hidden = false;
+      if (!items.length) {
+        if (pinnedMount) pinnedMount.hidden = true;
+        if (latestMount) latestMount.hidden = true;
+        return;
+      }
+      const newest = newestAnnouncement(items);
+      const pinned = newestAnnouncement(items.filter((item) => item.pinned));
+      const latest = pinned && newest && pinned.id === newest.id ? null : newest;
+      renderAnnouncementSection('navPinnedAnnouncement', pinned);
+      renderAnnouncementSection('navAnnouncement', latest);
     } catch (error) {
       console.error('[nav] announcement', error);
     }

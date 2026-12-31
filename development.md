@@ -42,7 +42,7 @@ FanAiri/
 │  ├─ login.html              登录
 │  ├─ signup.html             注册
 │  ├─ recover.html            找回账号与重置密码
-│  ├─ profile.html            个人信息与账号安全
+│  ├─ profile.html            个人信息、账号安全与其他设置
 │  ├─ account.js
 │  ├─ account.css
 │  └─ footer.html             账号页脚

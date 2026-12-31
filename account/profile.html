@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/assets/css/layout.css?v=20261212-2">
   <link rel="stylesheet" href="/assets/css/components.css?v=20261229-2">
   <link rel="stylesheet" href="/assets/css/nav.css">
-  <link rel="stylesheet" href="/account/account.css?v=20261229-1">
+  <link rel="stylesheet" href="/account/account.css?v=20270101-1">
 </head>
 <body class="account-page" data-page="account-profile" data-shell="account" data-account-page="profile">
   <div id="siteHeaderMount"></div>
@@ -21,7 +21,7 @@
       <header class="portal-head">
         <span class="eyebrow">MY ACCOUNT</span>
         <h1>FanAiri账户</h1>
-        <p>管理你的个人资料与账号安全设置</p>
+        <p>管理你的个人资料、账号安全与其他设置</p>
       </header>
     </div>
     <div class="account-shell">
@@ -39,6 +39,7 @@
         <nav class="account-tabs" aria-label="账号页面">
           <button class="account-tab is-active" type="button" data-account-tab="profile">个人信息</button>
           <button class="account-tab" type="button" data-account-tab="security">账号安全</button>
+          <button class="account-tab" type="button" data-account-tab="other">其他设置</button>
         </nav>
         <div class="account-sidebar-bottom">
           <a class="account-nav-back" id="accountNavHome" href="/nav">返回导航页</a>
@@ -115,6 +116,35 @@
                   <p>账号删除后无法恢复！</p>
                 </div>
                 <button class="btn btn-danger" type="button" id="accountDeleteDialogOpen">删除账号</button>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="account-panel" data-account-panel="other" aria-labelledby="accountOtherTitle" hidden>
+          <h2 id="accountOtherTitle">其他设置</h2>
+          <p class="account-panel-lead">偏好设置</p>
+
+          <div class="account-security-list">
+            <article class="account-security-card">
+              <div class="account-security-card-head">
+                <div>
+                  <h3>接收邮件通知</h3>
+                  <p>关闭后，你将不会收到由站长或管理发送的邮件；验证码与账号的相关邮件仍会正常发送</p>
+                </div>
+                <label class="account-switch-field">
+                  <input
+                    id="accountMailNotificationsToggle"
+                    type="checkbox"
+                    role="switch"
+                    aria-label="接收邮件通知"
+                    checked
+                  >
+                  <span class="account-switch-track" aria-hidden="true"></span>
+                  <span class="account-switch-copy">
+                    <strong id="accountMailNotificationsState">已开启</strong>
+                  </span>
+                </label>
               </div>
             </article>
           </div>
@@ -251,7 +281,7 @@
   <script src="/assets/js/api.js"></script>
   <script src="/assets/js/ui.js?v=20261229-1"></script>
   <script src="/assets/js/auth.js?v=20261229-1"></script>
-  <script src="/account/account.js?v=20261229-1"></script>
+  <script src="/account/account.js?v=20270101-1"></script>
   <script src="/assets/js/site-version.js?v=20261227-3"></script>
 </body>
 </html>

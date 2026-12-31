@@ -2393,6 +2393,11 @@ img {
   margin-top: 8px;
 }
 
+.admin-mail-notify-note {
+  margin: 8px 0 0;
+  line-height: 1.65;
+}
+
 .admin-mail-user-list {
   display: flex;
   flex-direction: column;
@@ -2519,6 +2524,99 @@ img {
 }
 
 .admin-mail-history-failures {
+  color: #c2546e;
+}
+
+.admin-mail-history-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 9px 11px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(255, 248, 251, 0.64);
+}
+
+.admin-mail-history-label {
+  color: var(--ink-mute);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.admin-mail-history-body-text {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.admin-mail-history-body-text.is-collapsed {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.admin-mail-history-toggle {
+  align-self: flex-start;
+}
+
+.admin-mail-history-details {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.admin-mail-history-details > summary {
+  cursor: pointer;
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.admin-mail-history-details[open] > summary {
+  margin-bottom: 7px;
+}
+
+.admin-mail-history-failure-details > summary {
+  color: #c2546e;
+}
+
+.admin-mail-history-recipient-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-mail-history-recipient {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.admin-mail-history-recipient strong {
+  color: var(--ink);
+}
+
+.admin-mail-history-recipient-username,
+.admin-mail-history-recipient-email {
+  color: var(--ink-mute);
+}
+
+.admin-mail-history-recipient-email {
+  margin-left: auto;
+}
+
+.admin-mail-history-error {
   color: #c2546e;
 }
 
