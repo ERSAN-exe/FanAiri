@@ -532,22 +532,24 @@
     return `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   }
 
-  function specialEntryQuote(entry, character) {
-    if (!entry || typeof entry !== 'object') return '';
+  function normalizeQuote(text) {
+    return String(text || '').replace(/。\s*$/, '').trim();
+  }
+
+  function specialEntryQuotes(entry, character) {
+    if (!entry || typeof entry !== 'object') return [];
     const quotes = entry.quotes && typeof entry.quotes === 'object' ? entry.quotes : null;
-    if (!quotes) return '';
+    if (!quotes) return [];
     const key = String(character?.english || '').toLowerCase();
     const idKey = String(character?.id || '');
     const raw = quotes[key] ?? quotes[idKey];
     const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
-    const lines = list.map((item) => String(item || '').trim()).filter(Boolean);
-    if (!lines.length) return '';
-    return lines[Math.floor(Math.random() * lines.length)];
+    return list.map((item) => normalizeQuote(item)).filter(Boolean);
   }
 
-  function specialQuoteFor(pet) {
+  function specialQuotesFor(pet) {
     const data = state.specialDialogues;
-    if (!data || typeof data !== 'object') return '';
+    if (!data || typeof data !== 'object') return [];
     const character = pet?.character || characterForEntry(pet?.entry);
     const calendar = state.specialCalendar;
     const monthDay = calendar?.monthDay || localMonthDayKey();
@@ -562,28 +564,68 @@
     const birthdayCharacter = Array.isArray(birthday?.characters)
       ? birthday.characters.includes(Number(character?.id))
       : false;
+    const lines = [];
     if (birthday && birthdayCharacter) {
-      const own = specialEntryQuote(birthday, character);
-      if (own) return own;
+      lines.push(...specialEntryQuotes(birthday, character));
     }
-    const candidates = [...holidayEntries];
-    if (birthday) candidates.push(birthday);
-    if (!candidates.length) return '';
-    const entry = candidates[Math.floor(Math.random() * candidates.length)];
-    return specialEntryQuote(entry, character);
+    for (const entry of holidayEntries) {
+      lines.push(...specialEntryQuotes(entry, character));
+    }
+    if (birthday && !birthdayCharacter) {
+      lines.push(...specialEntryQuotes(birthday, character));
+    }
+    return [...new Set(lines)];
+  }
+
+  function normalQuotesFor(pet) {
+    const character = pet?.character || characterForEntry(pet?.entry);
+    const costume = character?.costumes?.find((item) => item.spine === pet?.costume);
+    const list =
+      (Array.isArray(costume?.quotes) && costume.quotes.length && costume.quotes) ||
+      (Array.isArray(character?.quotes) && character.quotes.length ? character.quotes : []);
+    return [...new Set(list.map((item) => normalizeQuote(item)).filter(Boolean))];
+  }
+
+  function pickRandomQuote(list, exclude = '') {
+    const pool = list.filter((item) => item && item !== exclude);
+    const source = pool.length ? pool : list.filter(Boolean);
+    if (!source.length) return '';
+    return source[Math.floor(Math.random() * source.length)];
+  }
+
+  function specialDayKey(calendar) {
+    return calendar?.date || `${new Date().getFullYear()}-${localMonthDayKey()}`;
   }
 
   function randomQuote(pet) {
-    const special = specialQuoteFor(pet);
-    if (special) return special.replace(/。\s*$/, '').trim();
-    const costume = pet?.character?.costumes?.find((item) => item.spine === pet.costume);
-    const list =
-      (Array.isArray(costume?.quotes) && costume.quotes.length && costume.quotes) ||
-      (Array.isArray(pet?.character?.quotes) && pet.character.quotes.length
-        ? pet.character.quotes
-        : []);
-    const text = list.length ? list[Math.floor(Math.random() * list.length)] : '';
-    return String(text || '').replace(/。\s*$/, '').trim();
+    const specialLines = specialQuotesFor(pet);
+    const normalLines = normalQuotesFor(pet);
+    const dayKey = specialDayKey(state.specialCalendar);
+    if (specialLines.length) {
+      // 刷新页面或跨天后第一次互动优先显示节日/生日专属台词
+      if (pet && typeof pet === 'object' && pet.specialQuoteDate !== dayKey) {
+        pet.specialQuoteDate = dayKey;
+        const line = pickRandomQuote(specialLines, pet.lastQuote);
+        pet.lastQuote = line;
+        return line;
+      }
+      // 之后混入普通台词，避免一直只重复一条节日台词
+      const lastWasSpecial = Boolean(pet?.lastQuote && specialLines.includes(pet.lastQuote));
+      let pool;
+      if (lastWasSpecial && normalLines.length) {
+        pool = normalLines;
+      } else if (normalLines.length) {
+        pool = [...specialLines, ...specialLines, ...normalLines];
+      } else {
+        pool = specialLines;
+      }
+      const line = pickRandomQuote(pool, pet?.lastQuote);
+      if (pet && typeof pet === 'object') pet.lastQuote = line;
+      return line;
+    }
+    const line = pickRandomQuote(normalLines, pet?.lastQuote);
+    if (pet && typeof pet === 'object') pet.lastQuote = line;
+    return line;
   }
 
   function isNightNow() {

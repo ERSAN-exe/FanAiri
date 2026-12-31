@@ -26,6 +26,7 @@
     198: 'Open up new horizons！',
     214: 'Again And Again Ambition！',
     219: 'Side by Side, Our Ways！',
+    232: '新春！すまいる大作戦☆',
   };
 
   const CARD_GROUPS = [
@@ -159,7 +160,7 @@
     container.hidden = false;
   }
 
-  function renderFacts(card) {
+  function renderFacts(card, side = 'untrained') {
     const attr = String(card.attr || '');
     const attrIcon = $('#cardDialogAttrIcon');
     const attrLabel = $('#cardDialogAttr');
@@ -200,10 +201,25 @@
       }
     }
 
+    const hasTrainedSkill = Boolean(card.trainedSkillName || card.trainedSkillMax);
+    const useTrainedSkill = hasTrainedSkill && side === 'trained';
     const skillName = $('#cardDialogSkillName');
     const skillMax = $('#cardDialogSkillMax');
-    if (skillName) skillName.textContent = card.skillName || '—';
-    if (skillMax) skillMax.textContent = card.skillMax || '暂无技能描述';
+    const skillSide = $('#cardDialogSkillSide');
+    if (skillName) {
+      skillName.textContent = (useTrainedSkill ? card.trainedSkillName : card.skillName) || '—';
+    }
+    if (skillMax) {
+      skillMax.textContent =
+        (useTrainedSkill ? card.trainedSkillMax : card.skillMax) || '暂无技能描述';
+    }
+    if (skillSide) {
+      skillSide.textContent = hasTrainedSkill
+        ? useTrainedSkill
+          ? '（花后技能）'
+          : '（花前技能）'
+        : '满级后';
+    }
   }
 
   function makeTile(card, index) {
@@ -368,7 +384,7 @@
 
     const dialogStarsSide = Number(card.rarity) < 3 ? 'untrained' : side;
     fillStars($('#cardDialogRarity'), card, dialogStarsSide, 'card-dialog-stars');
-    renderFacts(card);
+    renderFacts(card, side);
 
     const sekai = $('#cardDialogSekaiLink');
     if (sekai) {
